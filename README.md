@@ -11,7 +11,8 @@
 Next.js 화면과 FastAPI 서버가 실행되고, 브라우저에서 `/health` 연결을 확인할 수 있다.
 Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend/package-lock.json에 고정한다.
 밭 등록·일상 기록·상태 이력을 SQLite 또는 PostgreSQL에 저장한다. 현재는 인증 없는 1인용 로컬 데모다.
-외부 API·규칙·LLM·PWA 설치·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
+CI는 DB·프런트·브라우저·비밀값을 검사하고, [ship 하네스](automation/README.md)는 검증→PR→CI 보고를 지원한다.
+외부 API·규칙·LLM·PWA 설치·알림은 후속 단계다. 배포 서비스는 미정이다.
 
 ## 먼저 읽기
 
