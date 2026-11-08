@@ -1,0 +1,48 @@
+# Secrets: keep shareable examples
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Frontend / build
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vercel/
+
+# Personal agent and IDE configuration
+.codex/config.toml
+.claude/settings.local.json
+.claude/worktrees/
+.agents/skills/source-command-*/
+.mcp.json
+.idea/
+.vscode/
+
+# Local data; commit only reviewed synthetic fixtures elsewhere
+data/local/
+uploads/
+backups/
+*.dump
+*.sqlite
+*.sqlite3
+
+# Temporary files
+work/
+*.log
+.DS_Store
+Thumbs.db
