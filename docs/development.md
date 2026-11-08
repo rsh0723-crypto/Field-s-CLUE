@@ -4,7 +4,7 @@
 1. 기본 토대(완료): 문서, 에이전트 지침, Git 제외·줄바꿈, 환경변수 예시.
 2. 실행 뼈대(완료): backend/ FastAPI와 frontend/ Next.js, 버전·의존성 고정, 설치·실행 문서.
 3. 첫 기능(완료): 합성 데이터 기반 밭·기록과 상태 저장, 의미 있는 테스트.
-4. CI: 로컬과 동일한 린트·타입 검사·테스트·빌드, 비밀값 검사.
+4. CI(완료): 로컬과 동일한 린트·타입 검사·테스트·빌드, 비밀값 검사.
 5. ship: 공통 명세와 Codex 진입점, 민감 파일·PR 검사. 먼저 PR 생성과 CI 보고까지.
 6. 외부 API, 규칙·검색 평가, 배포·알림을 순차 연결.
 
@@ -96,7 +96,7 @@ npm run build
 프로덕션 빌드 후 `npm start`로 화면을 실행할 수도 있다. 백엔드는 별도로 실행해야 한다.
 백엔드 테스트는 API·CORS, 초기 마이그레이션 반복, 밭별 기록 분리, 상태 이력, 오래된 버전의 충돌, 앱 재시작 후 저장 유지, 잘못된 입력을 확인한다.
 프런트 연결 성공·실패·재시도·모바일 화면은 실행 중인 두 서버를 브라우저에서 확인한다.
-CI·ship은 아직 없다. 설치형 PWA·서비스워커·푸시 알림도 후속 단계다.
+CI는 .github/workflows/ci.yml에 있다. ship은 다음 단계다. 설치형 PWA·서비스워커·푸시 알림도 후속 단계다.
 
 ## 밭·기록·상태 저장
 
@@ -122,3 +122,22 @@ CI·ship은 아직 없다. 설치형 PWA·서비스워커·푸시 알림도 후�
 - 현재는 인증이 없는 단일 사용자 로컬 데모다. 127.0.0.1에서 실행하고 실제 농가 데이터를 입력하지 않는다.
   사용자·농가별 접근 통제와 로그인 구현 전에는 인터넷에 공개하지 않는다.
 - 초기화 실패 후에는 연결 설정을 확인한다. DATABASE_URL이나 키 값을 로그·이슈에 붙이지 않는다.
+
+## GitHub Actions (4단계)
+
+PR과 main push에서 backend-sqlite, backend-postgres, frontend, secrets 검사를 실행한다.
+PostgreSQL 검사는 CI의 폐기 가능한 PostgreSQL 17 서비스만 사용하며 Supabase 비밀값은 필요 없다.
+Gitleaks 8.30.1이 전체 커밋 이력을 검사하고 발견 내용을 가린다.
+프런트 검사는 lint/typecheck/build 뒤 Playwright로 밭→기록→상태→새로고침을 확인한다.
+
+로컬 브라우저 검사 (frontend/):
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+uv도 PATH에 있어야 한다. 테스트가 자체적으로 8200/3200 서버를 시작하고 종료한다.
+전용 data/local/e2e.sqlite3에 합성 데이터를 기록한다. 운영 DB는 사용하지 않는다.
+설치된 Chromium 사용 시 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH로 경로를 지정할 수 있다.
+필수 검사 강제는 별도 GitHub Rules 설정이며, 워크플로 추가만으로 보호 규칙이 활성화되지는 않는다.

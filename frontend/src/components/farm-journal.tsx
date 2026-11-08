@@ -24,7 +24,7 @@ export function FarmJournal() {
   const generation = useRef(0);
   const loadFarms = useCallback(async () => {
     await api<Farm[]>("/farms").then(
-      (next) => setFarms(next),
+      (next) => { setFarms(next); setError(""); },
       (e: Error) => setError(e.message),
     ).finally(() => setLoading(false));
   }, []);
