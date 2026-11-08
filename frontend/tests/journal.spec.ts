@@ -24,9 +24,9 @@ test("밭·기록·상태가 새로고침 후에도 유지된다", async ({ page
 test("연결 실패를 알리고 다시 불러온다", async ({ page }) => {
   await page.route("**/farms", (route) => route.abort());
   await page.goto("/");
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator(".journal").getByRole("alert")).toBeVisible();
   await page.unroute("**/farms");
   await page.getByRole("button", { name: "다시 불러오기" }).click();
   // A successful retry should remove the previous error.
-  await expect(page.getByRole("alert")).not.toBeVisible();
+  await expect(page.locator(".journal").getByRole("alert")).not.toBeVisible();
 });
