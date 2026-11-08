@@ -11,7 +11,9 @@
 Next.js 화면과 FastAPI 서버가 실행되고, 브라우저에서 `/health` 연결을 확인할 수 있다.
 Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend/package-lock.json에 고정한다.
 밭 등록·일상 기록·상태 이력을 SQLite 또는 PostgreSQL에 저장한다. 현재는 인증 없는 1인용 로컬 데모다.
-외부 API·규칙·LLM·PWA 설치·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
+저장한 NCPMS 상세·기상청 예보 JSON으로 근거가 있는 점검표를 생성하고 응답·이력을 DB에 저장한다.
+프로토타입의 기존 응답 JSON도 처음 생성하는 점검에 이전할 수 있다.
+외부 API 자동 수집·위험 등급·LLM·PWA 설치·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
 
 ## 먼저 읽기
 

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
 from app.routes import router
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="밭의단서 API", version="0.2.0", lifespan=lifespan)
     app.state.engine = database_engine(settings.database_url)
     app.include_router(router)
+    app.include_router(checklist_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

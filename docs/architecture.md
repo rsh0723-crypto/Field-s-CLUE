@@ -31,7 +31,7 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 - frontend/: Next.js App Router와 한국어 반응형 시작 화면.
 - 브라우저 → FastAPI GET /health: 연결 확인·5초 제한·실패 안내·수동 재시도.
 - backend/: Pydantic 응답 계약과 명시적인 로컬 origin CORS.
-- DB·외부 데이터·위험 규칙·검색·LLM·알림은 아직 연결하지 않았다.
+- DB는 아래 3단계 저장 계약으로 연결했다. 외부 API 자동 수집·위험 규칙·검색·LLM·알림은 아직 연결하지 않았다.
 - PWA는 목표이며 현재 화면에 설치·오프라인 기능은 없다.
 
 ## 3단계 저장 계약
@@ -42,3 +42,15 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 - POST /farms, GET /farms, GET·POST /farms/{id}/records,
   PATCH /farms/{id}/records/{record_id}/status, GET /farms/{id}/records/{record_id}/history.
 - 밭·기록 관계 확인은 사용자 인증을 대체하지 않는다. 단일 사용자 로컬 실행만 지원한다.
+
+## 점검함 이전
+
+일상 기록과 독립적인 `checklist_batches`, `checklist_tasks`, `checklist_changes`를 추가한다.
+배치는 발표 시각·가져온 시각·격자·근거 문단·비 예보 시각을 불변 JSON으로 보존한다.
+작업 응답은 밭+범위 키로 유지하며 기본 점검과 발표별 비 점검을 구분한다.
+이력과 낙관적 버전 검증을 사용한다. 기존 farms/records/status_changes는 유지한다.
+
+Next.js에서 로컬의 NCPMS 상세·기상청 원본 JSON을 선택하면 FastAPI가 시각별로 정리하고
+점검을 생성한다. 키 없이 저장 자료로 실행할 수 있다. 구체적인 입력·이전 계약은
+[개발 가이드](development.md#프로토타입-점검함-이전-4단계-기능)를 따른다.
+위치 자동 연결·외부 API 자동 수집·토양 자료 표시·공식 예측·LLM은 아직 연동하지 않았다.

@@ -46,3 +46,13 @@ textarea { resize: vertical; }
 .status-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .status-buttons button[aria-pressed="false"] { background: transparent; color: var(--green); border: 1px solid var(--green); }
 [role="alert"] { background: #fff0de; padding: 16px; border-radius: 8px; }
+
+.checklist { margin: 32px 0; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: #eef2e7; }
+.checklist h4 { margin: 0 0 12px; font-size: 20px; }
+.checklist details { margin: 20px 0; }
+.checklist summary { cursor: pointer; font-weight: bold; }
+.checklist .history { padding-left: 22px; }
+.checklist .history li { display: list-item; border: 0; padding: 4px 0; font-size: 15px; }
+.checklist input[type="file"] { max-width: 100%; overflow: hidden; }
+.checklist article, .checklist .hint { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .checklist { padding: 16px; } .checklist fieldset { padding: 12px; } }

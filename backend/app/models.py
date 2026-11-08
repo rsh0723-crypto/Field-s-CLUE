@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from uuid import uuid4
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -40,3 +40,36 @@ class StatusChange(Base):
     status: Mapped[str] = mapped_column(String(20))
     version: Mapped[int] = mapped_column(Integer)
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ChecklistTask(Base):
+    __tablename__ = "checklist_tasks"
+    __table_args__ = (UniqueConstraint("farm_id", "scope"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    farm_id: Mapped[str] = mapped_column(ForeignKey("farms.id"), index=True)
+    scope: Mapped[str] = mapped_column(String(160))
+    code: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class ChecklistBatch(Base):
+    __tablename__ = "checklist_batches"
+    __table_args__ = (UniqueConstraint("farm_id", "digest"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    farm_id: Mapped[str] = mapped_column(ForeignKey("farms.id"), index=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Immutable evidence and forecast metadata for this generation.
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+class ChecklistChange(Base):
+    __tablename__ = "checklist_changes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    task_id: Mapped[str] = mapped_column(ForeignKey("checklist_tasks.id"), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    version: Mapped[int] = mapped_column(Integer)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = mapped_column(String(20))
