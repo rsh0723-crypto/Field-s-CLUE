@@ -29,7 +29,7 @@ def main():
     if args.publish and (not args.title or not args.body_file or not args.body_file.is_file()):
         parser.error("--publish requires --title and an existing --body-file")
     run("git", "check-ref-format", "--branch", args.base)
-    run("git", "fetch", "origin", args.base)
+    run("git", "fetch", "origin", f"refs/heads/{args.base}:refs/remotes/origin/{args.base}")
     base = f"origin/{args.base}"
     branch = run("git", "branch", "--show-current", capture=True).strip()
     if not branch or branch in {"main", args.base}:
