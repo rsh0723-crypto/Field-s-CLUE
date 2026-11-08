@@ -8,9 +8,9 @@
 
 ## 현재 상태
 
-기본 문서와 Git 설정을 준비하는 단계다. 실행 가능한 앱, CI, ship 자동화는 아직 없다.
-예정 기술은 Next.js PWA + FastAPI + PostgreSQL(PostGIS·pgvector)이다.
-패키지 버전과 배포 서비스는 다음 구현 단계에서 확정한다.
+Next.js 화면과 FastAPI 서버가 실행되고, 브라우저에서 `/health` 연결을 확인할 수 있다.
+Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend/package-lock.json에 고정한다.
+DB·외부 API·규칙·LLM·PWA 설치·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
 
 ## 먼저 읽기
 
@@ -33,7 +33,7 @@
 작업 브랜치 → 변경 및 검증 → PR → 검토 → main에 squash 병합.
 브랜치 예: `chore/project-foundation`, `feat/farm-registration`.
 
-현재 설치·실행·테스트 명령은 없다. 실제 코드와 함께 추가한다.
+설치·실행·검증은 [개발 가이드](docs/development.md#설치와-실행)를 따른다. API 키 없이 실행할 수 있다.
 자동 병합·배포는 별도로 구현하고 검증하기 전까지 사용하지 않는다.
 
 ## 기획 자료
