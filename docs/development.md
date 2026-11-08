@@ -3,7 +3,7 @@
 ## 단계
 1. 기본 토대(완료): 문서, 에이전트 지침, Git 제외·줄바꿈, 환경변수 예시.
 2. 실행 뼈대(완료): backend/ FastAPI와 frontend/ Next.js, 버전·의존성 고정, 설치·실행 문서.
-3. 첫 기능: 합성 데이터 기반 밭·기록과 상태 저장, 의미 있는 테스트.
+3. 첫 기능(완료): 합성 데이터 기반 밭·기록과 상태 저장, 의미 있는 테스트.
 4. CI: 로컬과 동일한 린트·타입 검사·테스트·빌드, 비밀값 검사.
 5. ship: 공통 명세와 Codex 진입점, 민감 파일·PR 검사. 먼저 PR 생성과 CI 보고까지.
 6. 외부 API, 규칙·검색 평가, 배포·알림을 순차 연결.
@@ -29,7 +29,7 @@ PR에는 문제·변경 내용·실제 수행한 검증·미정 사항을 남긴
 ## 설치와 실행
 
 Python 3.12, Node.js 24, [uv](https://docs.astral.sh/uv/getting-started/installation/)가 필요하다.
-명령은 저장소 루트에서 시작한다. API 키나 DB 없이 실행할 수 있다.
+명령은 저장소 루트에서 시작한다. API 키 없이 실행할 수 있다. 기본 DB는 로컬 SQLite이며 아래 초기화가 필요하다.
 
 먼저 의존성을 설치한다.
 
@@ -39,10 +39,16 @@ cd frontend
 npm ci
 ```
 
+저장소 루트에서 초기 DB를 준비한다. 이 명령은 기존 DB를 삭제하지 않고 새 마이그레이션만 적용한다.
+
+```bash
+uv run --directory backend alembic upgrade head
+```
+
 터미널 1에서 저장소 루트를 기준으로 서버를 실행한다.
 
 ```bash
-uv run --directory backend uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uv run --directory backend uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 터미널 2에서 화면을 실행한다.
@@ -60,7 +66,7 @@ API 문서는 http://localhost:8000/docs, 상태 응답은 http://localhost:8000
 ## 환경변수
 
 - 서버: 루트 .env.example을 루트 .env로 복사한다. 서버는 이 경로를 명시적으로 읽는다.
-  /health 실행에는 복사나 키 입력이 필요 없다. 실제 키는 아직 사용하지 않는다.
+  /health 실행에는 복사나 키 입력이 필요 없다. 공공 API 키는 아직 사용하지 않는다. DATABASE_URL이 비어 있으면 로컬 SQLite를 사용한다.
 - 화면: frontend/.env.example을 frontend/.env.local로 복사한다.
   기본 API 주소는 http://localhost:8000 이다. Next.js는 루트 .env를 읽지 않는다.
 - 포트를 바꾸거나 휴대폰으로 접속할 때 NEXT_PUBLIC_API_BASE_URL을 **브라우저에서 접근 가능한 서버 주소**로 바꾼다.
@@ -88,6 +94,31 @@ npm run build
 ```
 
 프로덕션 빌드 후 `npm start`로 화면을 실행할 수도 있다. 백엔드는 별도로 실행해야 한다.
-백엔드 테스트는 API 응답과 허용·비허용 origin을 확인한다.
+백엔드 테스트는 API·CORS, 초기 마이그레이션 반복, 밭별 기록 분리, 상태 이력, 오래된 버전의 충돌, 앱 재시작 후 저장 유지, 잘못된 입력을 확인한다.
 프런트 연결 성공·실패·재시도·모바일 화면은 실행 중인 두 서버를 브라우저에서 확인한다.
 CI·ship은 아직 없다. 설치형 PWA·서비스워커·푸시 알림도 후속 단계다.
+
+## 밭·기록·상태 저장
+
+화면에서 밭 이름·정식일·연작 여부를 입력한 뒤 밭을 선택한다.
+날짜·물주기/비료/방제/증상 관찰/기타·내용·상태를 저장하고,
+각 기록 아래 했어요/나중에/모르겠어요로 상태를 변경한다.
+입력은 구조화된 직접 기록이며 AI 추출이나 위험 판단을 수행하지 않는다.
+새로고침·서버 재시작 후에도 DB에 유지된다. 상태 변경은 버전 검증으로 덮어쓰기를 방지하고 이력을 남긴다.
+증상 관찰은 확정 진단을 뜻하지 않는다. 지도·정확한 좌표·사진은 이번 범위에 없다.
+
+## DB 모드와 PostgreSQL / Supabase
+
+- 기본: 루트 기준 data/local/fields-clue.sqlite3. Git 제외 대상이다.
+- PostgreSQL: 루트 .env의 DATABASE_URL에 서버 전용 psycopg 연결 URL을 설정한다.
+  예시 형식은 `postgresql+psycopg://USER:PASSWORD@HOST:5432/DB?sslmode=require`이며 실제 값은 커밋하지 않는다.
+- 먼저 **전용 개발 DB**를 만들고 설정한 뒤 `uv run --directory backend alembic upgrade head`를 명시적으로 실행한다.
+  앱 시작은 원격 DB를 자동으로 변경하지 않는다. schema 변경은 새 Alembic revision으로 추가한다.
+- Supabase에서는 서버 전용 직접 연결 또는 session pooler를 사용한다. anon 키나 브라우저 DB 연결을 사용하지 않는다.
+  초기 PostgreSQL 마이그레이션은 세 데이터 테이블에 RLS를 켜고 공개 정책을 만들지 않는다.
+  서버 DB 계정에는 적절한 소유권/권한이 필요하다. 실제 Supabase 계정 연결은 아직 검증하지 않았다.
+- 테스트는 기본적으로 임시 SQLite를 사용한다. TEST_DATABASE_URL을 지정할 때는 **폐기 가능한 테스트 DB만** 사용한다.
+  테스트가 테이블과 합성 데이터를 생성하므로 운영 DB를 지정하지 않는다.
+- 현재는 인증이 없는 단일 사용자 로컬 데모다. 127.0.0.1에서 실행하고 실제 농가 데이터를 입력하지 않는다.
+  사용자·농가별 접근 통제와 로그인 구현 전에는 인터넷에 공개하지 않는다.
+- 초기화 실패 후에는 연결 설정을 확인한다. DATABASE_URL이나 키 값을 로그·이슈에 붙이지 않는다.
