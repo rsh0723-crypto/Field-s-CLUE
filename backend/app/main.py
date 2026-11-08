@@ -1,8 +1,12 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.config import Settings
+from app.database import database_engine
+from app.routes import router
 
 
 class HealthResponse(BaseModel):
@@ -12,11 +16,19 @@ class HealthResponse(BaseModel):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
-    app = FastAPI(title="밭의단서 API", version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        app.state.engine.dispose()
+
+    app = FastAPI(title="밭의단서 API", version="0.2.0", lifespan=lifespan)
+    app.state.engine = database_engine(settings.database_url)
+    app.include_router(router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST", "PATCH"],
         allow_headers=["Accept", "Content-Type"],
     )
 

@@ -1,3 +1,4 @@
+import { FarmJournal } from "@/components/farm-journal";
 import Link from "next/link";
 import { ConnectionStatus } from "@/components/connection-status";
 
@@ -9,7 +10,7 @@ export default function Home() {
         <p className="eyebrow">오늘의 기록, 다음 계절의 준비</p>
         <h1>내 밭을 이해하는<br />작은 단서를 모아요.</h1>
         <p className="description">지난 작업과 날씨를 함께 돌아보고,<br />다음에 확인할 일을 차근차근 챙깁니다.</p>
-        <div className="notice">지금은 서비스를 준비하고 있어요.<br />밭 등록과 기록 기능은 차례로 열릴 예정입니다.</div>
+        <div className="notice">밭과 작업을 기록하는 첫 단계를 준비했어요.<br />위험 판단과 알림은 이후에 연결됩니다.</div>
       </section>
       <section aria-labelledby="journey-title" className="journey">
         <h2 id="journey-title">밭의단서와 함께할 일</h2>
@@ -19,6 +20,7 @@ export default function Home() {
           <li><span className="number">03</span><div><h3>다음 계절 준비하기</h3><p>확인한 일과 남은 일을 이어서 챙겨요.</p></div></li>
         </ol>
       </section>
+      <FarmJournal />
       <ConnectionStatus />
       <footer>노지 고추 · 탄저병 점검부터 시작합니다.</footer>
     </main>

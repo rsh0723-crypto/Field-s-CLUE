@@ -33,3 +33,12 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 - backend/: Pydantic 응답 계약과 명시적인 로컬 origin CORS.
 - DB·외부 데이터·위험 규칙·검색·LLM·알림은 아직 연결하지 않았다.
 - PWA는 목표이며 현재 화면에 설치·오프라인 기능은 없다.
+
+## 3단계 저장 계약
+- farms: 이름, 고추, 정식일, 연작 여부.
+- records: 밭 FK, 날짜, 작업 종류, 내용, done/later/unknown 상태와 버전.
+- status_changes: 생성 시 초기 상태와 이후 상태 변경 이력(UTC), 버전.
+- SQLite 로컬 데모와 PostgreSQL을 SQLAlchemy로 연결하고 Alembic으로 명시적으로 초기화한다.
+- POST /farms, GET /farms, GET·POST /farms/{id}/records,
+  PATCH /farms/{id}/records/{record_id}/status, GET /farms/{id}/records/{record_id}/history.
+- 밭·기록 관계 확인은 사용자 인증을 대체하지 않는다. 단일 사용자 로컬 실행만 지원한다.

@@ -2,7 +2,14 @@
 name = "fields-clue-backend"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi", "uvicorn", "pydantic-settings"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic-settings",
+    "sqlalchemy>=2.1.8",
+    "psycopg[binary]>=3.3.8",
+    "alembic>=1.20.1",
+]
 
 [dependency-groups]
 dev = ["pytest", "httpx", "ruff"]
