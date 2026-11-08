@@ -5,7 +5,7 @@
 2. 실행 뼈대(완료): backend/ FastAPI와 frontend/ Next.js, 버전·의존성 고정, 설치·실행 문서.
 3. 첫 기능(완료): 합성 데이터 기반 밭·기록과 상태 저장, 의미 있는 테스트.
 4. CI(완료): 로컬과 동일한 린트·타입 검사·테스트·빌드, 비밀값 검사.
-5. ship: 공통 명세와 Codex 진입점, 민감 파일·PR 검사. 먼저 PR 생성과 CI 보고까지.
+5. ship(완료): 공통 명세와 Codex 진입점, 민감 파일·PR 검사. 먼저 PR 생성과 CI 보고까지.
 6. 외부 API, 규칙·검색 평가, 배포·알림을 순차 연결.
 
 완료되지 않은 단계를 사용 가능하다고 안내하지 않는다.
@@ -96,7 +96,7 @@ npm run build
 프로덕션 빌드 후 `npm start`로 화면을 실행할 수도 있다. 백엔드는 별도로 실행해야 한다.
 백엔드 테스트는 API·CORS, 초기 마이그레이션 반복, 밭별 기록 분리, 상태 이력, 오래된 버전의 충돌, 앱 재시작 후 저장 유지, 잘못된 입력을 확인한다.
 프런트 연결 성공·실패·재시도·모바일 화면은 실행 중인 두 서버를 브라우저에서 확인한다.
-CI는 .github/workflows/ci.yml에 있다. ship은 다음 단계다. 설치형 PWA·서비스워커·푸시 알림도 후속 단계다.
+CI는 .github/workflows/ci.yml에 있다. ship은 automation/README.md를 따른다. 설치형 PWA·서비스워커·푸시 알림도 후속 단계다.
 
 ## 밭·기록·상태 저장
 
@@ -141,3 +141,16 @@ uv도 PATH에 있어야 한다. 테스트가 자체적으로 8200/3200 서버를
 전용 data/local/e2e.sqlite3에 합성 데이터를 기록한다. 운영 DB는 사용하지 않는다.
 설치된 Chromium 사용 시 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH로 경로를 지정할 수 있다.
 필수 검사 강제는 별도 GitHub Rules 설정이며, 워크플로 추가만으로 보호 규칙이 활성화되지는 않는다.
+
+## ship 하네스 (5단계)
+
+[준비·사용법](../automation/README.md), [공통 절차](../automation/ship.md),
+[Codex 스킬](../.agents/skills/ship/SKILL.md)을 따른다.
+커밋 전에 민감 파일 경로를 검사하고, 완료된 변경을 검증한 뒤 요청 시 PR을 게시한다.
+필수 CI가 모두 성공한 정확한 HEAD만 통과하며 자동 병합·배포는 하지 않는다.
+하네스 자체 검사는 `python3 -m unittest discover -s automation/tests`로 실행한다.
+
+이번 PR들은 #3 기능 → #4 CI → #5 하네스 순서로 쌓았다.
+앞 두 PR(#3·#4)은 Create a merge commit으로 병합하면 누적 브랜치의 이력을 유지할 수 있다.
+선행 PR 병합 후 후속 PR의 base를 main으로 변경한다(브랜치 삭제 시 GitHub가 자동 변경할 수도 있다).
+중간에 squash를 선택하면 후속 브랜치를 새 main 위로 재정렬해야 할 수 있으므로 먼저 확인한다.

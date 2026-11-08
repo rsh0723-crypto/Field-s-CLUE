@@ -1,0 +1,16 @@
+name: 작업
+description: 기능·오류·문서 작업과 완료 기준
+title: "[작업] "
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 목적과 현재 문제
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 기준과 검증 방법
+    validations:
+      required: true
