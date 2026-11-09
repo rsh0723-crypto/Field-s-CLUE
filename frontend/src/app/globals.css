@@ -56,3 +56,15 @@ textarea { resize: vertical; }
 .checklist input[type="file"] { max-width: 100%; overflow: hidden; }
 .checklist article, .checklist .hint { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .checklist { padding: 16px; } .checklist fieldset { padding: 12px; } }
+
+.soil-panel { padding: 24px; margin: 32px 0; border: 1px solid var(--line); border-radius: 16px; background: #f0eee4; }
+.soil-panel details { margin-top: 24px; }
+.soil-panel summary { cursor: pointer; font-weight: bold; }
+.soil-panel .hint { overflow-wrap: anywhere; }
+.soil-panel input[type="file"] { max-width: 100%; overflow: hidden; }
+.soil-table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 16px; }
+.soil-table caption { text-align: left; font-weight: bold; padding-bottom: 8px; }
+.soil-table th, .soil-table td { padding: 10px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+.soil-table th:first-child { text-align: left; }
+.soil-table tfoot { font-weight: bold; }
+@media (max-width: 600px) { .soil-panel { padding: 16px; } .soil-panel fieldset { padding: 12px; } .soil-table { font-size: 14px; } }

@@ -73,3 +73,14 @@ class ChecklistChange(Base):
     version: Mapped[int] = mapped_column(Integer)
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     source: Mapped[str] = mapped_column(String(20))
+
+
+class FarmSoil(Base):
+    __tablename__ = "farm_soils"
+    farm_id: Mapped[str] = mapped_column(ForeignKey("farms.id"), primary_key=True)
+    region_code: Mapped[str] = mapped_column(String(10))
+    region_name: Mapped[str] = mapped_column(String(120))
+    drainage: Mapped[dict] = mapped_column(JSON)
+    suitability: Mapped[dict] = mapped_column(JSON)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(Integer, default=1)
