@@ -12,7 +12,7 @@ type Task = {
 type Checklist = {
   id: string; remaining: number; generated_at: string; items: Task[];
   forecast: { issued_at_kst: string; nx: number; ny: number; expired: boolean; superseded: boolean;
-    selected_points: number; rain_points: number; first_point_kst: string; last_point_kst: string };
+    selected_points: number; rain_points: number; first_point_kst: string; last_point_kst: string; source?: string; collected_at_kst?: string };
 };
 type Change = { status: Status; version: number; changed_at: string; source: string };
 const statuses: Record<Status, string> = { done: "했어요", later: "나중에", unsure: "모르겠어요", pending: "미확인" };
@@ -75,6 +75,26 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
     finally { setBusy(false); }
   }
 
+  async function refreshForecast() {
+    if (!doc) return;
+    setBusy(true); setError(""); setMessage("기상청 예보를 가져오는 중이에요. 잠시 기다려 주세요.");
+    try {
+      const next = await api<Checklist & { refresh_result: string }>(`${base}/refresh`, {
+        method: "POST", body: JSON.stringify({ batch_id: doc.id }),
+        signal: AbortSignal.timeout(45000),
+      });
+      setDoc(next); setHistory({});
+      setMessage(next.refresh_result === "already_current"
+        ? "현재 조회 가능한 발표의 점검표가 이미 있어요. 응답은 그대로 유지했어요."
+        : "새 예보로 점검표를 갱신했어요. 기본 점검 응답은 유지했어요.");
+    } catch (e) {
+      setMessage("");
+      setError((e as Error).name === "TimeoutError"
+        ? "요청 시간이 초과됐어요. 점검표 새로고침으로 결과를 먼저 확인해 주세요."
+        : (e as Error).message);
+    } finally { setBusy(false); }
+  }
+
   async function respond(task: Task, status: Status) {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -98,11 +118,16 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
     <p className="hint">기상 기반 자체 점검 · 공식 예측 아님. 병 진단이나 농약 처방을 제공하지 않아요.</p>
     <p role="status" aria-live="polite">{message}</p>
     {error && <p role="alert">{error}</p>}
-    <button type="button" disabled={busy || loading} onClick={() => void load()}>점검표 새로고침</button>
+    <div className="status-buttons">
+      <button type="button" disabled={busy || loading} onClick={() => void load()}>점검표 새로고침</button>
+      <button type="button" disabled={busy || loading || !doc} onClick={() => void refreshForecast()}>최신 예보로 갱신</button>
+    </div>
+    <p className="hint">처음 연결한 지역의 새 예보로 점검을 갱신해요. 처음 사용할 때는 아래에서 저장 자료를 한 번 가져와 주세요.</p>
     {loading ? <p>점검표를 불러오는 중이에요.</p> : !doc ? <p>아직 점검표가 없어요. 아래에서 저장해 둔 자료를 가져와 주세요.</p> : <>
       <p>남은 점검 <strong>{doc.remaining}개</strong></p>
       <p className="hint">예보 발표: {time(doc.forecast.issued_at_kst)} (한국 시각)<br />예보 격자: {doc.forecast.nx}, {doc.forecast.ny} · 생성 당시 검사한 시각: {doc.forecast.selected_points}개</p>
-      {(doc.forecast.expired || doc.forecast.superseded) && <p className="notice">{doc.forecast.expired ? "예보 기간이 지났어요." : "발표 후 시간이 지났어요. 최신 예보가 있는지 확인해 주세요."} 새로운 예보 원본으로 다시 가져오세요. 이전 기록의 응답은 계속 저장할 수 있어요.</p>}
+      {(doc.forecast.expired || doc.forecast.superseded) && <p className="notice">{doc.forecast.expired ? "예보 기간이 지났어요." : "발표 후 시간이 지났어요. 최신 예보가 있는지 확인해 주세요."} ‘최신 예보로 갱신’을 누르거나 새로운 예보 원본을 가져오세요. 이전 기록의 응답은 계속 저장할 수 있어요.</p>}
+      {doc.forecast.collected_at_kst && <p className="hint">기상청 API 수집: {time(doc.forecast.collected_at_kst)} (한국 시각)</p>}
       <ul className="records">{doc.items.map((task) => <li key={task.id}><article>
         <h4>{task.title}</h4><p>현재 상태: <strong>{statuses[task.status]}</strong></p>
         <div className="status-buttons" role="group" aria-label={`${task.title} 응답`}>

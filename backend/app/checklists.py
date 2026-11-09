@@ -279,8 +279,13 @@ async def import_sources(farm_id: UUID, request: Request):
         if not isinstance(exc, ValidationError):
             message = str(exc)
         raise HTTPException(422, message) from None
+    return persist_generated(request.app.state.engine, farm_id, payload, release, now, legacy)
+
+
+def persist_generated(engine, farm_id, payload, release, now, legacy=None):
+    legacy = legacy or {}
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-    with Session(request.app.state.engine, expire_on_commit=False) as session:
+    with Session(engine, expire_on_commit=False) as session:
         farm_exists(session, farm_id)
         batch = session.scalar(
             select(ChecklistBatch).where(

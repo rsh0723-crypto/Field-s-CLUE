@@ -3,7 +3,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const response = await fetch(`${base.replace(/\/$/, "")}${path}`, {
     ...options,
     headers: { "Content-Type": "application/json", ...options.headers },
-    signal: AbortSignal.timeout(8000),
+    signal: options.signal ?? AbortSignal.timeout(8000),
     cache: "no-store",
   });
   if (!response.ok) {
