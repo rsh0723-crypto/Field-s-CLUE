@@ -29,16 +29,25 @@
 
 ## 재현
 
-저장소 루트에서 Python 3.12로 실행한다. 별도 패키지 설치 없이 일반 인증키(Decoding)를 입력창에 넣는다.
+저장소 루트에서 실행한다. 아래 명령은 사용자 PC에서 실호출을 확인한 Python 3.13을 선택한다. 별도 패키지 설치 없이 일반 인증키(Decoding)를 입력창에 넣는다.
 
 ```powershell
-py -3.12 prototypes/local-checklist/fetch_asos_daily.py
-py -3.12 prototypes/local-checklist/fetch_asos_daily.py --start 2023-07-26 --end 2023-08-01
+py -3.13 prototypes/local-checklist/fetch_asos_daily.py
+py -3.13 prototypes/local-checklist/fetch_asos_daily.py --start 2023-07-26 --end 2023-08-01
 ```
 
 CSV 기본 저장 위치는 Git에서 제외되는 `data/local/`이다. 월별 요약은 콘솔에 출력한다. 기존 파일이 있으면 새 `--output` 경로를 지정한다. 키는 입력창 또는 로컬 환경변수 `ASOS_DAILY_API_KEY`로 제공한다.
 
-PowerShell 실호출 결과와 Python 코드의 모의 응답 검증을 구분한다. Python 문법 검사와 모의 응답을 사용한 요청 인코딩, 날짜 누락·중복, 관측소 불일치, 61행 CSV 출력, 빈칸·0 구분 및 월별 집계 검증을 통과했다. Python으로 실제 API를 다시 호출하는 작업은 사용자 PC에서 위 명령으로 재현할 수 있다.
+PowerShell 실호출 결과와 Python 코드의 모의 응답 검증을 구분한다. Python 문법 검사와 모의 응답을 사용한 요청 인코딩, 날짜 누락·중복, 관측소 불일치, 61행 CSV 출력, 빈칸·0 구분 및 월별 집계 검증을 통과했다. 
+## Python 실호출 확인
+
+2026-11-10, 사용자가 Windows PowerShell에서 Python 3.13으로 PR #7의 수집 스크립트를 실행했다. 안동 ASOS `136`의 2023-06-01~2023-07-31 자료에 대해 스크립트의 날짜·관측소 검증과 로컬 CSV 저장을 통과했다. 사용자가 공유한 콘솔 출력은 아래와 같다.
+
+```text
+저장 완료 (61행): data\local\andong_asos_136_20230601_20230731.csv
+```
+
+월별 강수 수치는 앞서 공유한 PowerShell 실호출 결과다. 이번 Python 실행은 저장 완료 메시지로 확인했으며, 월별 출력과 원본 CSV는 직접 대조하지 않았다.
 
 ## 출처
 
