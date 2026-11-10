@@ -10,7 +10,7 @@ export default function Home() {
         <p className="eyebrow">오늘의 기록, 다음 계절의 준비</p>
         <h1>내 밭을 이해하는<br />작은 단서를 모아요.</h1>
         <p className="description">지난 작업과 날씨를 함께 돌아보고,<br />다음에 확인할 일을 차근차근 챙깁니다.</p>
-        <div className="notice">밭과 작업을 기록하는 첫 단계를 준비했어요.<br />위험 판단과 알림은 이후에 연결됩니다.</div>
+        <div className="notice">밭과 작업을 기록하고, 저장한 예보·근거로 점검을 이어가요.<br />자동 위험 판단과 알림은 이후에 연결됩니다.</div>
       </section>
       <section aria-labelledby="journey-title" className="journey">
         <h2 id="journey-title">밭의단서와 함께할 일</h2>

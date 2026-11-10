@@ -11,13 +11,18 @@
 Next.js 화면과 FastAPI 서버가 실행되고, 브라우저에서 `/health` 연결을 확인할 수 있다.
 Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend/package-lock.json에 고정한다.
 밭 등록·일상 기록·상태 이력을 SQLite 또는 PostgreSQL에 저장한다. 현재는 인증 없는 1인용 로컬 데모다.
-외부 API·규칙·LLM·PWA 설치·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
+저장한 NCPMS 상세·기상청 예보 JSON으로 근거가 있는 점검표를 생성하고 응답·이력을 DB에 저장한다.
+프로토타입의 기존 응답 JSON도 처음 생성하는 점검에 이전할 수 있다.
+저장한 배수등급·고추 토양적성 XML을 가져오면 지역 통계 분포를 참고 표로 확인할 수 있다.
+서버의 기상청 키를 설정하면 ‘최신 예보로 갱신’ 버튼으로 예보를 수집하고 점검표를 갱신한다.
+다른 외부 API 자동 수집·위험 등급·LLM·PWA 설치·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
 
 ## 먼저 읽기
 
 - [에이전트 작업 지침](AGENTS.md)
 - [MVP 범위와 미정 사항](docs/scope.md)
 - [시스템 구조](docs/architecture.md)
+- [데이터 확보·연결 현황](docs/data-inventory.md)
 - [개발 순서와 GitHub 설정](docs/development.md)
 - [설계 결정 기록](docs/decisions/0001-foundation.md)
 
