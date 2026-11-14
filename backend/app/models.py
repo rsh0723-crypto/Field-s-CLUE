@@ -1,7 +1,19 @@
 from datetime import date, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -84,3 +96,42 @@ class FarmSoil(Base):
     suitability: Mapped[dict] = mapped_column(JSON)
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class KnowledgeDocument(Base):
+    __tablename__ = "knowledge_documents"
+    __table_args__ = (
+        UniqueConstraint("source_key", "content_hash"),
+        Index(
+            "uq_knowledge_active_source",
+            "source_key",
+            unique=True,
+            sqlite_where=text("active"),
+            postgresql_where=text("active"),
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_key: Mapped[str] = mapped_column(String(64), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(200))
+    source_url: Mapped[str] = mapped_column(String(2048))
+    publisher: Mapped[str] = mapped_column(String(120))
+    source_kind: Mapped[str] = mapped_column(String(30))
+    crop: Mapped[str] = mapped_column(String(20))
+    disease: Mapped[str] = mapped_column(String(60))
+    published_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rights_note: Mapped[str] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class KnowledgePassage(Base):
+    __tablename__ = "knowledge_passages"
+    __table_args__ = (UniqueConstraint("document_id", "ordinal"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id"), index=True)
+    ordinal: Mapped[int] = mapped_column(Integer)
+    section: Mapped[str] = mapped_column(String(120))
+    locator: Mapped[str] = mapped_column(String(200))
+    content: Mapped[str] = mapped_column(Text)
+    terms: Mapped[list] = mapped_column(JSON)

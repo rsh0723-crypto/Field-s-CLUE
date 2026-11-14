@@ -302,3 +302,9 @@ py -3 -m uv run --directory backend alembic upgrade head
 검증은 합성 XML로 수행한다. 이전 마이그레이션의 기록 보존, 재시작 유지,
 밭별 분리, 손상 파일, 크기 제한, 충돌과 0 면적을 확인한다.
 확보 데이터 전체 현황은 [데이터 목록](data-inventory.md)을 참고한다.
+
+## 방제 지침 근거 검색
+
+0004 마이그레이션 후 밭 선택 화면에서 근거 검색을 사용할 수 있다.
+기존 점검함 재사용·NCPMS JSON·지침 텍스트 등록과 판본 보존은 [검색 가이드](guideline-search.md)를 따른다.
+문서 원문은 Git에 올리지 않으며 검색에는 API 키나 LLM 키가 필요 없다.

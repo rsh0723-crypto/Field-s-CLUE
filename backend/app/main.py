@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
+from app.knowledge import router as knowledge_router
 from app.refresh import RefreshGuard
 from app.refresh import router as refresh_router
 from app.routes import router
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(checklist_router)
     app.include_router(refresh_router)
     app.include_router(soil_router)
+    app.include_router(knowledge_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

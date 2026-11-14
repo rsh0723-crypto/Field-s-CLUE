@@ -68,3 +68,13 @@ textarea { resize: vertical; }
 .soil-table th:first-child { text-align: left; }
 .soil-table tfoot { font-weight: bold; }
 @media (max-width: 600px) { .soil-panel { padding: 16px; } .soil-panel fieldset { padding: 12px; } .soil-table { font-size: 14px; } }
+
+.guideline-search { padding: 24px; margin: 32px 0; border: 1px solid var(--line); border-radius: 16px; background: #f3f0e8; }
+.guideline-search details { margin: 20px 0; }
+.guideline-search summary { cursor: pointer; font-weight: bold; }
+.guideline-search blockquote { margin: 16px 0; padding: 12px 16px; border-left: 3px solid #78916e; background: #fff; }
+.guideline-search .hint, .guideline-search h4, .guideline-search li { overflow-wrap: anywhere; }
+.guideline-search .sources ul { padding-left: 22px; }
+.guideline-search .sources ul li { display: list-item; padding: 8px 0; }
+.guideline-search input[type="file"] { max-width: 100%; overflow: hidden; }
+@media (max-width: 600px) { .guideline-search { padding: 16px; } .guideline-search fieldset { padding: 12px; } }

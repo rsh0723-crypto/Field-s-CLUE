@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { GuidelineSearch } from "@/components/guideline-search";
 import { FarmSoil } from "@/components/farm-soil";
 import { FarmChecklist } from "@/components/farm-checklist";
 import { api } from "@/lib/api";
@@ -103,6 +104,7 @@ export function FarmJournal() {
     {selected && !loading && <>
       <FarmChecklist key={selected} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} />
       <FarmSoil key={`soil-${selected}`} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} />
+      <GuidelineSearch key={`knowledge-${selected}`} farmId={selected} />
       <form onSubmit={addRecord}><fieldset disabled={busy}><legend>일상 기록</legend>
         <label>날짜<input type="date" name="recorded_on" defaultValue={today()} required /></label>
         <label>작업 종류<select name="kind">{Object.entries(kinds).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
