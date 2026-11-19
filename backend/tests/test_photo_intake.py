@@ -83,6 +83,42 @@ def upload(client, base, contents, content_type="image/jpeg", part=PART):
     )
 
 
+def test_photo_options_scope_and_pagination(app_url, monkeypatch):
+    monkeypatch.setattr(routes, "OPTION_PAGE_SIZE", 1)
+    engine = database_engine(app_url)
+    with connect(app_url) as client:
+        base, other = case_paths(client, engine)
+        farm_path, case_id = base.rsplit("/cases/", 1)
+        _, other_case_id = other.rsplit("/cases/", 1)
+        newest = str(uuid4())
+        with engine.begin() as connection:
+            connection.execute(
+                insert(cases).values(
+                    id=newest,
+                    farm_id=farm_path.rsplit("/", 1)[1],
+                    season="SYN_2",
+                    status="SYN_OPEN",
+                    opened_at=datetime(2026, 2, 1, tzinfo=UTC),
+                )
+            )
+        path = f"{farm_path}/cases/photo-options"
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.json() == {
+            "cases": [{"id": newest, "opened_at": "2026-02-01T00:00:00Z"}],
+            "parts": [{"id": PART, "label": "Synthetic part"}],
+            "more_cases": True,
+            "more_parts": False,
+        }
+        second = client.get(path, params={"case_offset": 1}).json()
+        assert second["cases"] == [{"id": case_id, "opened_at": "2026-01-01T00:00:00Z"}]
+        assert second["more_cases"] is False
+        assert other_case_id not in response.text
+        assert client.get(path, params={"case_offset": -1}).status_code == 422
+        assert client.get(f"/farms/{uuid4()}/cases/photo-options").status_code == 404
+    engine.dispose()
+
+
 def test_gps_removed_hash_quality_observation_and_delete(app_url, tmp_path, monkeypatch):
     root = tmp_path / "uploads"
     monkeypatch.setattr(routes, "UPLOAD_ROOT", root)

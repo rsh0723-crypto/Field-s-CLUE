@@ -1,9 +1,10 @@
 import hashlib
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -14,12 +15,75 @@ from app.cases.models import case_observations, case_photos, cases
 from app.config import ROOT
 from app.knowledge.models import entities
 from app.photos.images import IMAGE_FORMATS, MAX_UPLOAD_BYTES, InvalidPhoto, sanitize_photo
+from app.routes import farm_exists
 
-router = APIRouter(prefix="/farms/{farm_id}/cases/{case_id}", tags=["case photos"])
+router = APIRouter(prefix="/farms/{farm_id}/cases", tags=["case photos"])
 UPLOAD_ROOT = ROOT / "uploads" / "case-photos"
 ENTITY_ID_PATTERN = r"^[A-Za-z0-9_.-]{1,80}$"
 PhotoQuality = Literal["ok", "retake", "unreadable"]
 ClueState = Literal["support", "counter", "unknown", "unreadable"]
+OPTION_PAGE_SIZE = 50
+
+
+class CaseOption(BaseModel):
+    id: UUID
+    opened_at: datetime
+
+    @field_validator("opened_at")
+    @classmethod
+    def use_utc_for_naive_dates(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+class PartOption(BaseModel):
+    id: str
+    label: str
+
+
+class PhotoOptions(BaseModel):
+    cases: list[CaseOption]
+    parts: list[PartOption]
+    more_cases: bool
+    more_parts: bool
+
+
+@router.get("/photo-options", response_model=PhotoOptions)
+def photo_options(
+    farm_id: UUID,
+    request: Request,
+    case_offset: Annotated[int, Query(ge=0, le=2_147_483_647)] = 0,
+    part_offset: Annotated[int, Query(ge=0, le=2_147_483_647)] = 0,
+):
+    with Session(request.app.state.engine) as session:
+        farm_exists(session, farm_id)
+        case_options = (
+            session.execute(
+                select(cases.c.id, cases.c.opened_at)
+                .where(cases.c.farm_id == str(farm_id))
+                .order_by(cases.c.opened_at.desc(), cases.c.id)
+                .offset(case_offset)
+                .limit(OPTION_PAGE_SIZE + 1)
+            )
+            .mappings()
+            .all()
+        )
+        part_options = (
+            session.execute(
+                select(entities.c.id, entities.c.label)
+                .where(entities.c.kind == "part")
+                .order_by(entities.c.label, entities.c.id)
+                .offset(part_offset)
+                .limit(OPTION_PAGE_SIZE + 1)
+            )
+            .mappings()
+            .all()
+        )
+    return {
+        "cases": case_options[:OPTION_PAGE_SIZE],
+        "parts": part_options[:OPTION_PAGE_SIZE],
+        "more_cases": len(case_options) > OPTION_PAGE_SIZE,
+        "more_parts": len(part_options) > OPTION_PAGE_SIZE,
+    }
 
 
 class PhotoOutput(BaseModel):
@@ -128,7 +192,7 @@ def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_ty
 
 
 @router.post(
-    "/photos",
+    "/{case_id}/photos",
     response_model=PhotoOutput,
     status_code=201,
     openapi_extra={
@@ -166,7 +230,7 @@ async def upload_photo(
     )
 
 
-@router.post("/observations", response_model=ObservationOutput, status_code=201)
+@router.post("/{case_id}/observations", response_model=ObservationOutput, status_code=201)
 def record_observation(farm_id: UUID, case_id: UUID, body: ObservationInput, request: Request):
     observation_id = uuid4()
     try:
@@ -193,7 +257,7 @@ def record_observation(farm_id: UUID, case_id: UUID, body: ObservationInput, req
     return ObservationOutput(id=observation_id, **body.model_dump())
 
 
-@router.delete("/photos/{photo_id}", status_code=204)
+@router.delete("/{case_id}/photos/{photo_id}", status_code=204)
 def delete_photo(farm_id: UUID, case_id: UUID, photo_id: UUID, request: Request) -> Response:
     engine = request.app.state.engine
     try:
