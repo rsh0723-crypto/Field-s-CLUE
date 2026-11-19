@@ -101,6 +101,13 @@ Ruff와 pytest를 실행하고, `frontend`는 Node.js 24에서 `npm ci` 후 린�
 `secrets`는 Gitleaks로 Git 이력을 검사하고 탐지된 비밀값은 출력에서 가린다.
 저장소 Secret 등록 없이 실행할 수 있다. ship·Capacitor 앱 빌드·푸시 알림은 후속 단계다.
 
+`Claude PR Review`는 같은 저장소의 검토 대상 경로를 변경한 준비 완료 PR에서
+Claude GitHub App으로 1차 검토 댓글을 남긴다. 대상 경로는
+[`claude-review.yml`](../.github/workflows/claude-review.yml)의 `paths`에 나열한다.
+토큰은 GitHub Actions Secret `CLAUDE_CODE_OAUTH_TOKEN`으로 관리한다. 저장소 변수
+`CLAUDE_REVIEW_MAX_TURNS`의 기본값은 20이며, 한 작업은 최대 12분 동안 실행된다.
+같은 PR에서 검토 실행이 겹치면 이전 실행을 취소한다. 최종 확인은 사람이 병합 전에 수행한다.
+
 ## 밭·기록·상태 저장
 
 화면에서 밭 이름·정식일·연작 여부를 입력한 뒤 밭을 선택한다.
