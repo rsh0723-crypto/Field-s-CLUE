@@ -110,6 +110,26 @@ Claude GitHub App으로 1차 검토 댓글을 남긴다. 대상 경로는
 검토 플러그인 실행과 PR 조회·diff·댓글 도구는 워크플로의 `--allowedTools`에 명시한다.
 실제 댓글 검증은 변경된 워크플로가 기본 브랜치에 반영된 뒤 수행한다.
 
+## 감별표 CSV 가져오기
+
+전용 개발 DB에 `0004_kb`까지 마이그레이션을 적용한 뒤 저장소 루트에서 실행한다.
+
+```bash
+uv run --directory backend python -m app.knowledge.import_csv ../data/local/differential.csv
+```
+
+UTF-8 CSV(선택 BOM)의 헤더는 아래 열을 각각 한 번 포함한다. 열 순서는 자유이며 한 행은 관계 하나다.
+
+```text
+relation_id,candidate_id,candidate_label,relation,object_id,object_kind,object_label,crop_id,crop_label,polarity,strength,source_id,source_title,source_url,publisher,license,passage_id,ordinal,passage_text,locator
+```
+
+- 조건 목적어는 `clue`이며 `risk_condition`에는 `source_id`부터 `locator`까지 모두 필요하다. 다른 관계의 출처는 아홉 열을 모두 채우거나 모두 비운다.
+- `has_clue`에는 `support`, `counter`, `exclude` 중 하나가 필요하다. `strength`는 선택적인 양의 정수 순서값이다.
+- 같은 CSV 안에서 공유하는 ID의 정의는 일치해야 한다. 엔터티 종류는 같은 ID에 고정되며 출처나 문단 내용을 바꾸려면 새 ID를 사용한다.
+- 재가져오면 같은 엔터티와 관계의 버전이 증가하고, 해당 관계는 다시 `draft`가 된다. 한 행이라도 잘못되면 전체를 취소한다.
+- URL은 출처 식별용으로 저장한다. CLI는 네트워크를 사용하지 않는다. 시험 후보 ID는 `CAND_SYN_1`처럼 합성 값으로 만든다.
+
 ## 밭·기록·상태 저장
 
 화면에서 밭 이름·정식일·연작 여부를 입력한 뒤 밭을 선택한다.
