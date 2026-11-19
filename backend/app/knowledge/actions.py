@@ -26,7 +26,7 @@ class ReviewedActions:
     pesticide_lookup_url: str = PESTICIDE_LOOKUP_URL
 
 
-def _source_url(value: str) -> str | None:
+def public_source_url(value: str) -> str | None:
     try:
         url = HttpUrl(value)
     except ValidationError:
@@ -74,7 +74,7 @@ def get_reviewed_actions(connection: Connection, candidate_id: str) -> ReviewedA
     )
     actions = []
     for row in connection.execute(statement):
-        source_url = _source_url(row.url)
+        source_url = public_source_url(row.url)
         if source_url is not None:
             actions.append(
                 ReviewedAction(
