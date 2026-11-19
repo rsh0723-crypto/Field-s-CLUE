@@ -3,7 +3,7 @@
 목표 구조·최종 파이프라인·데이터 계약 초안은 [target-architecture.md](target-architecture.md)에 있다.
 
 ## 예정 파이프라인
-Next.js PWA → FastAPI → 외부 데이터 수집·조건 계산·지침 적재
+Capacitor 앱(Next.js 정적 출력) → FastAPI → 외부 데이터 수집·조건 계산·지침 적재
 → PostgreSQL(PostGIS·pgvector) → 규칙 엔진 → 근거 검색·LLM 설명
 → 화면·알림 → 응답·상태 저장. 각 단계에서 평가·로그를 남긴다.
 
@@ -35,7 +35,7 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 - 브라우저 → FastAPI GET /health: 연결 확인·5초 제한·실패 안내·수동 재시도.
 - backend/: Pydantic 응답 계약과 명시적인 로컬 origin CORS.
 - DB는 아래 3단계 저장 계약으로 연결했다. 기상청 예보의 수동 갱신을 연결했다. 다른 외부 API 자동 수집·위험 규칙·검색·LLM·알림은 아직 연결하지 않았다.
-- PWA는 목표이며 현재 화면에 설치·오프라인 기능은 없다.
+- Capacitor 앱은 목표이며 현재는 브라우저 화면만 있다. 설치·오프라인·Push 기능은 없다.
 
 ## 3단계 저장 계약
 - farms: 이름, 고추, 정식일, 연작 여부.

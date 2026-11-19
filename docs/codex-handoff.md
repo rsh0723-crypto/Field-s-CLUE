@@ -6,7 +6,7 @@
 ## 1. 현재 상태 (2026-11-19, main `c66ee50`)
 - 구현됨: 밭·기록·상태 이력, 점검함(NCPMS 상세 + 기상청 예보 JSON), 서버의 '최신 예보로 갱신',
   지역 토양 참고 표, 안동 ASOS 과거 기상 수집 스크립트(prototypes/).
-- 없음: CI, 알림, 감별 지식베이스, 사례 테이블, 사진 접수, LLM, 인증, 배포, PWA 설치.
+- 없음: CI, 알림, 감별 지식베이스, 사례 테이블, 사진 접수, LLM, 인증, 배포, Capacitor 앱.
 - 사이버식물병원 진단증상이미지 CSV(15151054): `이미지번호, 작목번호, 증상분류번호`, 1,740행, CP949.
   작목 400·541·146 세 개. 사진·URL·코드표는 포함되지 않는다. 코드표와 D6 API 계약은 미확인.
 
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | A1 | 혼동 후보 2~3종과 비병해 후보 | 합성 후보 `CAND_SYN_*`로만 구현, 실제 병명 시드 금지 | 미정 |
 | A2 | 감별표 검토자와 검토 절차 | 검토자 없으면 모든 관계 `draft` | 미정 |
-| A3 | 진단 확인 등급 | farmer · extension_center · lab | 제안 |
+| A3 | 진단 확인 등급 (누가 원인을 확인했는지와 그 근거의 강도) | farmer(농가 판단) · extension_center(농업기술센터 등 전문가 육안·상담) · lab(검사기관 분석) | 사용자 검토 중 |
 | A4 | 알림 빈도 상한·조용한 시간 | ② 사건당 1회, ① 하루 1회 요약, 21~06시 보내지 않음 | 제안 |
 | A5 | 강우 사건 묶기 간격 | 설정값 6시간, 위험 판단에 사용 금지 | 제안 |
 | A6 | 판단 보류 관문 수치 | 보수적(보류 쪽) 설정값, 검증 전 임시 | 미정 |
@@ -30,8 +30,10 @@
 ### B. 제품·기술
 | # | 항목 | 기본안 (임시) | 상태 |
 |---|---|---|---|
-| B1 | 모바일 방식 | PWA 우선, Push 신뢰도 문제 시 Capacitor | 제안 |
-| B2 | LLM 공급자·모델 | 공급자 인터페이스 + 가짜 구현만. 실제 호출 없음 | 미정 |
+| B1 | 모바일 방식 | **Capacitor** + Next.js 정적 출력 | **확정** |
+| B1a | 앱 ID·우선 플랫폼 | Android 먼저, 앱 ID 예: `kr.fieldsclue.app` | 미정 |
+| B1b | Push 계정 | Firebase(FCM)·Apple Developer(APNs) 계정 소유자 | 미정 |
+| B2 | LLM 공급자·모델 | 실제 키 사용 가능. 키는 사용자 서버 `.env`에만 두고 자동화 환경·CI에는 주지 않음(C3). 기본 테스트는 가짜 구현, 실제 호출은 `live` 표시 시험을 사용자가 직접 실행. 공급자는 `.env.example`의 `OPENAI_API_KEY` 기준(다르면 수정) | **확정**(공급자 이름 확인 필요) |
 | B3 | 운영 DB | 로컬 SQLite, PostgreSQL 호환 유지 | 미정 |
 | B4 | 인증 | 단일 사용자 로컬 데모 유지 | 미정 |
 | B5 | 배포 환경 | 없음 | 미정 |
@@ -41,10 +43,10 @@
 ### C. 자동화 운영
 | # | 항목 | 기본안 | 상태 |
 |---|---|---|---|
-| C1 | 권한 | 브랜치·PR까지. main 병합·배포·운영 DB 마이그레이션은 사람 | 제안 |
+| C1 | 권한 | 브랜치·PR까지. main 병합·배포·운영 DB 마이그레이션은 사람 | **확정** |
 | C2 | 완료 조건 | 각 패키지의 '완료 조건' + development.md 검사 명령 통과 | 제안 |
-| C3 | 비밀값 | 자동화 환경에 실제 키를 주지 않는다. 테스트는 가짜 응답 | 제안 |
-| C4 | 사람 검토 필수 경로 | `app/rules/`, `app/knowledge/`, `backend/migrations/`, 조치·알림 문구, 개인정보 처리 | 제안 |
+| C3 | 비밀값 | 자동화 환경에 실제 키를 주지 않는다. 테스트는 가짜 응답 | **확정** |
+| C4 | 검토 필수 경로 | `app/rules/`, `app/knowledge/`, `backend/migrations/`, 조치·알림 문구, 개인정보 처리. Claude가 PR에서 1차 검토(WP0b), 사람이 병합 전 최종 확인. 연결 전까지는 사람이 직접 검토 | **확정**(연결 대기) |
 | C5 | 중단 조건 | 같은 검사 3회 실패, 범위 밖 변경 필요, 도메인 결정 필요 → 멈추고 PR에 질문 기록 | 제안 |
 | C6 | PR 크기 | 패키지 1개 = PR 1개, 무관한 리팩터링 금지 | 제안 |
 
@@ -57,6 +59,12 @@
   frontend `npm ci && npm run lint && npm run typecheck && npm run build`. Python 3.12, Node 24.
 - 비밀값 검사(gitleaks 등) 추가. 키 없이 통과해야 한다.
 - 완료 조건: PR에서 CI가 실제로 한 번 실행되어 통과. development.md 4단계를 '완료'로 갱신.
+
+### WP0b Claude PR 1차 검토 🔒 (저장소 Secret 등록은 사용자)
+- GitHub Actions에서 C4 경로가 바뀐 PR에 Claude 검토를 실행하는 워크플로(예: `anthropics/claude-code-action`, 버전 고정).
+- 검토 기준은 AGENTS.md와 이 문서의 금지 사항. 검토 결과는 PR 코멘트이며 승인·병합 권한이 없다.
+- 사용자가 저장소 Secret에 Anthropic API 키를 등록하거나 Claude GitHub App을 연결해야 동작한다.
+- 완료 조건: C4 경로를 건드린 시험 PR에서 검토 코멘트가 1회 달리고, 다른 경로만 바뀐 PR에서는 실행되지 않음.
 
 ### WP1 감별 지식베이스 테이블 🔓 (시드는 합성만, A1·A2 🔒)
 - target-architecture.md §4의 `kb_*` 테이블과 Alembic 마이그레이션.
@@ -104,8 +112,17 @@
 - 코드표가 오면 `kb_code_mappings`(system=plant119)에 연결. CSV는 커밋하지 않는다.
 - 완료 조건: 합성 CP949 CSV로 개수·인코딩·중복 이미지번호 거부 시험.
 
+### WP11 Capacitor 앱 껍데기 🔒 (B1a·B1b·B5)
+- Next.js를 정적 출력으로 바꾼다. 현재 frontend에는 route handler·server action·동적 경로가 없어 가능하다.
+  설정 전 `frontend/AGENTS.md` 지침대로 `node_modules/next/dist/docs/`의 정적 출력 문서를 먼저 읽는다.
+- Capacitor 설정과 Android 프로젝트, 카메라 플러그인. Push 플러그인은 B1b 결정 후.
+- 기기에서는 localhost가 기기 자신이다. `NEXT_PUBLIC_API_BASE_URL`은 기기가 접근할 수 있는 HTTPS 서버(B5),
+  에뮬레이터 개발 시 호스트 주소를 쓴다. Capacitor WebView origin을 서버 `CORS_ORIGINS`에 추가한다.
+- 사진은 업로드 전에 기기에서 줄이고 EXIF를 지운다(서버 WP6에서도 다시 지운다).
+- 완료 조건: `npm run build`로 정적 출력 생성, `npx cap sync` 성공, 에뮬레이터에서 `/health` 연결 화면 확인(실행 결과를 PR에 기록).
+
 ## 4. 자동화 공통 규칙
 - AGENTS.md를 우선한다. 위험 임계값·병명·약제를 만들어 내지 않는다.
-- 외부 API를 실제로 호출하지 않는다. 기존 fixture 방식의 가짜 응답을 쓴다.
+- 외부 API·LLM을 실제로 호출하지 않는다. 기존 fixture 방식의 가짜 응답을 쓴다. 실제 호출 시험은 `live` 표시로 기본 제외한다.
 - PR 본문: 목적, 변경, 실행한 검사 명령과 결과, 미실행 이유, 남은 결정 항목 번호(A1 등).
 - 문서 갱신: 기능이 생기면 architecture.md '현재 구현 범위'와 development.md에 반영한다.

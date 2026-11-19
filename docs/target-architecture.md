@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-  subgraph Client["휴대폰 (PWA → 필요 시 Capacitor)"]
+  subgraph Client["휴대폰 앱 (Capacitor + Next.js 정적 출력)"]
     UI["화면·알림함<br/>사진 촬영·문항 응답"]
   end
   subgraph API["FastAPI"]
@@ -26,7 +26,7 @@ flowchart LR
   end
   DB[("PostgreSQL<br/>(로컬은 SQLite)")]
   FS[("사진 저장소<br/>Git 제외")]
-  LLM["LLM 공급자<br/>(미정)"]
+  LLM["LLM 공급자<br/>(키는 서버 .env)"]
   EXT["공공 API<br/>기상청·NCPMS·농약등록"]
 
   UI --> R
@@ -87,7 +87,7 @@ flowchart TD
 | `app/rules/` | `rank_candidates`, 관문, `next_question`, 알림 규칙. 순수 함수 + `RULE_VERSION` | 없음 |
 | `app/cases/` | 사례·관측·후보·확인·조치·경과 저장과 상태 이력 | 없음 |
 | `app/weather/` | 예보 수집(기존 `forecast.py` 재사용), 발표 보관, 격자 변환, 강우 사건 | 기상청 |
-| `app/alerts/` | 알림 생성·중복 제거·빈도 제한·알림함 | 없음 (Push는 후속) |
+| `app/alerts/` | 알림 생성·중복 제거·빈도 제한·알림함 | FCM·APNs (후속) |
 | `app/photos/` | 업로드, EXIF 제거, 크기·형식 검사, 저장 경로 | 없음 |
 | `app/agent/` | 도구 스키마, LLM 공급자 인터페이스와 가짜 구현, 출력 검사 | LLM (가짜가 기본) |
 | `app/sources/` | 원문 문단 적재, 범위 제한 검색 | 없음 (후속) |
@@ -156,7 +156,12 @@ LLM 출력 검사(테스트로 고정):
 관문 수치는 설정값이며, 검증 세트로 정하기 전까지 보수적 값(보류 쪽)을 쓴다.
 미확인 단서는 점수에 0이고, 후보를 제외하지 않는다(단조성 시험).
 
-## 7. 평가와 로그
+## 7. 모바일 앱 경계
+- Capacitor가 Next.js 정적 출력을 감싼다. 화면은 서버 렌더링에 의존하지 않고 FastAPI만 호출한다.
+- 기기 기능: 카메라(`@capacitor/camera`), Push(`@capacitor/push-notifications`, FCM·APNs), 오프라인 기록은 후속.
+- 서버는 기기에서 접근 가능한 HTTPS 주소가 필요하다(배포 B5). 인증(B4) 없이 외부 공개하지 않는다.
+
+## 8. 평가와 로그
 - 규칙 단위 시험, 단조성 시험, 오인식 주입 시험은 합성 데이터로 CI에서 실행한다.
 - 현장 확인 사례 평가는 외부 확인 사례가 생긴 뒤 별도 실행한다.
 - 지표: 선행 시간, 헛알림(비 적중과 농가 '필요 없었음' 분리), 후보 포함률, 보류 없이 틀린 비율, 근거 없는 조치 노출(목표 0), 우선순위 변화.
