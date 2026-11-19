@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree
 
-from app.checklists import KST
+from app.weather.summary import KST
 
 ENDPOINT = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
 MAX_PAGE_BYTES = 2 * 1024 * 1024
