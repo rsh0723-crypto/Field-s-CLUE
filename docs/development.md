@@ -223,6 +223,7 @@ uv run --directory backend python -m app.weather.farm_alerts --farm-id <밭 UUID
 
 개발 DB에 `0007_farm_locations`까지 적용한다. 밭을 등록한 뒤 아래 위치 API를 이용할 수 있다.
 
+- 일상 기록 화면에서 밭을 선택한 뒤 ‘밭 위치’에 WGS84 십진수 위경도를 입력하고 저장한다. 저장한 다음에는 격자와 버전을 표시하며, 위치 변경 시 위경도를 새로 입력한다. 버전이 충돌하면 최신 격자를 다시 불러온 뒤 입력한다.
 - `PATCH /farms/{farm_id}/location` 본문은 `latitude`, `longitude`(WGS84 십진수), `version`이다. 최초 등록에는 버전 0을 보내며, 수정에는 최신 버전을 사용한다. 입력과 격자 범위를 확인한 뒤 최신 위치를 저장한다.
 - `GET /farms/{farm_id}/location`과 위치 저장 결과는 `grid_nx`, `grid_ny`, `version`을 반환한다. 등록 전 조회 결과는 `null`이다. 입력 검증 실패와 버전 충돌 응답은 원래 위경도를 포함하지 않는다.
 - 예보 보관 CLI는 등록 위치의 격자를 사용한다. 기존 밭은 점검표 격자를 계속 사용할 수 있다. 점검함의 기존 발표 기록과 수동 갱신은 해당 점검표에 확인된 격자를 기준으로 한다.
