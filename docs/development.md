@@ -155,6 +155,17 @@ uv run --directory backend python -m app.weather.collect --farm-id <밭 UUID>
 - 변환은 기상청의 Lambert 등각원추 5 km 격자에 대한 [기상청 연구보고서 부록 1](https://www.codil.or.kr/filebank/original/RK/OTKCRK181127/OTKCRK181127.pdf) 및 [좌표 변환식 §II](https://journal.kaopg.or.kr/articles/xml/k9OX/)를 따른다. 이 격자는 [단기예보 조회 서비스](https://www.data.go.kr/data/15084084/openapi.do)의 입력이다. 밭 실측이나 행정구역 결과를 의미하지 않는다.
 - 정확한 위치는 서버 DB에만 저장한다. 변환에 외부 주소 검색이나 LLM을 사용하지 않으며, 검증은 공개 투영 기준점과 합성 좌표로 수행한다.
 
+## 사례 사진 접수와 수동 삭제
+
+개발 DB의 기존 사례 및 지식베이스의 부위·단서 ID를 사용한다. 현재 API는 로컬 데모에서
+기존 사례에 사진과 증상 응답을 추가하는 용도다.
+
+- `POST /farms/{farm_id}/cases/{case_id}/photos?part_entity_id=…&quality=…`의 본문에 이미지 바이트를 보낸다. `Content-Type`은 `image/jpeg` 또는 `image/png`다. 품질은 사용자가 `ok`, `retake`, `unreadable` 중에서 고른다.
+- 사진 한 장의 입력 및 저장 한도는 8 MiB다. 한 변 8192픽셀, 총 2000만 픽셀을 넘는 이미지와 애니메이션은 거부한다. JPEG로 재인코딩할 때 촬영 방향을 보정하고 EXIF·GPS 등 원본 메타데이터를 제거한다. 서버는 `uploads/case-photos/`에 저장본만 쓰고 저장본의 SHA-256을 기록한다.
+- `POST /farms/{farm_id}/cases/{case_id}/observations` 본문은 `clue_id`, `state`, 선택적인 `photo_id`다. 상태는 `support`, `counter`, `unknown`, `unreadable`이다. 출처는 사람이 입력한 `farmer`로 저장된다.
+- `DELETE /farms/{farm_id}/cases/{case_id}/photos/{photo_id}`는 저장본과 사진 레코드를 지운다. 연결했던 증상 응답은 사진 참조를 해제한 상태로 보존한다. A7이 확정되기 전에는 수동으로 삭제하며 자동 삭제 일정은 없다.
+- 합성 검증은 `uv run --project backend pytest backend/tests/test_photo_intake.py`로 실행한다.
+
 ## 사례 저장 검증
 
 사례 저장 테이블은 감별 지식베이스 리비전 `0004_kb` 다음인 `0005_cases`에서 추가한다. 로컬 시험은 개발 DB 또는
