@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
+from secrets import token_bytes
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.agent.provider import OpenAIProvider
+from app.agent.routes import router as agent_router
 from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
@@ -33,9 +36,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = database_engine(settings.database_url)
     app.state.settings = settings
     app.state.refresh_guard = RefreshGuard()
+    api_key = settings.openai_api_key.get_secret_value().strip()
+    model = settings.openai_model.strip()
+    app.state.agent_provider = OpenAIProvider(api_key, model) if api_key and model else None
+    app.state.agent_draft_key = token_bytes(32)
     app.include_router(router)
     app.include_router(location_router)
     app.include_router(photo_router)
+    app.include_router(agent_router)
     app.include_router(checklist_router)
     app.include_router(refresh_router)
     app.include_router(soil_router)

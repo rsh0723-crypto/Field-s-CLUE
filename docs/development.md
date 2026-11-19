@@ -129,6 +129,32 @@ A6 임시 설정은 `app/rules/config.py`의 `GateSettings`에 있다.
 이 값은 합성 검증을 위한 관문 값이다. 기상 위험 임계값이나 발병 확률은 산출하지 않는다.
 사진↔답변 비교에는 사람이 확인한 사진 소견을 별도 입력으로 사용한다.
 
+## 사례 에이전트와 관측 확인
+
+- `POST /farms/{farm_id}/cases/{case_id}/assistant/preview` 본문은 `observations` 목록이며,
+  각 항목은 감별표에서 검토된 `clue_id`와 `support`, `counter`, `unknown`, `unreadable` 중 하나의 `state`를 받는다.
+  기존 사례와 저장된 관측으로 후보·보류 결과를 계산하고 입력 목록에서 하나의 관측 초안을 제안할 수 있다.
+- 응답의 `draft`가 있으면 내용을 확인한 뒤 `POST /farms/{farm_id}/cases/{case_id}/assistant/confirm`에
+  `draft_token`과 `confirmed: true`를 보낸다. 토큰은 현재 서버 인스턴스의 서명으로 검증한다.
+  재시작이나 여러 인스턴스 사이를 이동하면 같은 서버에서 초안을 다시 생성해야 한다.
+  확인 후 `farmer` 관측 1건을 저장하며 같은 토큰으로 재시도해도 관측은 중복되지 않는다.
+  이 응답의 `version`은 해당 사례의 저장 관측 건수다.
+- 보호된 도구 계약은 `app.agent.schemas.TOOL_SCHEMAS`에 있다. 서버가 규칙과 근거를 조회하고,
+  모델에는 고정 상태 값과 개수만 전달한다. 이름·좌표·사진·자유문·근거 원문은 전송하지 않는다.
+  생육 단계와 시·군이 저장돼 있지 않으면 농장 문맥에서 미확인으로 반환한다.
+- 모델은 설명 주제와 서버 목록의 번호만 반환할 수 있다. 목록 밖 번호, 추가 항목, 확정 문장이나 좌표 같은
+  자유 출력은 검증에서 탈락하고, 같은 규칙 결과의 서버 템플릿으로 응답한다.
+- OpenAI를 쓰려면 로컬 서버 설정에 `OPENAI_API_KEY`와 구조화 출력을 지원하는 `OPENAI_MODEL`을 설정한다.
+  둘 중 하나라도 없으면 템플릿으로 응답한다. 어댑터는 [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)의
+  [구조화 출력](https://developers.openai.com/api/docs/guides/structured-outputs)과 `store: false`를 사용한다.
+
+```bash
+uv run --project backend pytest backend/tests/test_case_assistant.py
+```
+
+기본 검증은 `live`를 제외한다. 실제 요청 검증은 사용자가 로컬 키와 모델을 설정한 뒤
+`uv run --project backend pytest -m live backend/tests/test_case_assistant.py`로 명시적으로 실행한다.
+
 ## 예보 보관과 알림함
 
 개발 DB에 최신 마이그레이션을 적용하고, 밭 위치를 등록하거나 점검표에 예보 격자를 연결한 뒤

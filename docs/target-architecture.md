@@ -139,13 +139,16 @@ flowchart TD
 | `next_question` | case_id | 질문 1개와 이유 | 결정적 |
 | `get_reviewed_actions` | candidate_id | 검토된 조치와 출처 링크 | 결정적 |
 | `search_sources` | query, crop, candidate | 원문 문단과 출처 (없으면 확인되지 않음) | 결정적 |
-| `update_case` | case_id, 변경 | 새 버전 | 결정적 |
+| `update_case` | case_id, 서버가 서명한 관측 초안, 사용자 확인 | 관측 ID, 사례 관측 버전 | 결정적 |
 
 LLM 출력 검사(테스트로 고정):
 - `get_reviewed_actions`에 없는 조치·약제명·희석배수 → 차단
 - '~병입니다' 같은 확정 표현 → 차단
 - 요청 본문의 이름·정확한 좌표 → 차단
 - LLM 실패 시 도구 결과를 템플릿으로 그대로 표시
+
+WP8의 `update_case`는 사용자가 확인한 증상 관측만 추가한다.
+후보·진단 확인·조치 상태와 지식 변경은 이 경로에서 수행하지 않는다.
 
 ## 6. 판단 관문
 

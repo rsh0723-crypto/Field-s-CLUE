@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     forecast_api_key: SecretStr = Field(
         default=SecretStr(""), validation_alias="ShortTerm_Forecast_OPENAPI_KEY"
     )
+    openai_api_key: SecretStr = SecretStr("")
+    openai_model: str = ""
 
     database_url: str = "sqlite:///data/local/fields-clue.sqlite3"
 
