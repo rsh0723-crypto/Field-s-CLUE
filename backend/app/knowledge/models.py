@@ -97,4 +97,14 @@ code_mappings = Table(
     CheckConstraint("system IN ('ncpms', 'pesticide', 'plant119')", name="ck_kb_mapping_system"),
 )
 
-TABLES = (sources, passages, entities, relations, code_mappings)
+action_display_policies = Table(
+    "kb_action_display_policies",
+    metadata,
+    Column("action_id", ForeignKey("kb_entities.id"), primary_key=True),
+    Column("entity_version", Integer, primary_key=True),
+    Column("kind", String(12), nullable=False),
+    CheckConstraint("entity_version > 0", name="ck_kb_action_display_version"),
+    CheckConstraint("kind IN ('general', 'pesticide')", name="ck_kb_action_display_kind"),
+)
+
+TABLES = (sources, passages, entities, relations, code_mappings, action_display_policies)
