@@ -1,4 +1,5 @@
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from io import BytesIO
 from uuid import uuid4
@@ -116,6 +117,53 @@ def test_photo_options_scope_and_pagination(app_url, monkeypatch):
         assert other_case_id not in response.text
         assert client.get(path, params={"case_offset": -1}).status_code == 422
         assert client.get(f"/farms/{uuid4()}/cases/photo-options").status_code == 404
+    engine.dispose()
+
+
+def test_same_upload_id_replays_only_the_same_case_and_photo(app_url, tmp_path, monkeypatch):
+    monkeypatch.setattr(routes, "UPLOAD_ROOT", tmp_path)
+    engine = database_engine(app_url)
+    upload_id = uuid4()
+    image = synthetic_jpeg()
+    with connect(app_url) as client:
+        base, other = case_paths(client, engine)
+        params = {"part_entity_id": PART, "quality": "ok", "upload_id": str(upload_id)}
+        headers = {"Content-Type": "image/jpeg"}
+
+        def submit(_):
+            return client.post(f"{base}/photos", params=params, content=image, headers=headers)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            stored, replay = pool.map(submit, range(2))
+        assert stored.status_code == replay.status_code == 201
+        assert stored.json() == replay.json()
+        assert stored.json()["id"] == str(upload_id)
+        changed = client.post(
+            f"{base}/photos",
+            params=params | {"quality": "unreadable"},
+            content=image,
+            headers=headers,
+        )
+        assert changed.status_code == 409
+        changed_bytes = client.post(
+            f"{base}/photos",
+            params=params,
+            content=synthetic_png(),
+            headers={"Content-Type": "image/png"},
+        )
+        assert changed_bytes.status_code == 409
+        assert (
+            client.post(
+                f"{other}/photos",
+                params=params,
+                content=image,
+                headers=headers,
+            ).status_code
+            == 409
+        )
+        with engine.connect() as connection:
+            assert len(connection.execute(select(case_photos.c.id)).all()) == 1
+        assert list(tmp_path.glob("*.jpg")) == [tmp_path / f"{upload_id}.jpg"]
     engine.dispose()
 
 

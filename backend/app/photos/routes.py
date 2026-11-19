@@ -106,14 +106,14 @@ class ObservationOutput(ObservationInput):
     source: Literal["farmer"] = "farmer"
 
 
-def _case_exists(session: Session, farm_id: UUID, case_id: UUID) -> None:
-    match = session.scalar(
-        select(cases.c.id).where(
-            cases.c.id == str(case_id),
-            cases.c.farm_id == str(farm_id),
-        )
+def _case_exists(session: Session, farm_id: UUID, case_id: UUID, *, lock: bool = False) -> None:
+    query = select(cases.c.id).where(
+        cases.c.id == str(case_id),
+        cases.c.farm_id == str(farm_id),
     )
-    if match is None:
+    if lock:
+        query = query.with_for_update()
+    if session.scalar(query) is None:
         raise HTTPException(404, "해당 밭의 사례를 찾을 수 없습니다.")
 
 
@@ -147,17 +147,42 @@ async def _read_photo(request: Request) -> bytearray:
     return raw
 
 
-def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_type):
-    photo_id = uuid4()
+def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_type, upload_id):
+    photo_id = upload_id or uuid4()
     filename = f"{photo_id}.jpg"
     target = UPLOAD_ROOT / filename
     written = False
     try:
         with Session(engine) as session, session.begin():
-            _case_exists(session, farm_id, case_id)
+            if upload_id is not None and engine.dialect.name == "sqlite":
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            _case_exists(session, farm_id, case_id, lock=upload_id is not None)
             _entity_exists(session, part_entity_id, "part")
             cleaned = sanitize_photo(raw, media_type)
             digest = hashlib.sha256(cleaned).hexdigest()
+            photo = PhotoOutput(
+                id=photo_id,
+                part_entity_id=part_entity_id,
+                quality=quality,
+                sha256=digest,
+                exif_stripped=True,
+            )
+            if upload_id is not None:
+                previous = session.execute(
+                    select(case_photos).where(case_photos.c.id == str(photo_id))
+                ).first()
+                if previous is not None:
+                    if (
+                        previous.case_id == str(case_id)
+                        and previous.part_entity_id == part_entity_id
+                        and previous.quality == quality
+                        and previous.sha256 == digest
+                        and previous.exif_stripped
+                        and previous.stored_path == f"case-photos/{filename}"
+                        and target.is_file()
+                    ):
+                        return photo
+                    raise HTTPException(409, "이 촬영본의 기존 저장 요청과 정보가 다릅니다.")
             UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as stream:
                 written = True
@@ -182,13 +207,7 @@ def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_ty
             except OSError:
                 raise HTTPException(503, "사진 저장을 정리하지 못했습니다.") from None
         raise HTTPException(503, "사진을 저장하지 못했습니다.") from None
-    return PhotoOutput(
-        id=photo_id,
-        part_entity_id=part_entity_id,
-        quality=quality,
-        sha256=digest,
-        exif_stripped=True,
-    )
+    return photo
 
 
 @router.post(
@@ -211,6 +230,7 @@ async def upload_photo(
     request: Request,
     part_entity_id: Annotated[str, Query(pattern=ENTITY_ID_PATTERN)],
     quality: PhotoQuality,
+    upload_id: UUID | None = None,
 ):
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if media_type not in IMAGE_FORMATS:
@@ -227,6 +247,7 @@ async def upload_photo(
         quality,
         raw,
         media_type,
+        upload_id,
     )
 
 

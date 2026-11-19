@@ -38,12 +38,13 @@ const openedDate = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Seoul",
 });
 
-export function CasePhotoUpload({ bytes, onUploading }: {
-  bytes: Blob; onUploading: (value: boolean) => void;
+export function CasePhotoUpload({ bytes, uploadId, onUploading }: {
+  bytes: Blob; uploadId: string; onUploading: (value: boolean) => void;
 }) {
   const farms = useOptions<Farm[]>("/farms");
   const [farmId, setFarmId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   function updateSaving(value: boolean) {
     setSaving(value);
     onUploading(value);
@@ -60,21 +61,23 @@ export function CasePhotoUpload({ bytes, onUploading }: {
       {farms.value?.data?.length === 0 && <p>등록된 밭이 없어요.</p>}
       {!!farms.value?.data?.length && (
         <label>사진을 첨부할 밭
-          <select value={farmId} onChange={(event) => setFarmId(event.target.value)} disabled={saving}>
+          <select value={farmId} onChange={(event) => setFarmId(event.target.value)} disabled={saving || saved}>
             <option value="">밭 선택</option>
             {farms.value.data.map((farm) => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
           </select>
         </label>
       )}
       {farmId && (
-        <UploadForm key={farmId} farmId={farmId} bytes={bytes} saving={saving} onSaving={updateSaving} />
+        <UploadForm key={farmId} farmId={farmId} bytes={bytes} uploadId={uploadId}
+          saving={saving} saved={saved} onSaving={updateSaving} onSaved={() => setSaved(true)} />
       )}
     </div>
   );
 }
 
-function UploadForm({ farmId, bytes, saving, onSaving }: {
-  farmId: string; bytes: Blob; saving: boolean; onSaving: (value: boolean) => void;
+function UploadForm({ farmId, bytes, uploadId, saving, saved, onSaving, onSaved }: {
+  farmId: string; bytes: Blob; uploadId: string; saving: boolean; saved: boolean;
+  onSaving: (value: boolean) => void; onSaved: () => void;
 }) {
   const [caseOffset, setCaseOffset] = useState(0);
   const [partOffset, setPartOffset] = useState(0);
@@ -82,7 +85,6 @@ function UploadForm({ farmId, bytes, saving, onSaving }: {
   const [partId, setPartId] = useState("");
   const [quality, setQuality] = useState("");
   const [message, setMessage] = useState("");
-  const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   const base = `/farms/${encodeURIComponent(farmId)}/cases`;
   const options = useOptions<Options>(`${base}/photo-options?case_offset=${caseOffset}&part_offset=${partOffset}`);
@@ -94,15 +96,19 @@ function UploadForm({ farmId, bytes, saving, onSaving }: {
     onSaving(true);
     setMessage("");
     try {
-      const query = new URLSearchParams({ part_entity_id: partId, quality });
+      const query = new URLSearchParams({ part_entity_id: partId, quality, upload_id: uploadId });
       await api<unknown>(`${base}/${encodeURIComponent(caseId)}/photos?${query}`, {
         method: "POST", headers: { "Content-Type": "image/jpeg" }, body: bytes,
         signal: AbortSignal.timeout(30000),
       });
-      setSaved(true);
+      onSaved();
       setMessage("사례에 사진을 저장했어요.");
-    } catch {
-      setMessage("사진 저장 결과를 확인하지 못했어요. 다시 보내기 전에 사례의 저장 상태를 확인해 주세요.");
+    } catch (error) {
+      if (error instanceof Error && !(error instanceof TypeError) && !(error instanceof DOMException)) {
+        setMessage(error.message);
+      } else {
+        setMessage("연결을 확인하고 같은 사례·부위·품질로 다시 저장해 주세요. 같은 요청은 한 번만 저장돼요.");
+      }
     } finally {
       inFlight.current = false;
       onSaving(false);

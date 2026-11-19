@@ -235,7 +235,7 @@ uv run --directory backend python -m app.weather.farm_alerts --farm-id <밭 UUID
 
 - `GET /farms/{farm_id}/cases/photo-options`는 해당 밭의 사례 ID와 개설 시각, 등록된 부위 ID와 라벨을 조회한다. `case_offset`과 `part_offset`으로 각각 50개씩 더 볼 수 있다.
 
-- `POST /farms/{farm_id}/cases/{case_id}/photos?part_entity_id=…&quality=…`의 본문에 이미지 바이트를 보낸다. `Content-Type`은 `image/jpeg` 또는 `image/png`다. 품질은 사용자가 `ok`, `retake`, `unreadable` 중에서 고른다.
+- `POST /farms/{farm_id}/cases/{case_id}/photos?part_entity_id=…&quality=…`의 본문에 이미지 바이트를 보낸다. `Content-Type`은 `image/jpeg` 또는 `image/png`다. 품질은 사용자가 `ok`, `retake`, `unreadable` 중에서 고른다. 앱이 같은 `upload_id`를 다시 보내면 동일 사례·부위·품질·사진 내용일 때 기존 결과를 반환한다. 조건이 달라지면 409로 응답한다.
 - 사진 한 장의 입력 및 저장 한도는 8 MiB다. 한 변 8192픽셀, 총 2000만 픽셀을 넘는 이미지와 애니메이션은 거부한다. JPEG로 재인코딩할 때 촬영 방향을 보정하고 EXIF·GPS 등 원본 메타데이터를 제거한다. 서버는 `uploads/case-photos/`에 저장본만 쓰고 저장본의 SHA-256을 기록한다.
 - `POST /farms/{farm_id}/cases/{case_id}/observations` 본문은 `clue_id`, `state`, 선택적인 `photo_id`다. 상태는 `support`, `counter`, `unknown`, `unreadable`이다. 출처는 사람이 입력한 `farmer`로 저장된다.
 - `DELETE /farms/{farm_id}/cases/{case_id}/photos/{photo_id}`는 저장본과 사진 레코드를 지운다. 연결했던 증상 응답은 사진 참조를 해제한 상태로 보존한다. A7이 확정되기 전에는 수동으로 삭제하며 자동 삭제 일정은 없다.

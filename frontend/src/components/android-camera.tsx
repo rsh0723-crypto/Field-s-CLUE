@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { CasePhotoUpload } from "@/components/case-photo-upload";
 
-type Preview = { url: string; bytes: Blob; width: number; height: number };
+type Preview = { id: string; url: string; bytes: Blob; width: number; height: number };
 const subscribe = () => () => {};
 
 export function AndroidCamera() {
@@ -46,7 +46,9 @@ export function AndroidCamera() {
       const response = await fetch(photo.webPath);
       if (!response.ok) throw new Error("Photo read failed");
       const { bytes, width, height } = await preparePhoto(await response.blob());
-      if (mounted.current) setPreview({ url: URL.createObjectURL(bytes), bytes, width, height });
+      if (mounted.current) {
+        setPreview({ id: crypto.randomUUID(), url: URL.createObjectURL(bytes), bytes, width, height });
+      }
     } catch {
       if (mounted.current) setError("사진을 가져오지 못했어요. 다시 촬영할 수 있어요.");
     } finally {
@@ -67,7 +69,8 @@ export function AndroidCamera() {
           <Image unoptimized src={preview.url} width={preview.width} height={preview.height}
             alt="촬영한 사진의 미리보기" />
           <button onClick={() => setPreview(null)} disabled={busy || uploading}>미리보기 지우기</button>
-          <CasePhotoUpload key={preview.url} bytes={preview.bytes} onUploading={setUploading} />
+          <CasePhotoUpload key={preview.id} uploadId={preview.id} bytes={preview.bytes}
+            onUploading={setUploading} />
         </>
       )}
     </section>
