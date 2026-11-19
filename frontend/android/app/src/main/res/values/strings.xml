@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">밭의단서</string>
+    <string name="title_activity_main">밭의단서</string>
+    <string name="package_name">kr.fieldsclue.app</string>
+    <string name="custom_url_scheme">kr.fieldsclue.app</string>
+</resources>

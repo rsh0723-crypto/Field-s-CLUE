@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiBaseUrl } from "@/lib/api";
 
 type Status = "checking" | "connected" | "unavailable";
 const labels: Record<Status, string> = {
@@ -18,8 +19,7 @@ export function ConnectionStatus() {
     controller.current = request;
     const timer = setTimeout(() => request.abort(), 5000);
     async function fetchHealth() {
-      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-      const response = await fetch(`${base.replace(/\/$/, "")}/health`, { signal: request.signal, cache: "no-store" });
+      const response = await fetch(`${apiBaseUrl()}/health`, { signal: request.signal, cache: "no-store" });
       if (!response.ok) throw new Error("Health request failed");
       const data: unknown = await response.json();
       if (!data || typeof data !== "object" || !("status" in data) || data.status !== "ok" || !("service" in data) || data.service !== "fields-clue-api") {

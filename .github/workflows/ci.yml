@@ -51,6 +51,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      - run: npm run build:android
+      - run: npx --no-install cap sync android
 
   secrets:
     runs-on: ubuntu-latest

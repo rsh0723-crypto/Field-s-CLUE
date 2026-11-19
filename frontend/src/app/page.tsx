@@ -1,6 +1,7 @@
 import { FarmJournal } from "@/components/farm-journal";
 import Link from "next/link";
 import { ConnectionStatus } from "@/components/connection-status";
+import { AndroidCamera } from "@/components/android-camera";
 
 export default function Home() {
   return (
@@ -21,6 +22,7 @@ export default function Home() {
         </ol>
       </section>
       <FarmJournal />
+      <AndroidCamera />
       <ConnectionStatus />
       <footer>노지 고추 · 탄저병 점검부터 시작합니다.</footer>
     </main>

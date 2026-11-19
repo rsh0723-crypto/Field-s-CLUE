@@ -19,6 +19,8 @@ li { border-top: 1px solid var(--line); padding-top: 18px; }
 h3 { font-size: 19px; margin: 12px 0 4px; }
 li p { font-size: 16px; color: var(--muted); margin: 0; }
 .connection { background: #eaf0e3; border: 1px solid var(--line); padding: 24px; border-radius: 16px; }
+.camera-panel { margin-bottom: 20px; }
+.camera-panel img { display: block; max-width: 100%; height: auto; margin: 16px 0; }
 .status { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #6d756c; flex-shrink: 0; }
 .connected .dot { background: #305c3d; }

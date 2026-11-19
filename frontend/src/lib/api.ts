@@ -1,6 +1,9 @@
+export function apiBaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-  const response = await fetch(`${base.replace(/\/$/, "")}${path}`, {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
     ...options,
     headers: { "Content-Type": "application/json", ...options.headers },
     signal: options.signal ?? AbortSignal.timeout(8000),
