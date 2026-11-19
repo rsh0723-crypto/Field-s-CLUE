@@ -99,7 +99,38 @@ npm run build
 GitHub Actions의 `Project CI`는 PR과 main 푸시에서 실행된다. `backend`는 Python 3.12에서
 Ruff와 pytest를 실행하고, `frontend`는 Node.js 24에서 `npm ci` 후 린트·타입 검사·빌드를 실행한다.
 `secrets`는 Gitleaks로 Git 이력을 검사하고 탐지된 비밀값은 출력에서 가린다.
-저장소 Secret 등록 없이 실행할 수 있다. ship·Capacitor 앱 빌드·푸시 알림은 후속 단계다.
+저장소 Secret 등록 없이 실행할 수 있다. 프런트엔드 작업은 Android용 정적 출력과 Capacitor 동기화도 검사한다. ship·푸시 알림은 후속 단계다.
+
+## Android 로컬 개발
+
+WP11의 Android 앱 ID는 `kr.fieldsclue.app`이다. 일반 웹은 기존 `npm run dev`,
+`npm run build`, `npm start`를 사용한다. Android용 정적 출력은 `frontend/`에서 만든다.
+
+```bash
+npm ci
+npm run build:android
+npx --no-install cap sync android
+npx --no-install cap open android
+```
+
+Android 빌드는 `out/`에 정적 파일을 만든다. 로컬 기본 API 주소는
+`http://10.0.2.2:8000`이며 빌드 전에 `NEXT_PUBLIC_API_BASE_URL` 환경변수로 재정의할 수 있다.
+Android Studio에서 에뮬레이터와 Debug 변형을 선택한다. Debug의 네트워크 설정은
+에뮬레이터가 개발 PC에 접근하는 `10.0.2.2`에만 외부 HTTP를 허용한다.
+[Capacitor Android 환경 설정](https://capacitorjs.com/docs/getting-started/environment-setup)을 따른다.
+
+FastAPI는 개발 PC의 127.0.0.1:8000에서 실행한다. `CORS_ORIGINS`에 Android
+WebView origin인 `http://localhost`를 포함한다. PowerShell에서는 저장소 루트에서 실행한다.
+
+```powershell
+$env:CORS_ORIGINS = '["http://localhost:3000","http://127.0.0.1:3000","http://localhost"]'
+uv run --directory backend uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+에뮬레이터에서 앱을 연 뒤 ‘서비스 서버와 연결되었어요’ 표시를 확인한다.
+Android의 카메라 미리보기는 촬영 결과를 최대 한 변 1600픽셀로 줄이고 EXIF를 복사하지 않는 JPEG로
+다시 인코딩한다. 이 화면은 미리보기만 제공하며 사례 업로드 UI는 후속이다.
+Push와 운영 배포 설정도 이번 로컬 앱 범위에서 제외했다.
 
 `Claude PR Review`는 같은 저장소의 검토 대상 경로를 변경한 준비 완료 PR에서
 Claude GitHub App으로 1차 검토 댓글을 남긴다. 대상 경로는

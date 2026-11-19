@@ -32,12 +32,12 @@
 | # | 항목 | 기본안 (임시) | 상태 |
 |---|---|---|---|
 | B1 | 모바일 방식 | **Capacitor** + Next.js 정적 출력 | **확정** |
-| B1a | 앱 ID·우선 플랫폼 | Android 먼저, 앱 ID 예: `kr.fieldsclue.app` | 미정 |
-| B1b | Push 계정 | Firebase(FCM)·Apple Developer(APNs) 계정 소유자 | 미정 |
+| B1a | 앱 ID·우선 플랫폼 | Android 먼저, `kr.fieldsclue.app` | **확정** |
+| B1b | Push 계정 | WP11에서는 Push를 보류한다. FCM·APNs 계정은 후속 연결 시 결정 | WP11 범위 확정 |
 | B2 | LLM 공급자·모델 | 실제 키 사용 가능. 키는 사용자 서버 `.env`에만 두고 자동화 환경·CI에는 주지 않음(C3). 기본 테스트는 가짜 구현, 실제 호출은 `live` 표시 시험을 사용자가 직접 실행. 공급자는 OpenAI(`OPENAI_API_KEY`). 모델 이름은 설정값 | **확정** |
 | B3 | 운영 DB | 로컬 SQLite, PostgreSQL 호환 유지 | 미정 |
 | B4 | 인증 | 단일 사용자 로컬 데모 유지 | 미정 |
-| B5 | 배포 환경 | 없음 | 미정 |
+| B5 | 배포 환경 | WP11은 로컬 Android 에뮬레이터와 개발 PC의 FastAPI로 검증한다. 운영 배포는 미정 | WP11 범위 확정 |
 | B6 | 예보 자동 수집 실행 위치 | CLI 명령만 제공, 상시 스케줄러는 B5 이후 | 제안 |
 | B7 | D6 API와 코드표 제공 | 받기 전에는 CSV 가져오기만, 코드 해석 없음 | 대기 |
 
@@ -141,7 +141,7 @@
 - 기기에서는 localhost가 기기 자신이다. `NEXT_PUBLIC_API_BASE_URL`은 기기가 접근할 수 있는 HTTPS 서버(B5),
   에뮬레이터 개발 시 호스트 주소를 쓴다. Capacitor WebView origin을 서버 `CORS_ORIGINS`에 추가한다.
 - 사진은 업로드 전에 기기에서 줄이고 EXIF를 지운다(서버 WP6에서도 다시 지운다).
-- 완료 조건: `npm run build`로 정적 출력 생성, `npx cap sync` 성공, 에뮬레이터에서 `/health` 연결 화면 확인(실행 결과를 PR에 기록).
+- 검증: `npm run build:android`로 정적 출력을 생성하고 `npx cap sync android`를 실행한다. 이번 PR은 자동 검사까지 진행하며 에뮬레이터의 `/health` 화면은 사용자 Android 환경에서 확인한다.
 
 ## 4. 자동화 공통 규칙
 - AGENTS.md를 우선한다. 위험 임계값·병명·약제를 만들어 내지 않는다.
