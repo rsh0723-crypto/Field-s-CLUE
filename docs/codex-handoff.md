@@ -55,6 +55,10 @@
 
 표기: 🔓 결정 없이 진행 가능 / 🔒 표의 결정이 필요(그 전엔 합성·설정값으로만).
 
+선행 관계: WP0 → (WP0b, WP1, WP2, WP4, WP5 병렬 가능) → WP3(WP1·WP2 필요), WP6(WP2), WP7(WP1), WP10(WP1)
+→ WP8(WP3·WP7) → WP9(WP2·WP4) → WP11(B1a·B1b·B5 결정 후).
+시작 프롬프트는 [codex-kickoff-prompt.md](codex-kickoff-prompt.md)에 있다.
+
 ### WP0 CI 🔓
 - GitHub Actions: `uv run --project backend ruff check backend`, `uv run --project backend pytest backend/tests`,
   frontend `npm ci && npm run lint && npm run typecheck && npm run build`. Python 3.12, Node 24.
@@ -62,10 +66,13 @@
 - 완료 조건: PR에서 CI가 실제로 한 번 실행되어 통과. development.md 4단계를 '완료'로 갱신.
 
 ### WP0b Claude PR 1차 검토 🔒 (앱 설치·인증 Secret 등록은 사용자)
-- GitHub Actions에서 C4 경로가 바뀐 PR에 Claude 검토를 실행하는 워크플로(예: `anthropics/claude-code-action`, 버전 고정).
+- GitHub Actions에서 C4 경로가 바뀐 PR에 Claude 검토를 실행하는 워크플로. `anthropics/claude-code-action@v1`(가능하면 커밋 SHA 고정)과
+  공식 `code-review` 플러그인(`--comment`)을 쓰고, `on.pull_request.paths`로 C4 경로만 실행한다.
 - 검토 기준은 AGENTS.md와 이 문서의 금지 사항. 검토 결과는 PR 코멘트이며 승인·병합 권한이 없다.
-- 사용자가 저장소에 Claude GitHub App을 설치하고, 워크플로가 쓸 Claude 인증값(구독 OAuth 토큰 또는 Anthropic API 키)을 저장소 Secret에 등록해야 동작한다.
-  Secret 이름과 입력 방식은 고정한 action 버전의 문서를 따른다. 자동화는 Secret 값을 만들거나 요구하지 않는다.
+- Claude GitHub App은 설치됨(2026-11-19 사용자 확인). 사용자가 저장소 Secret에 아래 중 하나를 등록해야 동작한다.
+  - `CLAUDE_CODE_OAUTH_TOKEN`: Claude 구독 토큰(`claude setup-token`으로 생성) → 입력 `claude_code_oauth_token`
+  - `ANTHROPIC_API_KEY`: Claude Console API 키 → 입력 `anthropic_api_key`
+  자동화는 Secret 값을 만들거나 요구하지 않는다. 어느 Secret을 쓸지는 PR에서 사용자에게 묻는다.
 - 완료 조건: C4 경로를 건드린 시험 PR에서 검토 코멘트가 1회 달리고, 다른 경로만 바뀐 PR에서는 실행되지 않음.
 
 ### WP1 감별 지식베이스 테이블 🔓 (시드는 합성만, A1·A2 🔒)
