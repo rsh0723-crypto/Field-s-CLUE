@@ -1,5 +1,6 @@
 from alembic import context
 
+from app.cases import models as case_models  # noqa: F401 - register case tables
 from app.config import Settings
 from app.database import database_engine
 from app.knowledge.models import metadata
