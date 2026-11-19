@@ -112,17 +112,37 @@ Claude GitHub App으로 1차 검토 댓글을 남긴다. 대상 경로는
 
 ## 사례 저장 검증
 
-사례 저장 테이블은 Alembic `0004_cases`에서 추가한다. 로컬 시험은 개발 DB 또는
+사례 저장 테이블은 감별 지식베이스 리비전 `0004_kb` 다음인 `0005_cases`에서 추가한다. 로컬 시험은 개발 DB 또는
 pytest가 만드는 임시 SQLite에서 수행한다. 사례 사진 테이블은 저장 계약을 정의하며
 사진 업로드 API와 사용자 화면은 후속 작업이다.
 
 - 시스템 후보 기록과 명시적 확인 기록은 별개의 쓰기 경로다. 확인 등급은 A3의 `farmer`, `extension_center`, `lab`이다.
-- 지식 엔터티 ID는 서비스 경계에서 확인할 안정적인 참조값이다. 사례 마이그레이션은 독립 실행할 수 있다.
+- 지식 엔터티 ID는 서비스 경계에서 확인할 안정적인 참조값이다.
 - 조치의 초기 상태부터 이력을 남긴다. 같은 상태를 현재 버전으로 다시 저장하면 이력을 추가하지 않고, 오래된 버전은 충돌로 처리한다.
 
 ```bash
 uv run --project backend pytest backend/tests/test_case_storage.py
 ```
+
+## 감별표 CSV 가져오기
+
+전용 개발 DB에 `0004_kb`까지 마이그레이션을 적용한 뒤 저장소 루트에서 실행한다.
+
+```bash
+uv run --directory backend python -m app.knowledge.import_csv ../data/local/differential.csv
+```
+
+UTF-8 CSV(선택 BOM)의 헤더는 아래 열을 각각 한 번 포함한다. 열 순서는 자유이며 한 행은 관계 하나다.
+
+```text
+relation_id,candidate_id,candidate_label,relation,object_id,object_kind,object_label,crop_id,crop_label,polarity,strength,source_id,source_title,source_url,publisher,license,passage_id,ordinal,passage_text,locator
+```
+
+- 조건 목적어는 `clue`이며 `risk_condition`에는 `source_id`부터 `locator`까지 모두 필요하다. 다른 관계의 출처는 아홉 열을 모두 채우거나 모두 비운다.
+- `has_clue`에는 `support`, `counter`, `exclude` 중 하나가 필요하다. `strength`는 선택적인 양의 정수 순서값이다.
+- 같은 CSV 안에서 공유하는 ID의 정의는 일치해야 한다. 엔터티 종류는 같은 ID에 고정되며 출처나 문단 내용을 바꾸려면 새 ID를 사용한다.
+- 재가져오면 같은 엔터티와 관계의 버전이 증가하고, 해당 관계는 다시 `draft`가 된다. 한 행이라도 잘못되면 전체를 취소한다.
+- URL은 출처 식별용으로 저장한다. CLI는 네트워크를 사용하지 않는다. 시험 후보 ID는 `CAND_SYN_1`처럼 합성 값으로 만든다.
 
 ## 밭·기록·상태 저장
 

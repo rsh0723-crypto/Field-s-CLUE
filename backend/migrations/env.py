@@ -1,8 +1,9 @@
 from alembic import context
 
-from app.cases.models import metadata
+from app.cases import models as case_models  # noqa: F401 - register case tables
 from app.config import Settings
 from app.database import database_engine
+from app.knowledge.models import metadata
 
 # The URL is deliberately not interpolated by ConfigParser or printed.
 engine = database_engine(Settings().database_url)

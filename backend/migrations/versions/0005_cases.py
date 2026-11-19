@@ -16,8 +16,8 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
-revision = "0004_cases"
-down_revision = "0003"
+revision = "0005_cases"
+down_revision = "0004_kb"
 branch_labels = None
 depends_on = None
 
