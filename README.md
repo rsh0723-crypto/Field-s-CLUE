@@ -22,9 +22,11 @@ Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend
 - [에이전트 작업 지침](AGENTS.md)
 - [MVP 범위와 미정 사항](docs/scope.md)
 - [시스템 구조](docs/architecture.md)
+- [목표 구조와 최종 파이프라인](docs/target-architecture.md)
+- [Codex 인수인계와 결정 항목](docs/codex-handoff.md)
 - [데이터 확보·연결 현황](docs/data-inventory.md)
 - [개발 순서와 GitHub 설정](docs/development.md)
-- [설계 결정 기록](docs/decisions/0001-foundation.md)
+- [설계 결정 기록](docs/decisions/0001-foundation.md), [감별 지식베이스와 agent 경계](docs/decisions/0002-knowledge-and-agent.md)
 
 ## 핵심 원칙
 
