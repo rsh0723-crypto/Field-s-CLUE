@@ -1,0 +1,250 @@
+from collections import defaultdict
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass
+from typing import Literal
+
+from app.rules.config import DEFAULT_GATE_SETTINGS, GateSettings
+
+RULE_VERSION = "1"
+RelationKind = Literal["applies_to", "has_clue", "distinguished_by", "treated_by", "risk_condition"]
+ClueState = Literal["support", "counter", "unknown", "unreadable"]
+GateReason = Literal[
+    "retake_photo",
+    "ask_distinguishing_question",
+    "conflicting_evidence",
+    "confirm_photo_answer",
+    "expert_confirmation",
+]
+
+
+@dataclass(frozen=True)
+class Relation:
+    candidate_id: str
+    relation: RelationKind
+    object_id: str
+    scope_crop_id: str
+    review_status: Literal["draft", "reviewed", "retired"] = "draft"
+    polarity: Literal["support", "counter", "exclude"] | None = None
+    strength: int | None = None
+
+
+@dataclass(frozen=True)
+class Observation:
+    clue_id: str
+    state: ClueState
+
+
+@dataclass(frozen=True)
+class PhotoQuality:
+    part_id: str
+    quality: Literal["ok", "retake", "unreadable"]
+
+
+@dataclass(frozen=True)
+class Question:
+    id: str
+    linked_count: int
+    other_count: int
+
+
+@dataclass(frozen=True)
+class Candidate:
+    id: str
+    score: int
+    has_support: bool
+
+
+@dataclass(frozen=True)
+class Ranking:
+    candidates: tuple[Candidate, ...]
+    excluded_ids: tuple[str, ...]
+    missing_clue_ids: tuple[str, ...]
+    coverage: float
+    outcome: Literal["shown", "held"]
+    gate_reason: GateReason | None
+    question: Question | None
+    photo_mismatch_clue_ids: tuple[str, ...] = ()
+    rule_version: str = RULE_VERSION
+
+
+def _reviewed(relations: Iterable[Relation], crop_id: str) -> set[Relation]:
+    return {
+        item
+        for item in relations
+        if item.review_status == "reviewed" and item.scope_crop_id == crop_id
+    }
+
+
+def next_question(
+    crop_id: str,
+    relations: Iterable[Relation],
+    candidate_ids: Collection[str],
+    asked_question_ids: Collection[str] = (),
+) -> Question | None:
+    """Choose the reviewed question with the most balanced split of remaining candidates."""
+    candidates = set(candidate_ids)
+    asked = set(asked_question_ids)
+    linked: dict[str, set[str]] = defaultdict(set)
+    for item in _reviewed(relations, crop_id):
+        if (
+            item.relation == "distinguished_by"
+            and item.candidate_id in candidates
+            and item.object_id not in asked
+        ):
+            linked[item.object_id].add(item.candidate_id)
+    questions = [
+        Question(question_id, len(group), len(candidates) - len(group))
+        for question_id, group in linked.items()
+        if len(group) < len(candidates)
+    ]
+    return min(
+        questions,
+        key=lambda question: (-min(question.linked_count, question.other_count), question.id),
+        default=None,
+    )
+
+
+def _known(observations: Iterable[Observation]) -> dict[str, set[ClueState]]:
+    known: dict[str, set[ClueState]] = defaultdict(set)
+    for observation in observations:
+        if observation.state in {"support", "counter"}:
+            known[observation.clue_id].add(observation.state)
+    return known
+
+
+def _gate(
+    *,
+    candidates: tuple[Candidate, ...],
+    bad_photo: bool,
+    coverage: float,
+    settings: GateSettings,
+    contradiction: bool,
+    photo_mismatch: bool,
+    question: Question | None,
+) -> GateReason | None:
+    if not candidates:
+        return "expert_confirmation"
+    if bad_photo:
+        return "retake_photo"
+    if coverage < settings.minimum_coverage and question is not None:
+        return "ask_distinguishing_question"
+    if contradiction:
+        return "conflicting_evidence"
+    if photo_mismatch:
+        return "confirm_photo_answer"
+    if coverage < settings.minimum_coverage or not candidates[0].has_support:
+        return "expert_confirmation"
+    return None
+
+
+def rank_candidates(
+    crop_id: str,
+    relations: Iterable[Relation],
+    observations: Iterable[Observation],
+    *,
+    photos: Iterable[PhotoQuality] = (),
+    reviewed_photo_observations: Iterable[Observation] = (),
+    asked_question_ids: Collection[str] = (),
+    settings: GateSettings = DEFAULT_GATE_SETTINGS,
+) -> Ranking:
+    """Evaluate observations and return all non-excluded candidates, including held ones."""
+    reviewed = _reviewed(relations, crop_id)
+    applicable = {
+        item.candidate_id
+        for item in reviewed
+        if item.relation == "applies_to" and item.object_id == crop_id
+    }
+    clues: dict[str, set[Relation]] = defaultdict(set)
+    for item in reviewed:
+        if item.relation == "has_clue" and item.candidate_id in applicable:
+            clues[item.candidate_id].add(item)
+
+    known = _known(observations)
+    present = {clue for clue, states in known.items() if "support" in states}
+    excluded = {
+        candidate
+        for candidate, entries in clues.items()
+        if any(item.polarity == "exclude" and item.object_id in present for item in entries)
+    }
+    remaining = applicable - excluded
+    ranked = []
+    strong_conflicts = set()
+    for candidate in remaining:
+        # Deduplicate by clue and direction, even if several passages support the same relation.
+        weights: dict[tuple[str, str], int] = {}
+        for item in clues[candidate]:
+            if item.object_id in present and item.polarity in {"support", "counter"}:
+                key = (item.object_id, item.polarity)
+                weights[key] = max(weights.get(key, 0), item.strength or 1)
+        positive = [weight for (_, polarity), weight in weights.items() if polarity == "support"]
+        negative = [weight for (_, polarity), weight in weights.items() if polarity == "counter"]
+        if min(max(positive, default=0), max(negative, default=0)) >= (
+            settings.strong_evidence_strength
+        ):
+            strong_conflicts.add(candidate)
+        ranked.append(Candidate(candidate, sum(positive) - sum(negative), bool(positive)))
+    candidates = tuple(
+        sorted(ranked, key=lambda item: (-item.score, not item.has_support, item.id))
+    )
+
+    top = {item.id for item in candidates if item.score == candidates[0].score}
+    # A clue shared with identical polarity by every remaining candidate does not distinguish them.
+    relevant = {item.object_id for candidate in top for item in clues[candidate]}
+    signatures: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for candidate in remaining:
+        for item in clues[candidate]:
+            if item.polarity is not None:
+                signatures[item.object_id].add((candidate, item.polarity))
+    distinguishing = {
+        clue
+        for clue in relevant
+        if len(remaining) > 1
+        and (
+            {candidate for candidate, _ in signatures[clue]} != remaining
+            or len({polarity for _, polarity in signatures[clue]}) > 1
+        )
+    }
+    required = distinguishing or relevant
+    assessed = {clue for clue, states in known.items() if len(states) == 1}
+    missing = required - assessed
+    coverage = len(required & assessed) / len(required) if required else 0.0
+    contradiction = bool(strong_conflicts & top) or any(
+        len(known.get(item.object_id, ())) > 1 for entries in clues.values() for item in entries
+    )
+    photo_known = _known(reviewed_photo_observations)
+    photo_mismatches = {
+        clue
+        for clue in relevant & assessed
+        if clue in photo_known and photo_known[clue] != known[clue]
+    }
+    parts = {
+        item.object_id
+        for item in reviewed
+        if item.candidate_id in top and item.relation == "applies_to" and item.object_id != crop_id
+    }
+    photo_qualities: dict[str, set[str]] = defaultdict(set)
+    for photo in photos:
+        photo_qualities[photo.part_id].add(photo.quality)
+    bad_photo = any(
+        "ok" not in qualities for part, qualities in photo_qualities.items() if part in parts
+    )
+    question = next_question(crop_id, reviewed, remaining, asked_question_ids)
+    reason = _gate(
+        candidates=candidates,
+        bad_photo=bad_photo,
+        coverage=coverage,
+        settings=settings,
+        contradiction=contradiction,
+        photo_mismatch=bool(photo_mismatches),
+        question=question,
+    )
+    return Ranking(
+        candidates,
+        tuple(sorted(excluded)),
+        tuple(sorted(missing)),
+        coverage,
+        "held" if reason else "shown",
+        reason,
+        question if reason == "ask_distinguishing_question" else None,
+        tuple(sorted(photo_mismatches)),
+    )
