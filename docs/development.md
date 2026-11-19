@@ -129,6 +129,22 @@ A6 임시 설정은 `app/rules/config.py`의 `GateSettings`에 있다.
 이 값은 합성 검증을 위한 관문 값이다. 기상 위험 임계값이나 발병 확률은 산출하지 않는다.
 사진↔답변 비교에는 사람이 확인한 사진 소견을 별도 입력으로 사용한다.
 
+## 예보 보관과 알림함
+
+개발 DB에 `0006_weather_alerts`까지 적용하고, 밭의 점검표에 예보 격자를 연결한 뒤
+기존 서버 기상청 키로 명시적으로 실행한다.
+
+```bash
+uv run --directory backend python -m app.weather.collect --farm-id <밭 UUID>
+```
+
+- CLI는 기존 기상청 수집기를 사용한다. 같은 격자와 발표 시각이 보관돼 있으면 캐시를 재사용하며, 정규화된 시간별 강수형태와 원본 해시를 저장한다. 자동 스케줄과 Push는 후속 작업이다.
+- ① 지역 요약은 알림 가능일 기준 한국 시각 하루 한 번 생성한다. 예보 범위와 비 예보 시각을 담는다. 여러 해 관측의 기후 추세 분석은 후속 작업이다.
+- ② 사건 알림은 밭·사건당 한 건이다. 사건 시각이나 상태가 달라지면 같은 ID의 내용을 갱신하고 버전을 올린다. 사용자 응답은 유지된다.
+- A4·A5 임시 설정은 `app/weather/alert_policy.py`에 있다. 21:00부터 06:00 전까지 새 알림을 보류한다. 이후 CLI를 실행할 때 유효한 알림이 알림함에 보인다. 비 예보 시각 사이가 6시간 이하이면 같은 사건으로 묶는다. 예보에 없는 시각은 미확인으로 취급한다.
+- `GET /farms/{farm_id}/alerts`는 알림함 항목과 `official_prediction: false`(공식 예측 아님)를 반환한다. `PATCH /farms/{farm_id}/alerts/{alert_id}/response`에 `response` 값으로 `needed`, `not_needed` 또는 `null`을 보낸다.
+- ③ 우리 밭 알림의 생성은 WP9에서 연결한다. 로컬 검증은 `uv run --project backend pytest backend/tests/test_rain_alerts.py`로 가짜 기상청 응답을 사용한다.
+
 ## 사례 저장 검증
 
 사례 저장 테이블은 감별 지식베이스 리비전 `0004_kb` 다음인 `0005_cases`에서 추가한다. 로컬 시험은 개발 DB 또는

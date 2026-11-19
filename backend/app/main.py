@@ -11,6 +11,7 @@ from app.refresh import RefreshGuard
 from app.refresh import router as refresh_router
 from app.routes import router
 from app.soil import router as soil_router
+from app.weather.inbox import router as inbox_router
 
 
 class HealthResponse(BaseModel):
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(checklist_router)
     app.include_router(refresh_router)
     app.include_router(soil_router)
+    app.include_router(inbox_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
