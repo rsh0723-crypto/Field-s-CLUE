@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
+from app.farm_location import router as location_router
 from app.refresh import RefreshGuard
 from app.refresh import router as refresh_router
 from app.routes import router
@@ -32,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.refresh_guard = RefreshGuard()
     app.include_router(router)
+    app.include_router(location_router)
     app.include_router(checklist_router)
     app.include_router(refresh_router)
     app.include_router(soil_router)
