@@ -1,9 +1,10 @@
 import hashlib
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -14,12 +15,75 @@ from app.cases.models import case_observations, case_photos, cases
 from app.config import ROOT
 from app.knowledge.models import entities
 from app.photos.images import IMAGE_FORMATS, MAX_UPLOAD_BYTES, InvalidPhoto, sanitize_photo
+from app.routes import farm_exists
 
-router = APIRouter(prefix="/farms/{farm_id}/cases/{case_id}", tags=["case photos"])
+router = APIRouter(prefix="/farms/{farm_id}/cases", tags=["case photos"])
 UPLOAD_ROOT = ROOT / "uploads" / "case-photos"
 ENTITY_ID_PATTERN = r"^[A-Za-z0-9_.-]{1,80}$"
 PhotoQuality = Literal["ok", "retake", "unreadable"]
 ClueState = Literal["support", "counter", "unknown", "unreadable"]
+OPTION_PAGE_SIZE = 50
+
+
+class CaseOption(BaseModel):
+    id: UUID
+    opened_at: datetime
+
+    @field_validator("opened_at")
+    @classmethod
+    def use_utc_for_naive_dates(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+class PartOption(BaseModel):
+    id: str
+    label: str
+
+
+class PhotoOptions(BaseModel):
+    cases: list[CaseOption]
+    parts: list[PartOption]
+    more_cases: bool
+    more_parts: bool
+
+
+@router.get("/photo-options", response_model=PhotoOptions)
+def photo_options(
+    farm_id: UUID,
+    request: Request,
+    case_offset: Annotated[int, Query(ge=0, le=2_147_483_647)] = 0,
+    part_offset: Annotated[int, Query(ge=0, le=2_147_483_647)] = 0,
+):
+    with Session(request.app.state.engine) as session:
+        farm_exists(session, farm_id)
+        case_options = (
+            session.execute(
+                select(cases.c.id, cases.c.opened_at)
+                .where(cases.c.farm_id == str(farm_id))
+                .order_by(cases.c.opened_at.desc(), cases.c.id)
+                .offset(case_offset)
+                .limit(OPTION_PAGE_SIZE + 1)
+            )
+            .mappings()
+            .all()
+        )
+        part_options = (
+            session.execute(
+                select(entities.c.id, entities.c.label)
+                .where(entities.c.kind == "part")
+                .order_by(entities.c.label, entities.c.id)
+                .offset(part_offset)
+                .limit(OPTION_PAGE_SIZE + 1)
+            )
+            .mappings()
+            .all()
+        )
+    return {
+        "cases": case_options[:OPTION_PAGE_SIZE],
+        "parts": part_options[:OPTION_PAGE_SIZE],
+        "more_cases": len(case_options) > OPTION_PAGE_SIZE,
+        "more_parts": len(part_options) > OPTION_PAGE_SIZE,
+    }
 
 
 class PhotoOutput(BaseModel):
@@ -42,14 +106,14 @@ class ObservationOutput(ObservationInput):
     source: Literal["farmer"] = "farmer"
 
 
-def _case_exists(session: Session, farm_id: UUID, case_id: UUID) -> None:
-    match = session.scalar(
-        select(cases.c.id).where(
-            cases.c.id == str(case_id),
-            cases.c.farm_id == str(farm_id),
-        )
+def _case_exists(session: Session, farm_id: UUID, case_id: UUID, *, lock: bool = False) -> None:
+    query = select(cases.c.id).where(
+        cases.c.id == str(case_id),
+        cases.c.farm_id == str(farm_id),
     )
-    if match is None:
+    if lock:
+        query = query.with_for_update()
+    if session.scalar(query) is None:
         raise HTTPException(404, "해당 밭의 사례를 찾을 수 없습니다.")
 
 
@@ -83,17 +147,42 @@ async def _read_photo(request: Request) -> bytearray:
     return raw
 
 
-def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_type):
-    photo_id = uuid4()
+def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_type, upload_id):
+    photo_id = upload_id or uuid4()
     filename = f"{photo_id}.jpg"
     target = UPLOAD_ROOT / filename
     written = False
     try:
         with Session(engine) as session, session.begin():
-            _case_exists(session, farm_id, case_id)
+            if upload_id is not None and engine.dialect.name == "sqlite":
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            _case_exists(session, farm_id, case_id, lock=upload_id is not None)
             _entity_exists(session, part_entity_id, "part")
             cleaned = sanitize_photo(raw, media_type)
             digest = hashlib.sha256(cleaned).hexdigest()
+            photo = PhotoOutput(
+                id=photo_id,
+                part_entity_id=part_entity_id,
+                quality=quality,
+                sha256=digest,
+                exif_stripped=True,
+            )
+            if upload_id is not None:
+                previous = session.execute(
+                    select(case_photos).where(case_photos.c.id == str(photo_id))
+                ).first()
+                if previous is not None:
+                    if (
+                        previous.case_id == str(case_id)
+                        and previous.part_entity_id == part_entity_id
+                        and previous.quality == quality
+                        and previous.sha256 == digest
+                        and previous.exif_stripped
+                        and previous.stored_path == f"case-photos/{filename}"
+                        and target.is_file()
+                    ):
+                        return photo
+                    raise HTTPException(409, "이 촬영본의 기존 저장 요청과 정보가 다릅니다.")
             UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as stream:
                 written = True
@@ -118,17 +207,11 @@ def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_ty
             except OSError:
                 raise HTTPException(503, "사진 저장을 정리하지 못했습니다.") from None
         raise HTTPException(503, "사진을 저장하지 못했습니다.") from None
-    return PhotoOutput(
-        id=photo_id,
-        part_entity_id=part_entity_id,
-        quality=quality,
-        sha256=digest,
-        exif_stripped=True,
-    )
+    return photo
 
 
 @router.post(
-    "/photos",
+    "/{case_id}/photos",
     response_model=PhotoOutput,
     status_code=201,
     openapi_extra={
@@ -147,6 +230,7 @@ async def upload_photo(
     request: Request,
     part_entity_id: Annotated[str, Query(pattern=ENTITY_ID_PATTERN)],
     quality: PhotoQuality,
+    upload_id: UUID | None = None,
 ):
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if media_type not in IMAGE_FORMATS:
@@ -163,10 +247,11 @@ async def upload_photo(
         quality,
         raw,
         media_type,
+        upload_id,
     )
 
 
-@router.post("/observations", response_model=ObservationOutput, status_code=201)
+@router.post("/{case_id}/observations", response_model=ObservationOutput, status_code=201)
 def record_observation(farm_id: UUID, case_id: UUID, body: ObservationInput, request: Request):
     observation_id = uuid4()
     try:
@@ -193,7 +278,7 @@ def record_observation(farm_id: UUID, case_id: UUID, body: ObservationInput, req
     return ObservationOutput(id=observation_id, **body.model_dump())
 
 
-@router.delete("/photos/{photo_id}", status_code=204)
+@router.delete("/{case_id}/photos/{photo_id}", status_code=204)
 def delete_photo(farm_id: UUID, case_id: UUID, photo_id: UUID, request: Request) -> Response:
     engine = request.app.state.engine
     try:

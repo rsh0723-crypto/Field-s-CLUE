@@ -1,0 +1,174 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
+
+type Farm = { id: string; name: string };
+type Options = {
+  cases: { id: string; opened_at: string }[];
+  parts: { id: string; label: string }[];
+  more_cases: boolean;
+  more_parts: boolean;
+};
+type Load<T> = { data: T; error?: never } | { error: string; data?: never };
+const PAGE_SIZE = 50;
+
+function useOptions<T>(path: string) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ path: string; attempt: number; value: Load<T> }>();
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    api<T>(path, { signal: controller.signal }).then(
+      (data) => { if (active) setResult({ path, attempt, value: { data } }); },
+      () => {
+        if (active) setResult({ path, attempt, value: { error: "목록을 불러오지 못했어요." } });
+      },
+    ).finally(() => clearTimeout(timeout));
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+  }, [path, attempt]);
+  return {
+    value: result?.path === path && result.attempt === attempt ? result.value : undefined,
+    retry: () => setAttempt((value) => value + 1),
+  };
+}
+
+const openedDate = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "short", timeStyle: "short", timeZone: "Asia/Seoul",
+});
+
+export function CasePhotoUpload({ bytes, uploadId, onUploading }: {
+  bytes: Blob; uploadId: string; onUploading: (value: boolean) => void;
+}) {
+  const farms = useOptions<Farm[]>("/farms");
+  const [farmId, setFarmId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  function updateSaving(value: boolean) {
+    setSaving(value);
+    onUploading(value);
+  }
+  return (
+    <div>
+      <h3>사례에 사진 첨부</h3>
+      {!farms.value && <p role="status">밭 목록을 불러오고 있어요.</p>}
+      {farms.value?.error && (
+        <div role="alert"><p>{farms.value.error}</p>
+          <button type="button" onClick={farms.retry}>밭 목록 다시 불러오기</button>
+        </div>
+      )}
+      {farms.value?.data?.length === 0 && <p>등록된 밭이 없어요.</p>}
+      {!!farms.value?.data?.length && (
+        <label>사진을 첨부할 밭
+          <select value={farmId} onChange={(event) => setFarmId(event.target.value)} disabled={saving || saved}>
+            <option value="">밭 선택</option>
+            {farms.value.data.map((farm) => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
+          </select>
+        </label>
+      )}
+      {farmId && (
+        <UploadForm key={farmId} farmId={farmId} bytes={bytes} uploadId={uploadId}
+          saving={saving} saved={saved} onSaving={updateSaving} onSaved={() => setSaved(true)} />
+      )}
+    </div>
+  );
+}
+
+function UploadForm({ farmId, bytes, uploadId, saving, saved, onSaving, onSaved }: {
+  farmId: string; bytes: Blob; uploadId: string; saving: boolean; saved: boolean;
+  onSaving: (value: boolean) => void; onSaved: () => void;
+}) {
+  const [caseOffset, setCaseOffset] = useState(0);
+  const [partOffset, setPartOffset] = useState(0);
+  const [caseId, setCaseId] = useState("");
+  const [partId, setPartId] = useState("");
+  const [quality, setQuality] = useState("");
+  const [message, setMessage] = useState("");
+  const inFlight = useRef(false);
+  const base = `/farms/${encodeURIComponent(farmId)}/cases`;
+  const options = useOptions<Options>(`${base}/photo-options?case_offset=${caseOffset}&part_offset=${partOffset}`);
+  const data = options.value?.data;
+
+  async function upload() {
+    if (!data || !caseId || !partId || !quality || saved || inFlight.current) return;
+    inFlight.current = true;
+    onSaving(true);
+    setMessage("");
+    try {
+      const query = new URLSearchParams({ part_entity_id: partId, quality, upload_id: uploadId });
+      await api<unknown>(`${base}/${encodeURIComponent(caseId)}/photos?${query}`, {
+        method: "POST", headers: { "Content-Type": "image/jpeg" }, body: bytes,
+        signal: AbortSignal.timeout(30000),
+      });
+      onSaved();
+      setMessage("사례에 사진을 저장했어요.");
+    } catch (error) {
+      if (error instanceof Error && !(error instanceof TypeError) && !(error instanceof DOMException)) {
+        setMessage(error.message);
+      } else {
+        setMessage("연결을 확인하고 같은 사례·부위·품질로 다시 저장해 주세요. 같은 요청은 한 번만 저장돼요.");
+      }
+    } finally {
+      inFlight.current = false;
+      onSaving(false);
+    }
+  }
+
+  if (!options.value) return <p role="status">사례와 부위를 불러오고 있어요.</p>;
+  if (!data) return (
+    <div role="alert"><p>{options.value.error}</p>
+      <button type="button" onClick={options.retry}>다시 불러오기</button>
+    </div>
+  );
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); void upload(); }}>
+      <fieldset disabled={saving || saved}>
+        <legend>첨부 정보</legend>
+        <label>사례
+          <select value={caseId} onChange={(event) => setCaseId(event.target.value)} required>
+            <option value="">{data.cases.length ? "사례 선택" : "등록된 사례 없음"}</option>
+            {data.cases.map((item) => (
+              <option key={item.id} value={item.id}>
+                {openedDate.format(new Date(item.opened_at))} · {item.id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <PageButtons label="사례" offset={caseOffset} more={data.more_cases}
+          onPage={(offset) => { setCaseId(""); setCaseOffset(offset); }} />
+        <label>사진 부위
+          <select value={partId} onChange={(event) => setPartId(event.target.value)} required>
+            <option value="">{data.parts.length ? "부위 선택" : "등록된 부위 없음"}</option>
+            {data.parts.map((part) => <option key={part.id} value={part.id}>{part.label}</option>)}
+          </select>
+        </label>
+        <PageButtons label="부위" offset={partOffset} more={data.more_parts}
+          onPage={(offset) => { setPartId(""); setPartOffset(offset); }} />
+        <label>사진 품질
+          <select value={quality} onChange={(event) => setQuality(event.target.value)} required>
+            <option value="">품질 선택</option>
+            <option value="ok">확인할 수 있어요</option>
+            <option value="retake">다시 찍어야 해요</option>
+            <option value="unreadable">판독하기 어려워요</option>
+          </select>
+        </label>
+        <button type="submit" disabled={!caseId || !partId || !quality || saving || saved}>
+          {saving ? "사진 저장 중" : "사례에 사진 저장"}
+        </button>
+      </fieldset>
+      {message && <p role="status">{message}</p>}
+    </form>
+  );
+}
+
+function PageButtons({ label, offset, more, onPage }: {
+  label: string; offset: number; more: boolean; onPage: (offset: number) => void;
+}) {
+  return (
+    <>
+      {offset > 0 && <button type="button" onClick={() => onPage(offset - PAGE_SIZE)}>이전 {label}</button>}
+      {more && <button type="button" onClick={() => onPage(offset + PAGE_SIZE)}>다음 {label}</button>}
+    </>
+  );
+}

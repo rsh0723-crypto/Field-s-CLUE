@@ -129,7 +129,8 @@ uv run --directory backend uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 에뮬레이터에서 앱을 연 뒤 ‘서비스 서버와 연결되었어요’ 표시를 확인한다.
 Android의 카메라 미리보기는 촬영 결과를 최대 한 변 1600픽셀로 줄이고 EXIF를 복사하지 않는 JPEG로
-다시 인코딩한다. 이 화면은 미리보기만 제공하며 사례 업로드 UI는 후속이다.
+다시 인코딩한다. 미리보기 아래에서 등록된 밭, 기존 사례, 부위와 사진 품질을 선택하고
+‘사례에 사진 저장’을 누르면 재인코딩한 JPEG를 서버에 첨부한다.
 Push와 운영 배포 설정도 이번 로컬 앱 범위에서 제외했다.
 
 `Claude PR Review`는 같은 저장소의 검토 대상 경로를 변경한 준비 완료 PR에서
@@ -233,7 +234,9 @@ uv run --directory backend python -m app.weather.farm_alerts --farm-id <밭 UUID
 개발 DB의 기존 사례 및 지식베이스의 부위·단서 ID를 사용한다. 현재 API는 로컬 데모에서
 기존 사례에 사진과 증상 응답을 추가하는 용도다.
 
-- `POST /farms/{farm_id}/cases/{case_id}/photos?part_entity_id=…&quality=…`의 본문에 이미지 바이트를 보낸다. `Content-Type`은 `image/jpeg` 또는 `image/png`다. 품질은 사용자가 `ok`, `retake`, `unreadable` 중에서 고른다.
+- `GET /farms/{farm_id}/cases/photo-options`는 해당 밭의 사례 ID와 개설 시각, 등록된 부위 ID와 라벨을 조회한다. `case_offset`과 `part_offset`으로 각각 50개씩 더 볼 수 있다.
+
+- `POST /farms/{farm_id}/cases/{case_id}/photos?part_entity_id=…&quality=…`의 본문에 이미지 바이트를 보낸다. `Content-Type`은 `image/jpeg` 또는 `image/png`다. 품질은 사용자가 `ok`, `retake`, `unreadable` 중에서 고른다. 앱이 같은 `upload_id`를 다시 보내면 동일 사례·부위·품질·사진 내용일 때 기존 결과를 반환한다. 조건이 달라지면 409로 응답한다.
 - 사진 한 장의 입력 및 저장 한도는 8 MiB다. 한 변 8192픽셀, 총 2000만 픽셀을 넘는 이미지와 애니메이션은 거부한다. JPEG로 재인코딩할 때 촬영 방향을 보정하고 EXIF·GPS 등 원본 메타데이터를 제거한다. 서버는 `uploads/case-photos/`에 저장본만 쓰고 저장본의 SHA-256을 기록한다.
 - `POST /farms/{farm_id}/cases/{case_id}/observations` 본문은 `clue_id`, `state`, 선택적인 `photo_id`다. 상태는 `support`, `counter`, `unknown`, `unreadable`이다. 출처는 사람이 입력한 `farmer`로 저장된다.
 - `DELETE /farms/{farm_id}/cases/{case_id}/photos/{photo_id}`는 저장본과 사진 레코드를 지운다. 연결했던 증상 응답은 사진 참조를 해제한 상태로 보존한다. A7이 확정되기 전에는 수동으로 삭제하며 자동 삭제 일정은 없다.

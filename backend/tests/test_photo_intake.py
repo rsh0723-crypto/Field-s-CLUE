@@ -1,4 +1,5 @@
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from io import BytesIO
 from uuid import uuid4
@@ -81,6 +82,89 @@ def upload(client, base, contents, content_type="image/jpeg", part=PART):
         content=contents,
         headers={"Content-Type": content_type},
     )
+
+
+def test_photo_options_scope_and_pagination(app_url, monkeypatch):
+    monkeypatch.setattr(routes, "OPTION_PAGE_SIZE", 1)
+    engine = database_engine(app_url)
+    with connect(app_url) as client:
+        base, other = case_paths(client, engine)
+        farm_path, case_id = base.rsplit("/cases/", 1)
+        _, other_case_id = other.rsplit("/cases/", 1)
+        newest = str(uuid4())
+        with engine.begin() as connection:
+            connection.execute(
+                insert(cases).values(
+                    id=newest,
+                    farm_id=farm_path.rsplit("/", 1)[1],
+                    season="SYN_2",
+                    status="SYN_OPEN",
+                    opened_at=datetime(2026, 2, 1, tzinfo=UTC),
+                )
+            )
+        path = f"{farm_path}/cases/photo-options"
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.json() == {
+            "cases": [{"id": newest, "opened_at": "2026-02-01T00:00:00Z"}],
+            "parts": [{"id": PART, "label": "Synthetic part"}],
+            "more_cases": True,
+            "more_parts": False,
+        }
+        second = client.get(path, params={"case_offset": 1}).json()
+        assert second["cases"] == [{"id": case_id, "opened_at": "2026-01-01T00:00:00Z"}]
+        assert second["more_cases"] is False
+        assert other_case_id not in response.text
+        assert client.get(path, params={"case_offset": -1}).status_code == 422
+        assert client.get(f"/farms/{uuid4()}/cases/photo-options").status_code == 404
+    engine.dispose()
+
+
+def test_same_upload_id_replays_only_the_same_case_and_photo(app_url, tmp_path, monkeypatch):
+    monkeypatch.setattr(routes, "UPLOAD_ROOT", tmp_path)
+    engine = database_engine(app_url)
+    upload_id = uuid4()
+    image = synthetic_jpeg()
+    with connect(app_url) as client:
+        base, other = case_paths(client, engine)
+        params = {"part_entity_id": PART, "quality": "ok", "upload_id": str(upload_id)}
+        headers = {"Content-Type": "image/jpeg"}
+
+        def submit(_):
+            return client.post(f"{base}/photos", params=params, content=image, headers=headers)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            stored, replay = pool.map(submit, range(2))
+        assert stored.status_code == replay.status_code == 201
+        assert stored.json() == replay.json()
+        assert stored.json()["id"] == str(upload_id)
+        changed = client.post(
+            f"{base}/photos",
+            params=params | {"quality": "unreadable"},
+            content=image,
+            headers=headers,
+        )
+        assert changed.status_code == 409
+        changed_bytes = client.post(
+            f"{base}/photos",
+            params=params,
+            content=synthetic_png(),
+            headers={"Content-Type": "image/png"},
+        )
+        assert changed_bytes.status_code == 409
+        assert (
+            client.post(
+                f"{other}/photos",
+                params=params,
+                content=image,
+                headers=headers,
+            ).status_code
+            == 409
+        )
+        with engine.connect() as connection:
+            assert len(connection.execute(select(case_photos.c.id)).all()) == 1
+        assert list(tmp_path.glob("*.jpg")) == [tmp_path / f"{upload_id}.jpg"]
+    engine.dispose()
 
 
 def test_gps_removed_hash_quality_observation_and_delete(app_url, tmp_path, monkeypatch):
