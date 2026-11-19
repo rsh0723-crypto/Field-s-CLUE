@@ -96,7 +96,10 @@ npm run build
 프로덕션 빌드 후 `npm start`로 화면을 실행할 수도 있다. 백엔드는 별도로 실행해야 한다.
 백엔드 테스트는 API·CORS, 초기 마이그레이션 반복, 밭별 기록 분리, 상태 이력, 오래된 버전의 충돌, 앱 재시작 후 저장 유지, 잘못된 입력을 확인한다.
 프런트 연결 성공·실패·재시도·모바일 화면은 실행 중인 두 서버를 브라우저에서 확인한다.
-CI·ship은 아직 없다. Capacitor 앱 빌드·푸시 알림도 후속 단계다.
+GitHub Actions의 `Project CI`는 PR과 main 푸시에서 실행된다. `backend`는 Python 3.12에서
+Ruff와 pytest를 실행하고, `frontend`는 Node.js 24에서 `npm ci` 후 린트·타입 검사·빌드를 실행한다.
+`secrets`는 Gitleaks로 Git 이력을 검사하고 탐지된 비밀값은 출력에서 가린다.
+저장소 Secret 등록 없이 실행할 수 있다. ship·Capacitor 앱 빌드·푸시 알림은 후속 단계다.
 
 ## 밭·기록·상태 저장
 
