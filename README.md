@@ -15,16 +15,18 @@ Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend
 프로토타입의 기존 응답 JSON도 처음 생성하는 점검에 이전할 수 있다.
 저장한 배수등급·고추 토양적성 XML을 가져오면 지역 통계 분포를 참고 표로 확인할 수 있다.
 서버의 기상청 키를 설정하면 ‘최신 예보로 갱신’ 버튼으로 예보를 수집하고 점검표를 갱신한다.
-다른 외부 API 자동 수집·위험 등급·LLM·PWA 설치·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
+다른 외부 API 자동 수집·위험 등급·LLM·Capacitor 앱·알림·CI·ship은 후속 단계다. 배포 서비스는 미정이다.
 
 ## 먼저 읽기
 
 - [에이전트 작업 지침](AGENTS.md)
 - [MVP 범위와 미정 사항](docs/scope.md)
 - [시스템 구조](docs/architecture.md)
+- [목표 구조와 최종 파이프라인](docs/target-architecture.md)
+- [Codex 인수인계와 결정 항목](docs/codex-handoff.md)
 - [데이터 확보·연결 현황](docs/data-inventory.md)
 - [개발 순서와 GitHub 설정](docs/development.md)
-- [설계 결정 기록](docs/decisions/0001-foundation.md)
+- [설계 결정 기록](docs/decisions/0001-foundation.md), [감별 지식베이스와 agent 경계](docs/decisions/0002-knowledge-and-agent.md)
 
 ## 핵심 원칙
 
