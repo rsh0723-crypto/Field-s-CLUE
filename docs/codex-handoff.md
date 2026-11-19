@@ -73,7 +73,14 @@
   - `CLAUDE_CODE_OAUTH_TOKEN`: Claude 구독 토큰(`claude setup-token`으로 생성) → 입력 `claude_code_oauth_token`
   - `ANTHROPIC_API_KEY`: Claude Console API 키 → 입력 `anthropic_api_key`
   자동화는 Secret 값을 만들거나 요구하지 않는다. 어느 Secret을 쓸지는 PR에서 사용자에게 묻는다.
+- 사용량 제한(토큰·Actions 시간 절약):
+  - `claude_args`에 `--max-turns`로 대화 횟수 상한을 둔다. 값은 설정으로 분리하고 PR에 근거를 적는다.
+  - job에 `timeout-minutes`를 둔다.
+  - `concurrency: { group: claude-review-${{ github.event.pull_request.number }}, cancel-in-progress: true }`로
+    같은 PR에 커밋이 연달아 올라오면 이전 검토를 취소한다.
+  - Draft PR에서는 실행하지 않는다(`if: github.event.pull_request.draft == false`).
 - 완료 조건: C4 경로를 건드린 시험 PR에서 검토 코멘트가 1회 달리고, 다른 경로만 바뀐 PR에서는 실행되지 않음.
+  워크플로에 `--max-turns`, `timeout-minutes`, `concurrency`(cancel-in-progress), Draft 제외 조건이 있음을 PR에 기록한다.
 
 ### WP1 감별 지식베이스 테이블 🔓 (시드는 합성만, A1·A2 🔒)
 - target-architecture.md §4의 `kb_*` 테이블과 Alembic 마이그레이션.
