@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -33,6 +35,41 @@ class CaseOption(BaseModel):
     @classmethod
     def use_utc_for_naive_dates(cls, value: datetime) -> datetime:
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+class CaseRegistration(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    registration_id: UUID
+    season: str = Field(min_length=1, max_length=32, pattern=r"^[^\x00-\x1f\x7f]+$")
+
+
+@router.post("", response_model=CaseOption, status_code=201)
+def register_case(farm_id: UUID, body: CaseRegistration, request: Request):
+    with Session(request.app.state.engine) as session, session.begin():
+        farm_exists(session, farm_id)
+        insert_case = (
+            sqlite_insert if session.get_bind().dialect.name == "sqlite" else postgres_insert
+        )
+        statement = (
+            insert_case(cases)
+            .values(
+                id=str(body.registration_id),
+                farm_id=str(farm_id),
+                season=body.season,
+                opened_at=datetime.now(UTC),
+                status="open",
+            )
+            .on_conflict_do_nothing(index_elements=[cases.c.id])
+        )
+        session.execute(statement)
+        row = session.execute(
+            select(cases.c.id, cases.c.farm_id, cases.c.season, cases.c.opened_at).where(
+                cases.c.id == str(body.registration_id)
+            )
+        ).one()
+        if row.farm_id != str(farm_id) or row.season != body.season:
+            raise HTTPException(409, "새 사례의 등록 정보가 달라요.")
+        return CaseOption(id=row.id, opened_at=row.opened_at)
 
 
 class PartOption(BaseModel):
