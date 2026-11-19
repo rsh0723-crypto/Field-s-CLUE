@@ -53,7 +53,7 @@ flowchart TD
     A2 --> A3{"알림 유형"}
     A3 -->|"①"| A4["지역·시기 안내<br/>요약, 공식 예측 아님 표시"]
     A3 -->|"②"| A5["사건 점검<br/>사건당 1회"]
-    A3 -->|"③"| A6["우리 밭 알림<br/>외부 확인 사례 기반"]
+    A3 -->|"③"| A6["우리 밭 알림<br/>외부 확인 사례 기반<br/>+ 설정 시 내 기록 기반(표시 구분)"]
   end
   A4 & A5 & A6 --> N["알림함 / Push"]
   N --> B1
@@ -123,7 +123,8 @@ flowchart TD
 |---|---|
 | `forecast_releases` | id, grid_nx, grid_ny, issued_at, fetched_at, payload_digest, summary(JSON) |
 | `rain_events` | id, grid, start_at, end_at, first_release_id, last_release_id, status(forecast·passed·cancelled) |
-| `alerts` | id, farm_id, type(regional·event·farm), event_id, rule_version, created_at, delivered_at, response(needed·not_needed·null) |
+| `alerts` | id, farm_id, type(regional·event·farm), basis(forecast·confirmed_case·own_record), event_id, rule_version, created_at, delivered_at, response(needed·not_needed·null) |
+| `farm_settings` | farm_id, own_record_alerts(기본 false), quiet_hours, version |
 
 강우 사건을 나누는 간격은 **묶기 설정값**이며 위험 임계값이 아니다. 설정 파일에 두고 문서화한다.
 
