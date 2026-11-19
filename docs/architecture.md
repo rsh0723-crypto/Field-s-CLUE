@@ -31,6 +31,7 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 로그에도 키와 원본 개인정보를 남기지 않는다.
 
 ## 현재 구현 범위 (2단계)
+- 사이버식물병원 CSV: 로컬의 CP949 자료에서 작목·증상분류 코드별 건수를 확인하는 CLI가 있다. [실행 방법](development.md#사이버식물병원-csv-코드-집계)
 - frontend/: Next.js App Router와 한국어 반응형 시작 화면.
 - 브라우저 → FastAPI GET /health: 연결 확인·5초 제한·실패 안내·수동 재시도.
 - backend/: Pydantic 응답 계약과 명시적인 로컬 origin CORS.

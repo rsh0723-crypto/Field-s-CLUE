@@ -209,6 +209,21 @@ relation_id,candidate_id,candidate_label,relation,object_id,object_kind,object_l
 새로고침·서버 재시작 후에도 DB에 유지된다. 상태 변경은 버전 검증으로 덮어쓰기를 방지하고 이력을 남긴다.
 증상 관찰은 확정 진단을 뜻하지 않는다. 지도·정확한 좌표·사진은 이번 범위에 없다.
 
+## 사이버식물병원 CSV 코드 집계
+
+사용자가 확보한 진단증상이미지 CSV를 `data/local/` 아래에 두고, 저장소 루트에서
+해당 폴더 기준의 상대 경로로 실행한다.
+
+```bash
+uv run --directory backend python -m app.knowledge.plant119_csv plant119.csv
+```
+
+CP949 CSV에는 `이미지번호`, `작목번호`, `증상분류번호`가 각각 한 열씩 필요하다.
+번호는 앞자리 0을 보존한 문자열로 처리한다. 빈 번호·잘못된 행·중복 이미지번호가
+있으면 집계를 중단한다. 출력 JSON에는 전체 건수, 작목별·증상분류별 건수와 두 코드를
+조합한 건수가 포함된다. 코드의 의미와 `kb_code_mappings` 연결은 B7 코드표가 확보된 뒤 다룬다.
+CSV는 로컬에 보관하며 이미지를 수집하거나 DB에 적재하지 않는다.
+
 ## DB 모드와 PostgreSQL / Supabase
 
 - 기본: 루트 기준 data/local/fields-clue.sqlite3. Git 제외 대상이다.
