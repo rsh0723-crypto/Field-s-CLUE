@@ -131,7 +131,7 @@ A6 임시 설정은 `app/rules/config.py`의 `GateSettings`에 있다.
 
 ## 예보 보관과 알림함
 
-개발 DB에 `0006_weather_alerts`까지 적용하고, 밭의 점검표에 예보 격자를 연결한 뒤
+개발 DB에 최신 마이그레이션을 적용하고, 밭 위치를 등록하거나 점검표에 예보 격자를 연결한 뒤
 기존 서버 기상청 키로 명시적으로 실행한다.
 
 ```bash
@@ -144,6 +144,16 @@ uv run --directory backend python -m app.weather.collect --farm-id <밭 UUID>
 - A4·A5 임시 설정은 `app/weather/alert_policy.py`에 있다. 21:00부터 06:00 전까지 새 알림을 보류한다. 이후 CLI를 실행할 때 유효한 알림이 알림함에 보인다. 비 예보 시각 사이가 6시간 이하이면 같은 사건으로 묶는다. 예보에 없는 시각은 미확인으로 취급한다.
 - `GET /farms/{farm_id}/alerts`는 알림함 항목과 `official_prediction: false`(공식 예측 아님)를 반환한다. `PATCH /farms/{farm_id}/alerts/{alert_id}/response`에 `response` 값으로 `needed`, `not_needed` 또는 `null`을 보낸다.
 - ③ 우리 밭 알림의 생성은 WP9에서 연결한다. 로컬 검증은 `uv run --project backend pytest backend/tests/test_rain_alerts.py`로 가짜 기상청 응답을 사용한다.
+
+## 밭 위치와 기상청 격자
+
+개발 DB에 `0007_farm_locations`까지 적용한다. 밭을 등록한 뒤 아래 위치 API를 이용할 수 있다.
+
+- `PATCH /farms/{farm_id}/location` 본문은 `latitude`, `longitude`(WGS84 십진수), `version`이다. 최초 등록에는 버전 0을 보내며, 수정에는 최신 버전을 사용한다. 입력과 격자 범위를 확인한 뒤 최신 위치를 저장한다.
+- `GET /farms/{farm_id}/location`과 위치 저장 결과는 `grid_nx`, `grid_ny`, `version`을 반환한다. 등록 전 조회 결과는 `null`이다. 입력 검증 실패와 버전 충돌 응답은 원래 위경도를 포함하지 않는다.
+- 예보 보관 CLI는 등록 위치의 격자를 사용한다. 기존 밭은 점검표 격자를 계속 사용할 수 있다. 점검함의 기존 발표 기록과 수동 갱신은 해당 점검표에 확인된 격자를 기준으로 한다.
+- 변환은 기상청의 Lambert 등각원추 5 km 격자에 대한 [기상청 연구보고서 부록 1](https://www.codil.or.kr/filebank/original/RK/OTKCRK181127/OTKCRK181127.pdf) 및 [좌표 변환식 §II](https://journal.kaopg.or.kr/articles/xml/k9OX/)를 따른다. 이 격자는 [단기예보 조회 서비스](https://www.data.go.kr/data/15084084/openapi.do)의 입력이다. 밭 실측이나 행정구역 결과를 의미하지 않는다.
+- 정확한 위치는 서버 DB에만 저장한다. 변환에 외부 주소 검색이나 LLM을 사용하지 않으며, 검증은 공개 투영 기준점과 합성 좌표로 수행한다.
 
 ## 사례 저장 검증
 

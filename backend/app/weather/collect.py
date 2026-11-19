@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.checklists import aware
 from app.config import Settings
 from app.database import database_engine
+from app.farm_location import saved_grid
 from app.forecast import ForecastError, fetch_forecast, release_time
 from app.models import new_id
 from app.refresh import latest_batch
@@ -23,9 +24,12 @@ from app.weather.summary import KST, RAIN_TYPES, parse_forecast
 
 
 def _grid(session: Session, farm_id: str) -> tuple[int, int]:
+    location = saved_grid(session, farm_id)
+    if location is not None:
+        return location.grid_nx, location.grid_ny
     batch = latest_batch(session, farm_id)
     if batch is None:
-        raise ForecastError("먼저 격자를 확인한 예보로 해당 밭의 점검표를 가져오세요.")
+        raise ForecastError("밭 위치를 등록하거나 격자를 확인한 점검표를 가져오세요.")
     source = batch.payload["forecast"]
     return source["nx"], source["ny"]
 
