@@ -105,6 +105,7 @@ flowchart TD
 
 관계 종류는 5개로 고정한다: `applies_to`(후보→작물·부위), `has_clue`(후보→단서, polarity 포함),
 `distinguished_by`(후보→질문), `treated_by`(후보→조치, 조치→출처는 passage로), `risk_condition`(후보→조건, 출처 필수).
+조건 엔터티는 `clue`로 저장하고 관계 종류로 관측 단서와 구분한다.
 `review_status = reviewed`만 화면과 판단에 쓴다.
 
 ### 사례
