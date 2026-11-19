@@ -1,0 +1,228 @@
+import hashlib
+from typing import Annotated, Literal
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import delete, insert, select, update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
+
+from app.cases.models import case_observations, case_photos, cases
+from app.config import ROOT
+from app.knowledge.models import entities
+from app.photos.images import IMAGE_FORMATS, MAX_UPLOAD_BYTES, InvalidPhoto, sanitize_photo
+
+router = APIRouter(prefix="/farms/{farm_id}/cases/{case_id}", tags=["case photos"])
+UPLOAD_ROOT = ROOT / "uploads" / "case-photos"
+ENTITY_ID_PATTERN = r"^[A-Za-z0-9_.-]{1,80}$"
+PhotoQuality = Literal["ok", "retake", "unreadable"]
+ClueState = Literal["support", "counter", "unknown", "unreadable"]
+
+
+class PhotoOutput(BaseModel):
+    id: UUID
+    part_entity_id: str
+    quality: PhotoQuality
+    sha256: str
+    exif_stripped: bool
+
+
+class ObservationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    clue_id: str = Field(pattern=ENTITY_ID_PATTERN)
+    state: ClueState
+    photo_id: UUID | None = None
+
+
+class ObservationOutput(ObservationInput):
+    id: UUID
+    source: Literal["farmer"] = "farmer"
+
+
+def _case_exists(session: Session, farm_id: UUID, case_id: UUID) -> None:
+    match = session.scalar(
+        select(cases.c.id).where(
+            cases.c.id == str(case_id),
+            cases.c.farm_id == str(farm_id),
+        )
+    )
+    if match is None:
+        raise HTTPException(404, "해당 밭의 사례를 찾을 수 없습니다.")
+
+
+def _entity_exists(session: Session, entity_id: str, kind: str) -> None:
+    entity = session.scalar(
+        select(entities.c.id).where(
+            entities.c.id == entity_id,
+            entities.c.kind == kind,
+        )
+    )
+    if entity is None:
+        raise HTTPException(422, "등록된 부위 또는 단서 ID를 사용하세요.")
+
+
+def _photo_query(case_id: UUID, photo_id: UUID):
+    return select(case_photos).where(
+        case_photos.c.case_id == str(case_id),
+        case_photos.c.id == str(photo_id),
+    )
+
+
+async def _read_photo(request: Request) -> bytearray:
+    raw = bytearray()
+    try:
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "사진은 8 MiB까지 업로드할 수 있습니다.")
+            raw.extend(chunk)
+    except ClientDisconnect:
+        raise HTTPException(400, "사진 업로드 연결이 끊겼습니다.") from None
+    return raw
+
+
+def _save_photo(engine, farm_id, case_id, part_entity_id, quality, raw, media_type):
+    photo_id = uuid4()
+    filename = f"{photo_id}.jpg"
+    target = UPLOAD_ROOT / filename
+    written = False
+    try:
+        with Session(engine) as session, session.begin():
+            _case_exists(session, farm_id, case_id)
+            _entity_exists(session, part_entity_id, "part")
+            cleaned = sanitize_photo(raw, media_type)
+            digest = hashlib.sha256(cleaned).hexdigest()
+            UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as stream:
+                written = True
+                stream.write(cleaned)
+            session.execute(
+                insert(case_photos).values(
+                    id=str(photo_id),
+                    case_id=str(case_id),
+                    part_entity_id=part_entity_id,
+                    stored_path=f"case-photos/{filename}",
+                    sha256=digest,
+                    quality=quality,
+                    exif_stripped=True,
+                )
+            )
+    except InvalidPhoto as error:
+        raise HTTPException(422, str(error)) from None
+    except (OSError, SQLAlchemyError):
+        if written:
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                raise HTTPException(503, "사진 저장을 정리하지 못했습니다.") from None
+        raise HTTPException(503, "사진을 저장하지 못했습니다.") from None
+    return PhotoOutput(
+        id=photo_id,
+        part_entity_id=part_entity_id,
+        quality=quality,
+        sha256=digest,
+        exif_stripped=True,
+    )
+
+
+@router.post(
+    "/photos",
+    response_model=PhotoOutput,
+    status_code=201,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                media_type: {"schema": {"type": "string", "format": "binary"}}
+                for media_type in IMAGE_FORMATS
+            },
+        },
+    },
+)
+async def upload_photo(
+    farm_id: UUID,
+    case_id: UUID,
+    request: Request,
+    part_entity_id: Annotated[str, Query(pattern=ENTITY_ID_PATTERN)],
+    quality: PhotoQuality,
+):
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media_type not in IMAGE_FORMATS:
+        raise HTTPException(415, "JPEG 또는 PNG 사진을 사용하세요.")
+    if request.headers.get("content-encoding", "identity").lower() != "identity":
+        raise HTTPException(415, "압축 전송되지 않은 이미지 본문을 사용하세요.")
+    raw = await _read_photo(request)
+    return await run_in_threadpool(
+        _save_photo,
+        request.app.state.engine,
+        farm_id,
+        case_id,
+        part_entity_id,
+        quality,
+        raw,
+        media_type,
+    )
+
+
+@router.post("/observations", response_model=ObservationOutput, status_code=201)
+def record_observation(farm_id: UUID, case_id: UUID, body: ObservationInput, request: Request):
+    observation_id = uuid4()
+    try:
+        with Session(request.app.state.engine) as session, session.begin():
+            _case_exists(session, farm_id, case_id)
+            _entity_exists(session, body.clue_id, "clue")
+            if (
+                body.photo_id is not None
+                and session.execute(_photo_query(case_id, body.photo_id)).first() is None
+            ):
+                raise HTTPException(404, "해당 사례의 사진을 찾을 수 없습니다.")
+            session.execute(
+                insert(case_observations).values(
+                    id=str(observation_id),
+                    case_id=str(case_id),
+                    source="farmer",
+                    clue_id=body.clue_id,
+                    state=body.state,
+                    photo_id=str(body.photo_id) if body.photo_id is not None else None,
+                )
+            )
+    except IntegrityError:
+        raise HTTPException(409, "사진 또는 사례가 변경됐습니다. 다시 확인하세요.") from None
+    return ObservationOutput(id=observation_id, **body.model_dump())
+
+
+@router.delete("/photos/{photo_id}", status_code=204)
+def delete_photo(farm_id: UUID, case_id: UUID, photo_id: UUID, request: Request) -> Response:
+    engine = request.app.state.engine
+    try:
+        with Session(engine) as session, session.begin():
+            if engine.dialect.name == "sqlite":
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            _case_exists(session, farm_id, case_id)
+            photo = session.execute(_photo_query(case_id, photo_id).with_for_update()).first()
+            if photo is None:
+                raise HTTPException(404, "해당 사례의 사진을 찾을 수 없습니다.")
+            filename = f"{photo_id}.jpg"
+            if photo.stored_path != f"case-photos/{filename}":
+                raise HTTPException(409, "등록된 사진의 저장 정보를 확인하세요.")
+            session.execute(
+                update(case_observations)
+                .where(
+                    case_observations.c.case_id == str(case_id),
+                    case_observations.c.photo_id == str(photo_id),
+                )
+                .values(photo_id=None)
+            )
+            session.execute(
+                delete(case_photos).where(
+                    case_photos.c.case_id == str(case_id),
+                    case_photos.c.id == str(photo_id),
+                )
+            )
+            # If the file is already absent, retry can still clear any leftover database row.
+            (UPLOAD_ROOT / filename).unlink(missing_ok=True)
+    except (OSError, SQLAlchemyError):
+        raise HTTPException(503, "사진을 삭제하지 못했습니다. 다시 시도하세요.") from None
+    return Response(status_code=204)
