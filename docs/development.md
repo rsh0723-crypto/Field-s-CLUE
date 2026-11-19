@@ -200,6 +200,7 @@ uv run --directory backend python -m app.weather.collect --farm-id <밭 UUID>
 - ② 사건 알림은 밭·사건당 한 건이다. 사건 시각이나 상태가 달라지면 같은 ID의 내용을 갱신하고 버전을 올린다. 사용자 응답은 유지된다.
 - A4·A5 임시 설정은 `app/weather/alert_policy.py`에 있다. 21:00부터 06:00 전까지 새 알림을 보류한다. 이후 CLI를 실행할 때 유효한 알림이 알림함에 보인다. 비 예보 시각 사이가 6시간 이하이면 같은 사건으로 묶는다. 예보에 없는 시각은 미확인으로 취급한다.
 - `GET /farms/{farm_id}/alerts`는 알림함 항목과 `official_prediction: false`(공식 예측 아님)를 반환한다. `PATCH /farms/{farm_id}/alerts/{alert_id}/response`에 `response` 값으로 `needed`, `not_needed` 또는 `null`을 보낸다.
+- 웹과 Android의 일상 기록 화면에서 밭을 선택하면 해당 밭의 알림함을 볼 수 있다. 지역·시기 안내, 강우 사건 점검, 우리 밭 알림은 근거와 받은 시각(한국 시각)을 함께 표시한다. 알림마다 필요 여부를 저장하거나 미응답으로 되돌릴 수 있다.
 - 예보 알림 로컬 검증은 `uv run --project backend pytest backend/tests/test_rain_alerts.py`로 가짜 기상청 응답을 사용한다.
 
 ## 사례 기반 알림과 다음 시즌 우선순위

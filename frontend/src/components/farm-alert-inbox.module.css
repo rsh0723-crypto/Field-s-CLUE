@@ -1,0 +1,53 @@
+.inbox {
+  margin: 24px 0;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #edf1e8;
+}
+
+.header,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.header { justify-content: space-between; }
+.header h3, .card h4 { margin: 0; }
+.card h4 { font-size: 18px; }
+.card p { margin: 8px 0; }
+.source { color: var(--muted); }
+
+.list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 16px 0 0;
+  list-style: none;
+}
+
+.card {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+
+.actions button {
+  color: var(--green);
+  border: 1px solid var(--green);
+  background: white;
+  padding-inline: 12px;
+}
+
+.actions button[aria-pressed="true"] {
+  color: white;
+  background: var(--green);
+  opacity: 1;
+}
+
+.actions button:disabled { cursor: default; }
