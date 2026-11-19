@@ -84,6 +84,43 @@ def upload(client, base, contents, content_type="image/jpeg", part=PART):
     )
 
 
+def test_register_case_then_attach_photo(app_url, tmp_path, monkeypatch):
+    monkeypatch.setattr(routes, "UPLOAD_ROOT", tmp_path)
+    monkeypatch.setattr(routes, "OPTION_PAGE_SIZE", 1)
+    engine = database_engine(app_url)
+    registration_id = str(uuid4())
+    with connect(app_url) as client:
+        existing, other = case_paths(client, engine)
+        path = existing.rsplit("/", 1)[0]
+        other_path = other.rsplit("/", 1)[0]
+        payload = {"registration_id": registration_id, "season": "  SYN_2  "}
+
+        def register(_):
+            return client.post(path, json=payload)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            created, retry = pool.map(register, range(2))
+        assert created.status_code == retry.status_code == 201
+        assert created.json() == retry.json()
+        assert created.json()["id"] == registration_id
+        assert created.json()["opened_at"].endswith("Z")
+        assert client.get(f"{path}/photo-options").json()["cases"] == [created.json()]
+        assert registration_id not in client.get(f"{other_path}/photo-options").text
+        assert client.post(other_path, json=payload).status_code == 409
+        assert client.post(path, json=payload | {"season": "SYN_3"}).status_code == 409
+        assert client.post(f"/farms/{uuid4()}/cases", json=payload).status_code == 404
+        for season in (" ", "SYN\n2", "A" * 33):
+            assert client.post(path, json=payload | {"season": season}).status_code == 422
+        assert client.post(path, json=payload | {"status": "closed"}).status_code == 422
+        with engine.begin() as connection:
+            row = connection.execute(select(cases).where(cases.c.id == registration_id)).one()
+            assert row.season == "SYN_2"
+            assert row.status == "open"
+            assert row.rule_version is row.kb_version is None
+        assert upload(client, f"{path}/{registration_id}", synthetic_jpeg()).status_code == 201
+    engine.dispose()
+
+
 def test_photo_options_scope_and_pagination(app_url, monkeypatch):
     monkeypatch.setattr(routes, "OPTION_PAGE_SIZE", 1)
     engine = database_engine(app_url)

@@ -232,9 +232,11 @@ uv run --directory backend python -m app.weather.farm_alerts --farm-id <밭 UUID
 
 ## 사례 사진 접수와 수동 삭제
 
-개발 DB의 기존 사례 및 지식베이스의 부위·단서 ID를 사용한다. 현재 API는 로컬 데모에서
-기존 사례에 사진과 증상 응답을 추가하는 용도다.
+사진과 증상 응답에는 개발 DB의 사례 및 지식베이스의 부위·단서 ID를 사용한다.
+Android 사진 미리보기에서 밭을 선택한 뒤 ‘새 사례 등록’을 누르면 작기 이름을 입력할 수 있다.
+등록한 사례가 자동으로 선택되면 부위와 품질을 선택해 같은 사진을 첨부할 수 있다.
 
+- `POST /farms/{farm_id}/cases`는 `registration_id`(요청 UUID)와 작업자가 지정한 `season`(앞뒤 공백을 제외한 1~32자)을 받는다. 새 사례의 상태는 `open`이고 등록 결과는 사례 ID와 UTC 개설 시각이다. 같은 밭·작기와 함께 같은 요청 UUID를 다시 보내면 기존 결과를 반환하며, 밭이나 작기가 다르면 409로 응답한다.
 - `GET /farms/{farm_id}/cases/photo-options`는 해당 밭의 사례 ID와 개설 시각, 등록된 부위 ID와 라벨을 조회한다. `case_offset`과 `part_offset`으로 각각 50개씩 더 볼 수 있다.
 
 - `POST /farms/{farm_id}/cases/{case_id}/photos?part_entity_id=…&quality=…`의 본문에 이미지 바이트를 보낸다. `Content-Type`은 `image/jpeg` 또는 `image/png`다. 품질은 사용자가 `ok`, `retake`, `unreadable` 중에서 고른다. 앱이 같은 `upload_id`를 다시 보내면 동일 사례·부위·품질·사진 내용일 때 기존 결과를 반환한다. 조건이 달라지면 409로 응답한다.
@@ -246,8 +248,7 @@ uv run --directory backend python -m app.weather.farm_alerts --farm-id <밭 UUID
 ## 사례 저장 검증
 
 사례 저장 테이블은 감별 지식베이스 리비전 `0004_kb` 다음인 `0005_cases`에서 추가한다. 로컬 시험은 개발 DB 또는
-pytest가 만드는 임시 SQLite에서 수행한다. 사례 사진 테이블은 저장 계약을 정의하며
-사진 업로드 API와 사용자 화면은 후속 작업이다.
+pytest가 만드는 임시 SQLite에서 수행한다. Android 사진 첨부 화면은 사례 등록과 사진 업로드 API를 함께 사용한다.
 
 - 시스템 후보 기록과 명시적 확인 기록은 별개의 쓰기 경로다. 확인 등급은 A3의 `farmer`, `extension_center`, `lab`이다.
 - 지식 엔터티 ID는 서비스 경계에서 확인할 안정적인 참조값이다.
