@@ -143,7 +143,22 @@ uv run --directory backend python -m app.weather.collect --farm-id <밭 UUID>
 - ② 사건 알림은 밭·사건당 한 건이다. 사건 시각이나 상태가 달라지면 같은 ID의 내용을 갱신하고 버전을 올린다. 사용자 응답은 유지된다.
 - A4·A5 임시 설정은 `app/weather/alert_policy.py`에 있다. 21:00부터 06:00 전까지 새 알림을 보류한다. 이후 CLI를 실행할 때 유효한 알림이 알림함에 보인다. 비 예보 시각 사이가 6시간 이하이면 같은 사건으로 묶는다. 예보에 없는 시각은 미확인으로 취급한다.
 - `GET /farms/{farm_id}/alerts`는 알림함 항목과 `official_prediction: false`(공식 예측 아님)를 반환한다. `PATCH /farms/{farm_id}/alerts/{alert_id}/response`에 `response` 값으로 `needed`, `not_needed` 또는 `null`을 보낸다.
-- ③ 우리 밭 알림의 생성은 WP9에서 연결한다. 로컬 검증은 `uv run --project backend pytest backend/tests/test_rain_alerts.py`로 가짜 기상청 응답을 사용한다.
+- 예보 알림 로컬 검증은 `uv run --project backend pytest backend/tests/test_rain_alerts.py`로 가짜 기상청 응답을 사용한다.
+
+## 사례 기반 알림과 다음 시즌 우선순위
+
+A8·A8a 및 WP9 사용자 결정에 따라 ③ 우리 밭 알림은 같은 밭의 적격 사례당 한 건을 생성한다.
+예보 격자나 API 키 없이 개발 DB에서 명시적으로 실행할 수 있다.
+
+```bash
+uv run --directory backend python -m app.weather.farm_alerts --farm-id <밭 UUID>
+```
+
+- 외부 확인 등급 `extension_center` 또는 `lab`이 있으면 `basis: confirmed_case`로 생성한다. 농가 확인만 있는 사례에는 `own_record_alerts`를 켰을 때 `basis: own_record`로 생성하고 “내 기록 기반”이라고 표시한다. 시스템 후보 기록은 알림 근거로 사용하지 않는다.
+- 21:00부터 06:00 전까지 알림함 노출을 보류하며, 이후 명령 재실행 시 보류 알림을 노출한다. 외부 확인이 추가되면 미노출 알림의 근거를 갱신하고, 이미 노출된 알림은 그때의 근거를 보존한다. 농가 확인 알림을 끄면 새 알림 생성과 보류 알림 노출을 중지하며, 이미 노출된 이력은 유지한다.
+- `GET /farms/{farm_id}/alerts/settings`의 기본값은 `own_record_alerts: false`와 `version: 0`이다. `PATCH`에 현재 버전과 새 설정을 보내며 버전이 다르면 409가 반환된다.
+- `POST /farms/{farm_id}/alerts/next-season-priority`에 `previous_season`과 현재 순서의 `action_ids`를 보낸다. 같은 밭의 명시된 시즌에서 외부 확인된 사례에 직접 연결된 조치 ID를 앞으로 옮기고, 각 그룹 내부의 입력 순서를 유지한다. 시즌이나 조치 연결을 추정하지 않는다.
+- 평가 집계는 노출된 `forecast`·`confirmed_case` 알림을 집계한다. `own_record`는 평가와 다음 시즌 우선순위에서 제외한다.
 
 ## 밭 위치와 기상청 격자
 
