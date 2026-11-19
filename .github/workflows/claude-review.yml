@@ -56,4 +56,5 @@ jobs:
           claude_args: >-
             --max-turns ${{ vars.CLAUDE_REVIEW_MAX_TURNS || '20' }}
             --permission-mode dontAsk
+            --allowedTools "Skill(code-review:code-review),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
             --disallowedTools "Edit,Write,NotebookEdit"

@@ -107,6 +107,8 @@ Claude GitHub App으로 1차 검토 댓글을 남긴다. 대상 경로는
 토큰은 GitHub Actions Secret `CLAUDE_CODE_OAUTH_TOKEN`으로 관리한다. 저장소 변수
 `CLAUDE_REVIEW_MAX_TURNS`의 기본값은 20이며, 한 작업은 최대 12분 동안 실행된다.
 같은 PR에서 검토 실행이 겹치면 이전 실행을 취소한다. 최종 확인은 사람이 병합 전에 수행한다.
+검토 플러그인 실행과 PR 조회·diff·댓글 도구는 워크플로의 `--allowedTools`에 명시한다.
+실제 댓글 검증은 변경된 워크플로가 기본 브랜치에 반영된 뒤 수행한다.
 
 ## 밭·기록·상태 저장
 
