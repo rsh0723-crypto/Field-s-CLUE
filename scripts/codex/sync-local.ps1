@@ -41,7 +41,6 @@ if (-not $top) {
     Write-Note "새 위치: $top"
     Write-Note "기존 폴더의 .env 등 개인 파일이 필요하면 직접 복사하세요(자동 복사하지 않음)."
 } else {
-    $top = $top -replace '/', '\'
     $null = Assert-GitRepo $top
 
     Write-Step '현재 상태 확인'
