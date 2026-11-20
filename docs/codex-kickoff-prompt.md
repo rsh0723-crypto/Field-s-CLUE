@@ -55,7 +55,8 @@ frontend를 건드리면 frontend/AGENTS.md도 읽는다.
 ```
 
 ## 사용 순서
-1. PR #9(이 문서들)를 main에 병합한다. Codex는 main을 기준으로 읽는다.
-2. `{WP}`를 `WP0`으로 바꿔 실행한다. CI PR을 병합한 뒤 다음 WP로 간다.
-3. WP0 병합 후에는 선행 관계를 보고 WP0b·WP1·WP2·WP4·WP5를 각각 별도 작업으로 병렬 실행할 수 있다.
+1. WP0~WP11은 완료됐다. 다음은 docs/codex-handoff.md §3a의 WP12부터다.
+2. 대화형 Codex: 위 블록의 `{WP}`를 바꿔 붙여넣는다.
+3. 로컬 자동 실행: `scripts/codex/run-wp.ps1 -Wp WP12`. 스크립트가 이 문서의 위 블록을 그대로 읽고
+   로컬 실행 규칙을 덧붙인다. 블록을 고치면 자동 실행에도 바로 반영된다. 자세한 내용은 [local-automation.md](local-automation.md).
 4. Codex PR의 '결정 필요'에 답하면 docs/codex-handoff.md 표도 '확정'으로 갱신한다.
