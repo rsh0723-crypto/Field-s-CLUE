@@ -119,3 +119,15 @@ Register-ScheduledTask -TaskName "FieldsClue-Codex-Queue" -Action $action -Trigg
 - Windows 기본 sandbox에서 Codex가 검사 명령을 실행하지 못하면 WSL에서 같은 스크립트를 `pwsh`로 실행하거나
   `-Sandbox`를 바꿔 시험한다. `danger-full-access`는 권하지 않는다.
 - 브라우저(Playwright) 검사와 Android 에뮬레이터 확인은 자동 실행에 포함되지 않는다.
+
+
+## 2026-11-20 로컬 준비 점검
+
+- main `193eeea`에는 이 스크립트와 WP12 이후 목록이 없다. PR #31이 병합되기 전에는
+  `run-wp.ps1`이 읽는 `origin/main`에서 WP12를 찾을 수 없다. 브랜치에 파일이 있다고 무인 실행 준비가 끝난 것은 아니다.
+- 이번 WP12는 PR #31 기준 별도 브랜치에서 대화형 에이전트가 구현했다. 큐나 예약 실행을 실행했다는 뜻이 아니다.
+- Windows에서 `uv`가 PATH에 없어도 `py -3 -m uv`가 작동할 수 있다. Python 3.12와 Node 24를 실제 확인했다.
+- 이 PC의 현재 세션에서는 `gh`를 찾지 못했다. 대화형 작업은 GitHub 커넥터를 사용하지만,
+  무인 스크립트는 여전히 `gh` 설치·로그인이 필요하다. 토큰을 채팅에 붙이지 않는다.
+- Codex 실행 파일은 발견됐으나 CLI 로그인과 Windows 무인 실행은 별도 검증이 필요하다.
+- 제한된 도구 환경에서는 uv 캐시 접근 또는 npm 다운로드가 차단될 수 있다. 설치 실패를 검사 통과로 처리하지 않는다.
