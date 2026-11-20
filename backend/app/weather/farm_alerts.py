@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.cases.models import case_actions, case_confirmations, cases
 from app.config import Settings
 from app.database import database_engine
+from app.demo.models import non_demo_farm
 from app.models import Farm
 from app.weather.alert_policy import DEFAULT_POLICY, AlertPolicy
 from app.weather.models import alerts, farm_settings
@@ -53,6 +54,7 @@ def prioritize_actions(
         .join(cases, cases.c.id == case_actions.c.case_id)
         .where(
             cases.c.farm_id == farm_id,
+            non_demo_farm(cases.c.farm_id),
             cases.c.season == previous_season,
             cases.c.id.in_(confirmed),
             case_actions.c.action_id.in_(action_ids),
@@ -70,6 +72,7 @@ def count_evaluable_alerts(connection, farm_id: str) -> int:
         .select_from(alerts)
         .where(
             alerts.c.farm_id == farm_id,
+            non_demo_farm(alerts.c.farm_id),
             alerts.c.delivered_at.is_not(None),
             alerts.c.basis.in_(("forecast", "confirmed_case")),
         )
@@ -98,6 +101,7 @@ def generate_farm_alerts(
             .join(case_confirmations, cases.c.id == case_confirmations.c.case_id)
             .where(
                 cases.c.farm_id == farm_id,
+                non_demo_farm(cases.c.farm_id),
                 case_confirmations.c.grade.in_(grades),
                 case_confirmations.c.confirmed_at <= now,
             )
@@ -149,6 +153,7 @@ def generate_farm_alerts(
             .where(
                 alerts.c.farm_id == farm_id,
                 alerts.c.type == "farm",
+                non_demo_farm(alerts.c.farm_id),
                 alerts.c.basis.in_(deliverable_bases),
                 alerts.c.delivered_at.is_(None),
                 alerts.c.available_at <= now,

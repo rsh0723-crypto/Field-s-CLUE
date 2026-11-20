@@ -501,3 +501,35 @@ py -3 -m uv run --directory backend alembic upgrade head
 검증은 합성 XML로 수행한다. 이전 마이그레이션의 기록 보존, 재시작 유지,
 밭별 분리, 손상 파일, 크기 제한, 충돌과 0 면적을 확인한다.
 확보 데이터 전체 현황은 [데이터 목록](data-inventory.md)을 참고한다.
+
+
+## WP12 합성 데모 시드
+
+실농가 데이터 없이 화면을 확인하는 명시적 CLI다. 신규 마이그레이션 `0009_demo_seed_rows`는
+시드 소유권 등록 표만 추가한다. 기존 테이블의 열과 기록은 바꾸지 않는다.
+사용자가 선택한 **개발 DB**에 먼저 마이그레이션을 적용한 뒤 실행한다. CLI는 마이그레이션을 자동 실행하지 않는다.
+
+```powershell
+py -3 -m uv run --directory backend alembic upgrade head
+py -3 -m uv run --directory backend python -m app.demo.seed create
+# 데모가 필요 없을 때만 명시적으로 삭제
+py -3 -m uv run --directory backend python -m app.demo.seed delete
+```
+
+- 기존 서버와 같은 `DATABASE_URL` 설정을 사용한다. 별도 데모 DB를 쓰려면 서버와 CLI 모두 같은 개발 DB로 설정한다.
+- '합성 데모 밭 (실농가 아님)' 하나와 고정 작기 `SYN_2025`, `SYN_2026`의 기록·상태 이력·사례·관측·후보·외부 확인 등급 예시·조치 이력·알림을 만든다(19행 + 소유권 등록 19행).
+- 날짜는 2025/2026년의 고정 예시다. 실행일에 따라 과거 기록을 새로 만들지 않는다. 실제 병명·약제·좌표·사진·검토된 지식은 넣지 않는다.
+- `CAND_SYN_DEMO`, `CLUE_SYN_DEMO`, `ACTION_SYN_DEMO`는 합성 식별자다. 전문가가 검토한 감별표나 조치로 등록하지 않는다.
+- 같은 명령을 다시 실행하면 새 행은 0개다. 화면에서 바꾼 응답을 덮어쓰지 않는다. 동일 ID의 시드 외 행이나 깨진 등록 정보가 있으면 전체 생성을 취소한다.
+- 삭제는 이 버전의 시드가 등록한 행만 역순으로 지운다. 새 기록·응답 이력·사진 등 시드 밖 행이 연결돼 있으면 외래키 검사가 전체 삭제를 취소한다. 추가 기록을 자동 삭제하지 않는다.
+- 데모 밭 전체는 `non_demo_farm` 조건으로 다음 시즌 우선순위·확인 사례 알림 생성·알림 평가 집계에서 제외한다. 나중에 추가된 데모 사례도 제외한다.
+  학습·평가 데이터 내보내기는 아직 없다. 후속 구현도 이 조건을 사용해야 하며 `extension_center`/`lab` 등급만으로 합성을 실제 정답으로 취급하면 안 된다.
+- 표시용 알림은 '합성 데모', `synthetic: true`, `official_prediction: false`를 남긴다. 외부 API나 LLM은 호출하지 않는다.
+
+```powershell
+py -3 -m uv run --project backend pytest backend/tests/test_demo_seed.py backend/tests/test_farm_alerts.py
+```
+
+검사는 임시 SQLite에서 마이그레이션 반복, 중복 생성, 응답 보존, API 표시, 시드 외 데이터 보존,
+삭제 실패의 전체 롤백, 소유권 충돌, 평가·우선순위 제외와 오류 메시지 비밀값 보호를 확인한다.
+운영/사용자 DB에는 이 검증을 실행하지 않는다. PostgreSQL 실제 실행은 WP17에서 별도 확인한다.
