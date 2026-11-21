@@ -275,6 +275,14 @@ pytest가 만드는 임시 SQLite에서 수행한다. Android 사진 첨부 화�
 uv run --project backend pytest backend/tests/test_case_storage.py
 ```
 
+## 공식 원문 문단 적재
+
+원문 JSON 형식, 점검표 NCPMS 본문 추출, 재적재·충돌 규칙, Render 명령은 [official-passages.md](official-passages.md)를 따른다.
+
+```powershell
+py -3 -m uv run --project backend pytest backend/tests/test_official_passages.py
+```
+
 ## 감별표 CSV 가져오기
 
 전용 개발 DB에 `0004_kb`까지 마이그레이션을 적용한 뒤 저장소 루트에서 실행한다.

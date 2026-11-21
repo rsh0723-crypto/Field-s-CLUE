@@ -7,6 +7,7 @@ import { FarmAlertInbox } from "@/components/farm-alert-inbox";
 import { FarmLocation } from "@/components/farm-location";
 import { useCanWrite } from "@/components/demo-access";
 import { DemoCases, type DemoFixture } from "@/components/demo-cases";
+import { OfficialReferences } from "@/components/official-references";
 import { api } from "@/lib/api";
 
 type Farm = { id: string; name: string; crop: string; planted_on: string; repeat_cropping: boolean };
@@ -25,6 +26,7 @@ export function FarmJournal() {
   const recordId = `${sectionId}-records`;
   const checklistId = `${sectionId}-checklist`;
   const soilId = `${sectionId}-soil`;
+  const referenceId = `${sectionId}-references`;
   const [farms, setFarms] = useState<Farm[]>([]);
   const [fixture, setFixture] = useState<DemoFixture | null>(null);
   const [fixtureError, setFixtureError] = useState("");
@@ -151,12 +153,13 @@ export function FarmJournal() {
     {!canWrite && !loading && farms.length > 1 && !selected && <p>위에서 체험할 밭을 선택해 주세요. 선택한 밭의 기록과 근거를 순서대로 확인할 수 있어요.</p>}
     {selected && !loading && <>
       {!canWrite && <nav className="demo-guide" aria-label="데모 체험 순서">
-        <h3>세 단계로 살펴보세요</h3>
+        <h3>네 단계로 살펴보세요</h3>
         <p className="hint">저장된 자료를 둘러보는 체험입니다. 기록과 점검 응답은 변경되지 않아요.</p>
         <ol className="demo-steps">
           <li><a href={`#${recordId}`}>1. 기록과 사례 보기</a><p>밭의 작업 기록과 합성 사례를 구분해 읽어요.</p></li>
           <li><a href={`#${checklistId}`}>2. 점검 근거 확인</a><p>‘점검 근거 보기’를 열어 출처와 예보 시점을 확인해요.</p></li>
           <li><a href={`#${soilId}`}>3. 지역 토양 살펴보기</a><p>지역 통계와 밭의 실제 상태를 구분해요.</p></li>
+          <li><a href={`#${referenceId}`}>4. 공식 원문 참고</a><p>적재된 원문 문단과 출처를 검토된 판단 근거와 구분해 읽어요.</p></li>
         </ol>
       </nav>}
       {!canWrite && recordList}
@@ -164,6 +167,7 @@ export function FarmJournal() {
         <FarmAlertInbox key={`alerts-${selected}`} farmId={selected} /></>}
       <div id={checklistId} tabIndex={-1} className="demo-section"><FarmChecklist key={selected} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} /></div>
       <div id={soilId} tabIndex={-1} className="demo-section"><FarmSoil key={`soil-${selected}`} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} /></div>
+      <div id={referenceId} tabIndex={-1} className="demo-section"><OfficialReferences /></div>
       {!canWrite && <details className="demo-extra"><summary>예보 격자와 알림함 더보기</summary>
         <FarmLocation key={`location-${selected}`} farmId={selected} />
         <FarmAlertInbox key={`alerts-${selected}`} farmId={selected} />

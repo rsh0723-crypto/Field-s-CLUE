@@ -206,6 +206,8 @@
   실제 호출 시험은 `live` 표시.
 
 ### WP15 원문 문단 적재와 범위 내 순위 🔓 (실제 원문 적재는 출처 검증 후)
+- 2026-11-21 구현 브랜치 `claude/wonderful-ptolemy-f3m29z`(PR #40 위): 원문 JSON 적재 명령·점검표 NCPMS 본문 추출·`kb_reference_sources`(0011)·읽기 전용 조회와 화면. [계약](official-passages.md).
+  `search_sources`는 바꾸지 않았다(검토된 관계 범위 유지). 농사로·data.go.kr 원문과 이용 조건은 미확보이며 병합·운영 적재 전에는 완료 기록에 넣지 않는다.
 - 감별표와 별도로 원문 문단 CSV(출처 URL·발행처·갱신일·이용 조건·문단 위치)를 `kb_sources`·`kb_passages`에 적재하는 명령.
   이용 조건이나 출처 URL이 빈 행은 거부한다.
 - `search_sources`의 검색은 0002대로 검토된 관계에 연결된 문단 안으로 제한한 채, 질문어 토큰 일치 수로 순위를 매긴다.

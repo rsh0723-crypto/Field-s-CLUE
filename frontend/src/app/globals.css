@@ -83,3 +83,10 @@ textarea { resize: vertical; }
 .soil-table th:first-child { text-align: left; }
 .soil-table tfoot { font-weight: bold; }
 @media (max-width: 600px) { .soil-panel { padding: 16px; } .soil-panel fieldset { padding: 12px; } .soil-table { font-size: 14px; } }
+.official-references { border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 24px 0; overflow-wrap: anywhere; }
+.official-references form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.reference-source { border-top: 1px solid var(--line); padding: 12px 0; }
+.reference-meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 15px; color: var(--muted); }
+.reference-meta dd { margin: 0; }
+.reference-passage blockquote { margin: 8px 0 16px; padding-left: 16px; border-left: 3px solid var(--line); white-space: pre-wrap; }
+@media (max-width: 480px) { .reference-meta { grid-template-columns: 1fr; } .reference-meta dt { font-weight: bold; } }

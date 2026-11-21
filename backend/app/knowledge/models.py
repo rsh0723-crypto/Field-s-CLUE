@@ -107,4 +107,39 @@ action_display_policies = Table(
     CheckConstraint("kind IN ('general', 'pesticide')", name="ck_kb_action_display_kind"),
 )
 
-TABLES = (sources, passages, entities, relations, code_mappings, action_display_policies)
+
+# Official text kept for reading only. Loading a source here is not an expert review:
+# relations stay draft until a person reviews them through the existing review path.
+reference_sources = Table(
+    "kb_reference_sources",
+    metadata,
+    Column("source_id", ForeignKey("kb_sources.id"), primary_key=True),
+    Column("crop", String(20), nullable=False),
+    Column("topic", String(40), nullable=False),
+    Column("acquisition", String(20), nullable=False),
+    Column("acquisition_note", Text, nullable=False),
+    # Original retrieval time; NULL means unknown, never the load time.
+    Column("collected_at", DateTime(timezone=True)),
+    # Date label exactly as the source shows it; NULL means unknown.
+    Column("source_date", String(80)),
+    Column("license_status", String(12), nullable=False),
+    Column("content_sha256", String(64), nullable=False, unique=True),
+    Column("loaded_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint(
+        "acquisition IN ('saved_copy', 'web_capture', 'file_download', 'api_response')",
+        name="ck_kb_reference_acquisition",
+    ),
+    CheckConstraint(
+        "license_status IN ('confirmed', 'unconfirmed')", name="ck_kb_reference_license"
+    ),
+)
+
+TABLES = (
+    sources,
+    passages,
+    entities,
+    relations,
+    code_mappings,
+    action_display_policies,
+    reference_sources,
+)

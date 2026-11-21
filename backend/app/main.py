@@ -15,6 +15,7 @@ from app.demo_access import router as auth_router
 from app.demo_fixture_routes import router as demo_fixture_router
 from app.farm_location import router as location_router
 from app.geocoding import AddressSearch
+from app.knowledge.routes import router as knowledge_router
 from app.photos.routes import router as photo_router
 from app.refresh import RefreshGuard
 from app.refresh import router as refresh_router
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(demo_fixture_router)
     app.include_router(location_router)
+    app.include_router(knowledge_router)
     app.include_router(photo_router)
     app.include_router(agent_router)
     app.include_router(checklist_router)
