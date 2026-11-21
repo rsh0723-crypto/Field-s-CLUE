@@ -127,3 +127,6 @@ textarea { resize: vertical; }
 .farm-setup details { margin-top: 12px; }
 .farm-setup summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 .farm-setup [role="status"]:empty { display: none; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.clue-more { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 4px 16px; margin: 12px 0; }
+.clue-more > summary { cursor: pointer; font-weight: 700; min-height: 48px; display: flex; align-items: center; }

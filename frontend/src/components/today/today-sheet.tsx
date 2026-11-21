@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { NeedFarm } from "@/components/app/app-shell";
+import { MicButton } from "@/components/clue/mic-button";
 import { useCanWrite } from "@/components/demo-access";
 import { FarmChecklist } from "@/components/farm-checklist";
 import styles from "./today-sheet.module.css";
@@ -16,7 +17,7 @@ function todayLabel() {
 }
 
 /** Starts a Clue conversation; the question travels in the URL, never in storage or logs. */
-export function AskBox({ placeholder = "예: 잎에 검은 점이 생겼어요", mic }: { placeholder?: string; mic?: ReactNode }) {
+export function AskBox({ placeholder = "예: 잎에 검은 점이 생겼어요" }: { placeholder?: string }) {
   const router = useRouter();
   const [text, setText] = useState("");
   function ask(value: string) {
@@ -28,7 +29,7 @@ export function AskBox({ placeholder = "예: 잎에 검은 점이 생겼어요",
       <label className="visually-hidden" htmlFor="today-ask">궁금한 점</label>
       <input id="today-ask" value={text} maxLength={500} placeholder={placeholder}
         onChange={(event) => setText(event.target.value)} />
-      {mic}
+      <MicButton onText={setText} onFinal={ask} />
       <button type="submit" className={styles.send} aria-label="Clue에 물어보기">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </button>
@@ -50,7 +51,7 @@ function ReviewerGuide() {
   </nav>;
 }
 
-export function TodaySheet({ scene, mic }: { scene?: ReactNode; mic?: ReactNode }) {
+export function TodaySheet({ scene }: { scene?: ReactNode }) {
   const canWrite = useCanWrite();
   const [open, setOpen] = useState(true);
   return <div className={styles.today}>
@@ -66,7 +67,7 @@ export function TodaySheet({ scene, mic }: { scene?: ReactNode; mic?: ReactNode 
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </button>
       </div>
-      <AskBox mic={mic} />
+      <AskBox />
       {!canWrite && <ReviewerGuide />}
       <div id="today-checks" tabIndex={-1} className={styles.checks}>
         <NeedFarm>{(farmId, farmName) => <FarmChecklist key={farmId} farmId={farmId} farmName={farmName} />}</NeedFarm>
