@@ -94,6 +94,9 @@ powershell -ExecutionPolicy Bypass -File scripts\codex\run-queue.ps1
 
 ## PR 이후
 
+push 후 GitHub가 먼저 Draft PR을 생성할 수 있다([설정 안내](automatic-pr.md)).
+로컬 래퍼는 생성 경쟁 시 기존 PR을 재사용한다. Draft의 본문과 검사 기록을 보완하고 Ready for review로 전환한다.
+
 1. PR의 '결정 필요'에 답하고, 결정한 항목은 `codex-handoff.md` 표를 '확정'으로 고친다.
 2. CI와 Claude 1차 검토(C4 경로)를 확인하고 사람이 병합한다.
 3. 병합한 WP는 `codex-handoff.md`의 '완료 기록' 표에 PR 번호를 추가한다.

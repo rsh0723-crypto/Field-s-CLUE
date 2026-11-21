@@ -3,7 +3,7 @@ name: Project CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'feat/**', 'fix/**', 'chore/**', 'codex/**']
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
         with:
           version: '0.13.5'
       - run: uv sync --project backend --frozen
-      - run: uv run --project backend ruff check backend
+      - run: uv run --project backend ruff check backend scripts/github
       - run: uv run --project backend pytest backend/tests
 
   frontend:

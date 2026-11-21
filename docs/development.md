@@ -1,5 +1,8 @@
 # 개발 순서와 GitHub 설정
 
+GitHub API가 차단된 클라우드에서도 브랜치 push 후 [GitHub Actions의 Draft PR 자동 생성](automatic-pr.md)을 사용할 수 있다.
+저장소의 Actions PR 생성 허용 설정이 필요하며, 자동 병합은 하지 않는다.
+
 주소 기반 위치 등록은 [주소 검색 설정과 API](farm-address.md)를 따른다. 서버 전용
 `KAKAO_REST_API_KEY`를 설정하며, 기존 위치 테이블을 사용해 추가 마이그레이션은 없다.
 

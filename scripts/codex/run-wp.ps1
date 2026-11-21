@@ -292,7 +292,19 @@ $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 $prUrl = (& gh @ghArgs 2>&1 | Out-String).Trim()
 $ghExit = $LASTEXITCODE
 $ErrorActionPreference = $old
-if ($ghExit -ne 0) { Stop-Run "PR 생성 실패: $prUrl (브랜치는 push됨)" }
+if ($ghExit -ne 0) {
+    # The push-triggered GitHub workflow may have opened the Draft first.
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $existingPr = (& gh pr list --repo $script:RepoSlug --base main --head $branch --state open --json url --jq '.[0].url // empty' 2>$null | Out-String).Trim()
+    $lookupExit = $LASTEXITCODE
+    $ErrorActionPreference = $old
+    if ($lookupExit -eq 0 -and $existingPr) {
+        $prUrl = $existingPr
+        Write-Note '같은 브랜치의 기존 PR을 재사용합니다. 본문은 실행 기록을 참고해 보완하세요.'
+    } else {
+        Stop-Run "PR 생성 실패: $prUrl (브랜치는 push됨)"
+    }
+}
 
 Write-Host ''
 Write-Host "완료: $prUrl" -ForegroundColor Green
