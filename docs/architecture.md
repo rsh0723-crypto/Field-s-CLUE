@@ -64,6 +64,10 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 
 ## 점검함 이전
 
+원본 파일이 없는 운영자를 위해 `python -m app.checklist_setup` 초기화 명령을 제공한다.
+등록 위치의 격자로 NCPMS 상세와 최신 기상청 예보를 검증·수집하고 최초 점검표만 저장한다.
+공개 수집 경로와 새 DB 테이블은 추가하지 않는다. [운영 절차](checklist-recovery.md)
+
 일상 기록과 독립적인 `checklist_batches`, `checklist_tasks`, `checklist_changes`를 추가한다.
 배치는 발표 시각·가져온 시각·격자·근거 문단·비 예보 시각을 불변 JSON으로 보존한다.
 작업 응답은 밭+범위 키로 유지하며 기본 점검과 발표별 비 점검을 구분한다.

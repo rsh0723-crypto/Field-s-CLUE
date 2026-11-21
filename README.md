@@ -15,6 +15,7 @@ Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend
 프로토타입의 기존 응답 JSON도 처음 생성하는 점검에 이전할 수 있다.
 저장한 배수등급·고추 토양적성 XML을 가져오면 지역 통계 분포를 참고 표로 확인할 수 있다.
 서버의 기상청 키를 설정하면 ‘최신 예보로 갱신’ 버튼으로 예보를 수집하고 점검표를 갱신한다.
+원본 JSON이 없는 새 PC는 [운영자용 초기 점검표 복구 명령](docs/checklist-recovery.md)으로 시작할 수 있다.
 GitHub Actions에서 PR과 main 푸시의 린트·테스트·타입 검사·빌드·비밀값 검사를 실행한다.
 Android 앱 껍데기와 카메라 미리보기 소스가 있다. 에뮬레이터 검증 절차는 [Android 로컬 개발](docs/development.md#android-로컬-개발)을 참고한다.
 다른 외부 API 자동 수집·위험 등급·LLM·알림·ship은 후속 단계다. 배포 서비스는 미정이다.

@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     forecast_api_key: SecretStr = Field(
         default=SecretStr(""), validation_alias="ShortTerm_Forecast_OPENAPI_KEY"
     )
+    ncpms_api_key: SecretStr = Field(
+        default=SecretStr(""), validation_alias="NCPMS_OPENAPI_KEY"
+    )
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = ""
 
