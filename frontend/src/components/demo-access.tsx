@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, type FormEvent, type ReactNode, useContext, useEffect, useState } from "react";
+import { Wordmark } from "@/components/brand/logo";
 import { api, apiRequest, setDemoToken } from "@/lib/api";
 
 type Session = {
@@ -9,7 +10,31 @@ type Session = {
 };
 type Login = { access_token: string; role: "admin" | "reviewer"; expires_at: string };
 const WriteContext = createContext(true);
+type Account = { enabled: boolean; role: Session["role"]; busy: boolean; logout: () => void };
+const AccountContext = createContext<Account>({ enabled: false, role: null, busy: false, logout: () => {} });
 export function useCanWrite() { return useContext(WriteContext); }
+export function useDemoAccount() { return useContext(AccountContext); }
+
+/** Role and logout, shown on My Farm instead of above every tab. */
+export function DemoAccountPanel() {
+  const account = useDemoAccount();
+  if (!account.enabled || !account.role) return null;
+  return <div className="demo-account">
+    <p><strong>{account.role === "admin" ? "관리자" : "심사자 · 읽기 전용"}</strong>으로 접속했어요.</p>
+    {account.role === "reviewer" && <p className="hint">공용 데모의 기록·점검·근거를 둘러볼 수 있어요. 수정과 외부 API 호출은 관리자만 할 수 있어요.</p>}
+    <button type="button" disabled={account.busy} onClick={account.logout}>로그아웃</button>
+  </div>;
+}
+
+function Welcome({ children }: { children: ReactNode }) {
+  return <div className="welcome">
+    <Wordmark size={44} />
+    <h1>내 밭을 걸으며,<br />궁금한 걸 단서로 남겨요.</h1>
+    <p className="description">기록과 날씨를 함께 돌아보고, 다음에 확인할 일을 챙깁니다.</p>
+    <p className="notice">기상 기반 자체 점검이며, 병의 확정 진단이나 농약 처방을 제공하지 않아요.</p>
+    {children}
+  </div>;
+}
 export function DemoWriteAccess({ children }: { children: ReactNode }) {
   return useCanWrite() ? children : null;
 }
@@ -95,22 +120,26 @@ export function DemoAccess({ children }: { children: ReactNode }) {
     <button type="submit">{busy ? "로그인 중" : "로그인"}</button>
   </fieldset></form>;
 
-  if (!session) return <section id="demo-access" aria-label="데모 로그인">
+  if (!session) return <Welcome><section id="demo-access" aria-label="데모 로그인">
     {error ? <><p role="alert">{error}</p><button onClick={() => {
       setError(""); setAttempt((value) => value + 1);
     }}>로그인 연결 다시 확인</button></> : <p role="status">로그인 상태를 확인하는 중이에요.</p>}
-  </section>;
+  </section></Welcome>;
 
-  if (!session.enabled) return <div id="demo-access"><WriteContext.Provider value={true}>{children}</WriteContext.Provider></div>;
+  const account: Account = { enabled: session.enabled, role: session.role, busy, logout: () => void logout() };
+  if (!session.enabled) return <AccountContext.Provider value={account}>
+    <WriteContext.Provider value={true}>{children}</WriteContext.Provider>
+  </AccountContext.Provider>;
 
-  return <>
+  if (session.role) return <AccountContext.Provider value={account}>
+    {error && <p role="alert">{error}</p>}
+    <WriteContext.Provider value={session.role === "admin"}>{children}</WriteContext.Provider>
+  </AccountContext.Provider>;
+
+  return <Welcome>
     <section id="demo-access" aria-label="데모 로그인" className="demo-access">
       {error && <p role="alert">{error}</p>}
-      {session.role ? <>
-        <p><strong>{session.role === "admin" ? "관리자" : "심사자 · 읽기 전용"}</strong>으로 접속했어요.</p>
-        {session.role === "reviewer" && <p>공용 데모의 기록·점검·근거를 둘러볼 수 있어요. 수정과 외부 API 호출은 관리자만 할 수 있어요.</p>}
-        <button type="button" disabled={busy} onClick={() => void logout()}>로그아웃</button>
-      </> : !session.configured ? <p>제출용 로그인을 준비 중이에요. 관리자 설정이 완료되면 이용할 수 있어요.</p> : <>
+      {!session.configured ? <p>제출용 로그인을 준비 중이에요. 관리자 설정이 완료되면 이용할 수 있어요.</p> : <>
         <h2>밭의단서 데모 로그인</h2>
         {session.public_review_enabled ? <>
           <p>로그인 비밀번호 없이 합성 데모의 기록과 점검 근거를 둘러보세요. 자료 수정과 외부 API 호출은 제한돼요.</p>
@@ -121,6 +150,5 @@ export function DemoAccess({ children }: { children: ReactNode }) {
         {session.public_review_enabled ? <details className="demo-extra"><summary>관리자 로그인</summary>{loginForm}</details> : loginForm}
       </>}
     </section>
-    {session.role && <WriteContext.Provider value={session.role === "admin"}>{children}</WriteContext.Provider>}
-  </>;
+  </Welcome>;
 }

@@ -39,7 +39,7 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 - 고정 합성 데모: 별도 소유권 표로 두 시즌 사례를 반복 생성하고 실제 지침 검색·판단·평가에서 제외한다. [운영과 경계](fixed-demo.md)
 - 상대 날짜 해석: `app.record_dates`가 명시적 한국 기준일로 단일 날짜·기간 초안을 계산하고 모호한 입력에는 확인 질문을 반환한다. 화면·기록 저장 연결은 WP14 후속이다. [계약과 검증](development.md#wp13-상대-날짜-해석)
 - 사이버식물병원 CSV: 로컬의 CP949 자료에서 작목·증상분류 코드별 건수를 확인하는 CLI가 있다. [실행 방법](development.md#사이버식물병원-csv-코드-집계)
-- frontend/: Next.js App Router와 한국어 반응형 시작 화면.
+- frontend/: Next.js App Router. 아래 탭 5개(Today `/` · Record `/record` · Clue `/clue` · Inbox `/inbox` · My Farm `/farm`), 밭 선택은 공용 컨텍스트. 정적 출력이라 동적 경로 대신 쿼리 문자열을 쓴다. [디자인 시스템](design-system.md)
 - 제출 체험 동선: 읽기 전용으로 한 밭을 열고 기록→점검 근거→토양을 이동한다. 자료를 생성하거나 외부 API를 새로 호출하지 않는다. [운영·검증](guided-demo.md)
 - 브라우저 → FastAPI GET /health: 연결 확인·5초 제한·실패 안내·수동 재시도.
 - backend/: Pydantic 응답 계약과 명시적인 로컬 origin CORS.
