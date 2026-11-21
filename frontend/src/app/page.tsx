@@ -1,5 +1,6 @@
 import { FarmJournal } from "@/components/farm-journal";
 import Link from "next/link";
+import { Wordmark } from "@/components/brand/logo";
 import { ConnectionStatus } from "@/components/connection-status";
 import { AndroidCamera } from "@/components/android-camera";
 import { DemoAccess, DemoWriteAccess } from "@/components/demo-access";
@@ -7,7 +8,7 @@ import { DemoAccess, DemoWriteAccess } from "@/components/demo-access";
 export default function Home() {
   return (
     <main>
-      <header><Link href="/" className="brand"><span aria-hidden="true">✳</span> 밭의단서</Link><span className="tag">고추 농가를 위한 첫걸음</span></header>
+      <header><Link href="/" className="brand" aria-label="밭의단서 처음 화면"><Wordmark size={36} /></Link><span className="tag">고추 농가를 위한 첫걸음</span></header>
       <section className="intro">
         <p className="eyebrow">오늘의 기록, 다음 계절의 준비</p>
         <h1>내 밭을 이해하는<br />작은 단서를 모아요.</h1>

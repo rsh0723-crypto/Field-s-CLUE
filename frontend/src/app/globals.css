@@ -1,10 +1,31 @@
-:root { color-scheme: light; --bg: #f6f5ef; --ink: #24382b; --muted: #5b685c; --line: #d9dfd2; --green: #305c3d; }
+/* Design tokens (docs/design-system.md). Older names (--green, --ink …) stay as aliases. */
+:root {
+  color-scheme: light;
+  --leaf: #2f5a35; --leaf-ink: #1f3324; --leaf-deep: #1f3d24;
+  --sprout: #b9d58a; --sprout-pale: #dcebc0;
+  --info: #3b5fa0; --info-pale: #e5ecf7; --info-ink: #2c4a80;
+  --soil: #6b4a2f; --soil-pale: #efe9dc; --soil-ink: #5c4425;
+  --clue: #f4d35e;
+  --later: #7a4f00; --later-pale: #fdf1d6; --later-line: #b07a10;
+  --unsure: #374151; --unsure-pale: #eceef1;
+  --surface: #ffffff; --bg: #f7f6f0; --line: #dfe3d6; --muted: #546152;
+  --radius-sm: 12px; --radius-md: 18px; --radius-lg: 28px;
+  --tap: 48px;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", Arial, sans-serif;
+  --ink: var(--leaf-ink); --green: var(--leaf);
+}
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: 18px; line-height: 1.65; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; font-size: 18px; line-height: 1.65; }
 main { max-width: 1000px; margin: auto; padding: 0 40px; min-height: 100dvh; }
 header { display: flex; justify-content: space-between; align-items: center; padding: 28px 0; border-bottom: 1px solid var(--line); gap: 16px; }
 .brand { font-weight: 800; font-size: 24px; text-decoration: none; color: var(--ink); white-space: nowrap; }
-.brand span { color: var(--green); font-size: 32px; vertical-align: middle; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; }
+.wordmark-text { font-weight: 800; letter-spacing: -.03em; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.chip-forecast { background: var(--later-pale); color: var(--later); border: 1px dashed var(--later-line); }
+.chip-regional { background: var(--soil-pale); color: var(--soil-ink); }
+.chip-official { background: var(--info-pale); color: var(--info-ink); }
+.chip-synthetic { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
 .tag { font-size: 14px; color: var(--muted); }
 .intro { padding: 72px 0 44px; }
 .eyebrow { color: var(--green); font-weight: bold; font-size: 15px; letter-spacing: .04em; }
