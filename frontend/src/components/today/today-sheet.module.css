@@ -19,7 +19,7 @@
   width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: #eef0e8; color: var(--leaf-ink);
   display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
 }
-.ask { display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1.5px solid var(--leaf); border-radius: var(--radius-md); padding: 6px 6px 6px 14px; margin: 0; }
+.ask { position: relative; display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1.5px solid var(--leaf); border-radius: var(--radius-md); padding: 6px 6px 6px 14px; margin: 0; }
 .ask input { flex: 1; min-width: 0; border: none; margin: 0; padding: 0; min-height: 40px; background: transparent; }
 .ask input:focus { outline: none; }
 .ask:focus-within { outline: 3px solid #a26a25; outline-offset: 2px; }
