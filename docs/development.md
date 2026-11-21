@@ -1,5 +1,7 @@
 # 개발 순서와 GitHub 설정
 
+고정 합성 데모 생성·검사·삭제와 마이그레이션 0010은 [운영 안내](fixed-demo.md)를 따른다.
+
 심사용 화면 동선과 세션 전환 회귀 검사는 [파일 없는 체험 안내](guided-demo.md)를 따른다.
 프런트 검증에 `npm run test:unit --prefix frontend`를 포함한다(Node.js 24, 추가 패키지 없음).
 

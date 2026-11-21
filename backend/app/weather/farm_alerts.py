@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.cases.models import case_actions, case_confirmations, cases
 from app.config import Settings
 from app.database import database_engine
+from app.demo_registry import is_seeded, seeded
 from app.models import Farm
 from app.weather.alert_policy import DEFAULT_POLICY, AlertPolicy
 from app.weather.models import alerts, farm_settings
@@ -45,8 +46,12 @@ def prioritize_actions(
     previous_season: str,
     action_ids: list[str],
 ) -> list[str]:
+    if is_seeded(connection, "farms", farm_id):
+        return list(action_ids)
     confirmed = select(case_confirmations.c.case_id).where(
-        case_confirmations.c.grade.in_(EXTERNAL_GRADES)
+        case_confirmations.c.grade.in_(EXTERNAL_GRADES),
+        ~seeded("case_confirmations", case_confirmations.c.id),
+        ~seeded("kb_entities", case_confirmations.c.candidate_id),
     )
     eligible = connection.scalars(
         select(case_actions.c.action_id)
@@ -55,7 +60,9 @@ def prioritize_actions(
             cases.c.farm_id == farm_id,
             cases.c.season == previous_season,
             cases.c.id.in_(confirmed),
+            ~seeded("cases", cases.c.id),
             case_actions.c.action_id.in_(action_ids),
+            ~seeded("kb_entities", case_actions.c.action_id),
         )
         .distinct()
     )
@@ -65,6 +72,8 @@ def prioritize_actions(
 
 def count_evaluable_alerts(connection, farm_id: str) -> int:
     """Count delivered alerts that are eligible for downstream evaluation."""
+    if is_seeded(connection, "farms", farm_id):
+        return 0
     return connection.scalar(
         select(func.count())
         .select_from(alerts)
@@ -72,6 +81,8 @@ def count_evaluable_alerts(connection, farm_id: str) -> int:
             alerts.c.farm_id == farm_id,
             alerts.c.delivered_at.is_not(None),
             alerts.c.basis.in_(("forecast", "confirmed_case")),
+            ~seeded("alerts", alerts.c.id),
+            ~seeded("cases", alerts.c.payload["case_id"].as_string()),
         )
     )
 
@@ -87,6 +98,8 @@ def generate_farm_alerts(
     available = policy.available_at(now).astimezone(UTC)
     with engine.begin() as connection:
         lock_farm(connection, farm_id)
+        if is_seeded(connection, "farms", farm_id):
+            return 0
         make_insert = sqlite_insert if connection.dialect.name == "sqlite" else postgres_insert
         opted_in = own_records_enabled(connection, farm_id)
         grades = (*EXTERNAL_GRADES, "farmer") if opted_in else EXTERNAL_GRADES
@@ -98,8 +111,11 @@ def generate_farm_alerts(
             .join(case_confirmations, cases.c.id == case_confirmations.c.case_id)
             .where(
                 cases.c.farm_id == farm_id,
+                ~seeded("cases", cases.c.id),
                 case_confirmations.c.grade.in_(grades),
                 case_confirmations.c.confirmed_at <= now,
+                ~seeded("case_confirmations", case_confirmations.c.id),
+                ~seeded("kb_entities", case_confirmations.c.candidate_id),
             )
             .group_by(cases.c.id)
             .order_by(cases.c.id)
