@@ -1,21 +1,34 @@
 "use client";
 
 import { NeedFarm } from "@/components/app/app-shell";
+import { useFarms } from "@/components/app/farm-context";
 import { ConnectionStatus } from "@/components/connection-status";
 import { DemoAccountPanel } from "@/components/demo-access";
 import { FarmSetup } from "@/components/farm/farm-setup";
+import { MyFarmView } from "@/components/farm/my-farm-view";
 import { FarmLocation } from "@/components/farm-location";
 import { FarmSoil } from "@/components/farm-soil";
 
 export default function MyFarmPage() {
   return <>
-    <h1 className="page-title">My Farm</h1>
-    <FarmSetup />
-    <NeedFarm>{(farmId, farmName) => <>
+    <h1 className="visually-hidden">My Farm</h1>
+    <NeedFarm>{(farmId, farmName) => <MyFarmView key={farmId} farmId={farmId} farmName={farmName} info={<>
+      <FarmSetup />
       <FarmLocation key={`location-${farmId}`} farmId={farmId} />
       <FarmSoil key={`soil-${farmId}`} farmId={farmId} farmName={farmName} />
-    </>}</NeedFarm>
+    </>} />}</NeedFarm>
+    <NoFarmSetup />
     <DemoAccountPanel />
     <ConnectionStatus />
   </>;
+}
+
+function NoFarmSetup() {
+  // Registering the first farm happens here; once a farm is selected it lives under "밭 정보".
+  return <NeedFarmMissing><FarmSetup /></NeedFarmMissing>;
+}
+
+function NeedFarmMissing({ children }: { children: React.ReactNode }) {
+  const { farm, loading } = useFarms();
+  return !loading && !farm ? <>{children}</> : null;
 }

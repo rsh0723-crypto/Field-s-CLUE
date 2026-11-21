@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { FarmProvider, useFarms } from "@/components/app/farm-context";
 import { LogoMark } from "@/components/brand/logo";
+import { CropDefs } from "@/components/farm/crops";
 import { DemoAccess, useDemoAccount } from "@/components/demo-access";
 import styles from "./app-shell.module.css";
 
@@ -55,6 +56,7 @@ function TabBar() {
 
 function Shell({ children }: { children: ReactNode }) {
   return <div className={styles.shell}>
+    <CropDefs />
     <TopBar />
     <main className={styles.main}>{children}</main>
     <TabBar />
