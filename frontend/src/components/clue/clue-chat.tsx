@@ -7,6 +7,7 @@ import { MicButton } from "@/components/clue/mic-button";
 import { useCanWrite } from "@/components/demo-access";
 import { seoulToday } from "@/components/record/record-panel";
 import { api } from "@/lib/api";
+import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
 import styles from "./clue-chat.module.css";
 
 type Kind = "watering" | "fertilizing" | "spraying" | "symptom" | "other";
@@ -73,7 +74,8 @@ export function ClueChat({ farmId }: { farmId: string }) {
           예보와 관리 기록에서 겹친 조건은 <Link href="/#today-checks">Today 점검함</Link>에서 근거와 함께 확인해요.
           <span className="chip chip-forecast">공식 예측 아님</span></div>
         <div className={styles.unknown}><span className={styles.label}>아직 모르는 것</span>
-          사진을 남기면 다음에 같은 부위를 비교할 수 있어요.</div>
+          {PHOTO_UPLOAD_ENABLED ? "사진을 남기면 다음에 같은 부위를 비교할 수 있어요."
+            : "며칠 뒤 같은 부위를 다시 살펴보고 말로 남기면 변화를 비교할 수 있어요."}</div>
       </>}
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} onClick={() => push("bot", "다시 말하거나 적어 주세요. 고친 문장으로 새 초안을 만들게요.")}>고칠게요</button>

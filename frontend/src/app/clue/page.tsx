@@ -6,6 +6,7 @@ import { AndroidCamera } from "@/components/android-camera";
 import { ClueChat } from "@/components/clue/clue-chat";
 import { DemoWriteAccess } from "@/components/demo-access";
 import { OfficialReferences } from "@/components/official-references";
+import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
 
 export default function CluePage() {
   return <>
@@ -17,10 +18,10 @@ export default function CluePage() {
     <NeedFarm>{(farmId) => <Suspense fallback={<p role="status">대화를 준비하는 중이에요.</p>}>
       <ClueChat key={farmId} farmId={farmId} />
     </Suspense>}</NeedFarm>
-    <DemoWriteAccess><details className="clue-more" open>
+    {PHOTO_UPLOAD_ENABLED && <DemoWriteAccess><details className="clue-more" open>
       <summary>사진으로 남기기</summary>
       <AndroidCamera />
-    </details></DemoWriteAccess>
+    </details></DemoWriteAccess>}
     <details className="clue-more">
       <summary>공식 원문 참고</summary>
       <OfficialReferences />
