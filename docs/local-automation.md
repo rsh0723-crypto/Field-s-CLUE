@@ -89,6 +89,7 @@ powershell -ExecutionPolicy Bypass -File scripts\codex\run-queue.ps1
 - `codex-handoff.md`에 해당 WP 절이 없거나 '완료 기록' 표에 있음
 - 🔒 작업, 또는 제목의 `WPnn 필요` 선행 작업이 main에 병합되지 않음 (예: WP14는 WP13 병합 후)
 - 같은 브랜치·worktree가 이미 있음 (중복 실행 방지)
+- 제목에 같은 WP 번호가 있는 열린 PR이 있음 (Claude 등 다른 에이전트가 맡은 작업, [동시 작업 규칙](agent-coordination.md))
 - Codex가 파일을 바꾸지 않음
 - 금지 경로가 바뀜 → 커밋·push하지 않음
 

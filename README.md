@@ -32,7 +32,7 @@ Android 앱 껍데기와 카메라 미리보기 소스가 있다. 에뮬레이�
 - [MVP 범위와 미정 사항](docs/scope.md)
 - [시스템 구조](docs/architecture.md)
 - [목표 구조와 최종 파이프라인](docs/target-architecture.md)
-- [Codex 인수인계와 결정 항목](docs/codex-handoff.md), [로컬 Codex 자동 실행](docs/local-automation.md)
+- [Codex 인수인계와 결정 항목](docs/codex-handoff.md), [로컬 Codex 자동 실행](docs/local-automation.md), [Claude·Codex 동시 작업 규칙](docs/agent-coordination.md)
 - [데이터 확보·연결 현황](docs/data-inventory.md)
 - [개발 순서와 GitHub 설정](docs/development.md)
 - [설계 결정 기록](docs/decisions/0001-foundation.md), [감별 지식베이스와 agent 경계](docs/decisions/0002-knowledge-and-agent.md)
