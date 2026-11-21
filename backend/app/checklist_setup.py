@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
@@ -40,11 +41,25 @@ def fetch_ncpms(key):
         # HTTPS only, no redirects or certificate bypass. Never print the request URL.
         with build_opener(NoRedirect()).open(request, timeout=10) as response:
             raw = response.read(MAX_BYTES + 1)
-    except (HTTPError, URLError, OSError, TimeoutError):
+    except HTTPError as error:
+        if error.code == 404:
+            raise SetupError(
+                "NCPMS HTTPS 경로가 404를 반환했습니다. 키 오류라고 단정할 수 없습니다. "
+                "확보한 상세 JSON을 --ncpms-file 옵션으로 가져오세요. DB는 변경하지 않았습니다."
+            ) from None
+        raise SetupError(
+            "NCPMS HTTPS 요청이 거절됐습니다. 승인·서비스 상태를 확인하거나 "
+            "--ncpms-file로 확보한 상세를 가져오세요. DB는 변경하지 않았습니다."
+        ) from None
+    except (URLError, OSError, TimeoutError):
         raise SetupError(
             "NCPMS HTTPS 요청에 실패했습니다. 키 승인·서비스 상태를 확인하세요. "
             "HTTP로 전환하거나 인증서 검증을 끄지 않습니다. DB는 변경하지 않았습니다."
         ) from None
+    return validate_ncpms(raw, key)
+
+
+def validate_ncpms(raw, key=""):
     try:
         if len(raw) > MAX_BYTES:
             raise ValueError
@@ -60,7 +75,7 @@ def fetch_ncpms(key):
         clean = {"cropName": "고추", "sickNameKor": "탄저병"}
         for field in ("symptoms", "developmentCondition"):
             clean[field] = plain(service[field])
-            if not clean[field] or key in clean[field]:
+            if not clean[field] or (key and key in clean[field]):
                 raise ValueError
         return {"service": clean}
     except (UnicodeError, ValueError, KeyError, TypeError):
@@ -70,7 +85,16 @@ def fetch_ncpms(key):
         ) from None
 
 
-def initial_checklist(engine, farm_id, ncpms_key, forecast_key, now):
+def read_ncpms(path, key=""):
+    try:
+        with Path(path).open("rb") as source:
+            raw = source.read(MAX_BYTES + 1)
+    except OSError:
+        raise SetupError("NCPMS 상세 파일을 읽지 못했습니다. 파일 경로를 확인하세요.") from None
+    return validate_ncpms(raw, key)
+
+
+def initial_checklist(engine, farm_id, ncpms_key, forecast_key, now, ncpms_file=None):
     """Fetch both validated sources before an atomic, initial-only database write."""
     with Session(engine) as session:
         if session.get(Farm, farm_id) is None:
@@ -84,8 +108,15 @@ def initial_checklist(engine, farm_id, ncpms_key, forecast_key, now):
         grid = (location.grid_nx, location.grid_ny, location.version)
     if not forecast_key:
         raise SetupError("Render Environment에 ShortTerm_Forecast_OPENAPI_KEY를 등록하세요.")
-    ncpms = fetch_ncpms(ncpms_key)
-    ncpms_at = stamp(utc_now())
+    if ncpms_file is None:
+        ncpms = fetch_ncpms(ncpms_key)
+        provenance = {"collected_at_kst": stamp(utc_now()), "source_mode": "ncpms_api"}
+    else:
+        ncpms = read_ncpms(ncpms_file, ncpms_key)
+        provenance = {
+            "imported_at_kst": stamp(utc_now()), "source_mode": "operator_file",
+            "source_collected_at": "unknown",
+        }
     issued = release_time(now)
     forecast = fetch_forecast(forecast_key, grid[0], grid[1], issued)
     collected_at = utc_now()
@@ -106,7 +137,7 @@ def initial_checklist(engine, farm_id, ncpms_key, forecast_key, now):
         ) from None
     payload["forecast"].update(source="kma_api", collected_at_kst=stamp(collected_at))
     for item in payload["items"]:
-        item["evidence"].update(collected_at_kst=ncpms_at)
+        item["evidence"].update(provenance)
     # Recheck after requests. Do not replace an import or a newly changed location.
     with engine.begin() as connection:
         if connection.dialect.name == "sqlite":
@@ -128,7 +159,12 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--list-farms", action="store_true")
     group.add_argument("--farm-id", type=UUID)
+    parser.add_argument(
+        "--ncpms-file", type=Path, help="확보한 고추 탄저병 상세 JSON (HTTPS 불가 시)"
+    )
     args = parser.parse_args(argv)
+    if args.ncpms_file is not None and args.farm_id is None:
+        parser.error("--ncpms-file은 --farm-id와 함께 사용하세요.")
     engine = None
     try:
         settings = Settings()
@@ -149,6 +185,7 @@ def main(argv=None):
             engine, str(args.farm_id),
             settings.ncpms_api_key.get_secret_value().strip(),
             settings.forecast_api_key.get_secret_value().strip(), utc_now(),
+            ncpms_file=args.ncpms_file,
         )
         print(
             "이미 점검표가 있습니다. 웹의 최신 예보로 갱신을 사용하세요."

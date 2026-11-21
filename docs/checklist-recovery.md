@@ -44,6 +44,28 @@ uv run --no-sync python -m app.checklist_setup --farm-id 여기에-선택한-밭
 API 원본 파일을 사용자 PC에 새로 생성하지 않으며 필요한 근거·예보 요약과 수집 시각을 DB에 저장한다.
 실제 기관 발행일이나 진단 확인 기록은 만들지 않는다. 자체 점검이며 공식 예측이 아니다.
 
+## NCPMS HTTPS가 404인 경우
+
+2026-11-21 사용자 Render 진단에서 현재 HTTPS API 경로가 404를 반환했다.
+공식 명세의 HTTP 주소와 같은 경로가 HTTPS에서도 작동한다고 가정할 수 없다.
+현재 환경에서는 공식 안내 페이지도 접근 제한으로 확인하지 못했으므로 새 HTTPS 주소를 추측하지 않는다.
+키 재발급·HTTP 전환·인증서 검증 해제 대신 확보한 NCPMS 근거 파일을 운영자가 가져올 수 있다.
+
+```bash
+uv run --no-sync python -m app.checklist_setup --farm-id 대상-UUID --ncpms-file /tmp/ncpms-detail.json
+```
+
+이 모드는 NCPMS 키·네트워크를 사용하지 않고 최신 기상청 예보만 수집한다.
+파일은 UTF-8 JSON(BOM 허용), 최대 1MB이며 기존 상세 응답의 `service` 객체 안에
+`cropName=고추`, `sickNameKor=탄저병`, `symptoms`, `developmentCondition`이 필요하다.
+`sickKey`가 있으면 `D00000195`여야 한다. 원본 응답이 없고 이전에 확보한 본문을 이 형태로
+정리했다면 이를 새 공식 API 응답이나 새 수집 자료라고 표시하지 않는다. 출처·이용 조건을 확인한다.
+
+가져온 시각(`imported_at_kst`)과 원 수집 시각 미상(`source_collected_at=unknown`)을 기록하고
+API 수집 시각(`collected_at_kst`)은 만들지 않는다. 예보 갱신 후에도 이 근거의 원래 메타데이터를 보존한다.
+파일이 없거나 대상·필수 항목이 맞지 않으면 예보 호출·DB 저장 전에 종료한다.
+운영자가 자료를 입력하는 기능이며 내용의 공식 진위·최신성을 자동 인증하는 기능은 아니다.
+
 ## 실패 처리
 
 - NCPMS는 고정 HTTPS 주소만 사용한다. 리디렉션·HTTP 우회·인증서 검증 해제는 하지 않는다.
