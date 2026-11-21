@@ -87,6 +87,14 @@ if (Get-GitOutput -Repo $repoRoot -Arguments @('rev-parse', '--verify', '--quiet
     Skip-Run "로컬에 $branch 브랜치가 이미 있습니다. 필요 없으면 git branch -D $branch 후 다시 실행하세요."
 }
 
+# 다른 에이전트(Claude 등)가 같은 WP를 열린 PR로 맡고 있으면 실행하지 않는다(docs/agent-coordination.md).
+$openJson = (& gh pr list --repo $script:RepoSlug --state open --limit 100 --json number,title,headRefName 2>$null | Out-String)
+if ($LASTEXITCODE -ne 0) { Stop-Run '열린 PR 목록을 확인하지 못했습니다. gh auth status 를 확인하세요.' }
+$claimed = @($openJson | ConvertFrom-Json | Where-Object { $_.title -match "(?i)(?<![0-9a-z])$Wp(?![0-9a-z])" })
+if ($claimed.Count -gt 0) {
+    Skip-Run "열린 PR #$($claimed[0].number) ($($claimed[0].headRefName)) 이 $Wp 를 맡고 있습니다. 그 PR을 확인하세요."
+}
+
 $worktree = Join-Path $WorktreeRoot $wpLower
 if (Test-Path -LiteralPath $worktree) { Skip-Run "worktree 폴더가 이미 있습니다: $worktree (git worktree remove 로 정리)" }
 
