@@ -1,0 +1,78 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { FarmProvider, useFarms } from "@/components/app/farm-context";
+import { LogoMark } from "@/components/brand/logo";
+import { DemoAccess, useDemoAccount } from "@/components/demo-access";
+import styles from "./app-shell.module.css";
+
+const TABS = [
+  { href: "/", label: "Today", ko: "오늘", icon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> },
+  { href: "/record", label: "Record", ko: "기록", icon: <><path d="M6 3h12v18H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></> },
+  { href: "/clue", label: "Clue", ko: "단서 대화", icon: <><circle cx="11" cy="11" r="6" /><path d="M16 16l4 4" /></>, center: true },
+  { href: "/inbox", label: "Inbox", ko: "알림함", icon: <><path d="M3 13l3-8h12l3 8v6H3z" /><path d="M3 13h5l1 3h6l1-3h5" /></> },
+  { href: "/farm", label: "My Farm", ko: "내 밭", icon: <path d="M3 20h18M5 16c3-2 11-2 14 0M7 12c2.5-1.5 7.5-1.5 10 0M12 4v5M9.5 6.5L12 4l2.5 2.5" /> },
+];
+
+function active(pathname: string, href: string) {
+  const path = pathname.replace(/\/$/, "") || "/";
+  return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
+}
+
+function TopBar() {
+  const { farms, selected, selectFarm, loading } = useFarms();
+  const { role } = useDemoAccount();
+  return <header className={styles.topbar}>
+    <Link href="/" className={styles.home} aria-label="밭의단서 Today"><LogoMark size={34} /></Link>
+    <label className={styles.farmPicker}>
+      <span className="visually-hidden">볼 밭</span>
+      <select value={selected} disabled={loading} onChange={(event) => selectFarm(event.target.value)}>
+        <option value="">{farms.length ? "밭을 선택해 주세요" : "등록한 밭이 없어요"}</option>
+        {farms.map((farm) => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
+      </select>
+    </label>
+    {role === "reviewer" && <span className={`chip chip-synthetic ${styles.role}`}>읽기 전용</span>}
+  </header>;
+}
+
+function TabBar() {
+  const pathname = usePathname() || "/";
+  return <nav className={styles.tabbar} aria-label="주요 메뉴">
+    {TABS.map((tab) => {
+      const current = active(pathname, tab.href);
+      const icon = <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth={current ? 2.3 : 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{tab.icon}</svg>;
+      return <Link key={tab.href} href={tab.href} aria-current={current ? "page" : undefined}
+        aria-label={`${tab.label} · ${tab.ko}`} className={`${styles.tab} ${tab.center ? styles.center : ""}`}>
+        {tab.center ? <span className={styles.dot}>{icon}</span> : icon}
+        <span>{tab.label}</span>
+      </Link>;
+    })}
+  </nav>;
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return <div className={styles.shell}>
+    <TopBar />
+    <main className={styles.main}>{children}</main>
+    <TabBar />
+  </div>;
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return <DemoAccess><FarmProvider><Shell>{children}</Shell></FarmProvider></DemoAccess>;
+}
+
+/** Shared empty/loading/error state for tabs that need a selected farm. */
+export function NeedFarm({ children }: { children: (farmId: string, farmName: string) => ReactNode }) {
+  const { farm, farms, loading, error, reload } = useFarms();
+  if (loading) return <p role="status">불러오는 중이에요.</p>;
+  if (error) return <div role="alert"><p>{error}</p><button type="button" onClick={reload}>다시 불러오기</button></div>;
+  if (!farm) return <div className={styles.empty}>
+    <p><strong>{farms.length ? "위에서 밭을 선택해 주세요." : "아직 등록한 밭이 없어요."}</strong></p>
+    <Link href="/farm" className={styles.linkButton}>My Farm에서 밭 {farms.length ? "보기" : "등록하기"}</Link>
+  </div>;
+  return <>{children(farm.id, farm.name)}</>;
+}

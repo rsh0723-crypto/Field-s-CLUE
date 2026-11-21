@@ -1,0 +1,23 @@
+.panel { display: flex; flex-direction: column; gap: 8px; }
+.message:empty { display: none; }
+.form { margin: 0; }
+.form fieldset { background: var(--surface); border-radius: var(--radius-md); }
+.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 16px; }
+.kind { padding: 6px 4px; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); border-radius: var(--radius-sm); font-weight: 700; }
+.kind[aria-pressed="true"] { background: var(--leaf); color: #fff; }
+.title { font-size: 18px; margin: 16px 0 8px; }
+.list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px 16px; min-width: 0; }
+.item p { margin: 4px 0; }
+.itemHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.status_done { background: var(--leaf); color: #fff; }
+.status_later { background: var(--later-pale); color: var(--later); }
+.status_unknown { background: var(--unsure-pale); color: var(--unsure); }
+.status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.statusButton { padding: 6px 4px; font-weight: 700; background: var(--surface); border: 1.5px solid currentColor; border-radius: var(--radius-sm); }
+.button_done { color: var(--leaf); }
+.button_later { color: var(--later); }
+.button_unknown { color: var(--unsure); }
+.button_done[aria-pressed="true"] { background: var(--leaf); color: #fff; border-color: var(--leaf); }
+.button_later[aria-pressed="true"] { background: var(--later-pale); }
+.button_unknown[aria-pressed="true"] { background: var(--unsure-pale); }
