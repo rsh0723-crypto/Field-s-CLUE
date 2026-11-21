@@ -34,6 +34,11 @@ li p { font-size: 16px; color: var(--muted); margin: 0; }
 .demo-section, #demo-access { scroll-margin-top: 24px; }
 .demo-extra { margin: 24px 0; }
 .demo-extra summary { cursor: pointer; font-weight: bold; }
+.demo-cases { border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 24px 0; }
+.demo-cases article { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+.demo-cases li { display: list-item; border: 0; padding: 4px 0; }
+.demo-cases blockquote { margin: 12px 0; padding-left: 16px; border-left: 3px solid var(--line); }
+.demo-cases summary { cursor: pointer; font-weight: bold; }
 button { min-height: 48px; padding: 10px 22px; font: inherit; font-size: 16px; background: var(--green); border: none; border-radius: 8px; color: white; cursor: pointer; }
 button:disabled { opacity: .65; cursor: wait; }
 button:focus-visible, a:focus-visible { outline: 3px solid #a26a25; outline-offset: 4px; }

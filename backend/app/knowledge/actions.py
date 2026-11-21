@@ -6,6 +6,7 @@ from pydantic import HttpUrl, ValidationError
 from sqlalchemy import and_, select
 from sqlalchemy.engine import Connection
 
+from app.demo_registry import seeded
 from app.knowledge.models import action_display_policies, entities, passages, relations, sources
 
 PESTICIDE_LOOKUP_URL = "https://psis.rda.go.kr/psis/agc/res/agchmRegistStusLst.ps"
@@ -68,6 +69,12 @@ def get_reviewed_actions(connection: Connection, candidate_id: str) -> ReviewedA
             action_display_policies.c.kind == "general",
             relations.c.relation == "treated_by",
             relations.c.review_status == "reviewed",
+            ~seeded("kb_relations", relations.c.id),
+            ~seeded("kb_entities", entities.c.id),
+            ~seeded("kb_entities", candidate.c.id),
+            ~seeded("kb_entities", crop.c.id),
+            ~seeded("kb_passages", passages.c.id),
+            ~seeded("kb_sources", sources.c.id),
         )
         .distinct()
         .order_by(relations.c.scope_crop_id, entities.c.id, sources.c.url)

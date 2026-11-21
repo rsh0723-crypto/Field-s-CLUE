@@ -12,6 +12,7 @@ from app.config import Settings
 from app.database import database_engine
 from app.demo_access import DemoAccess, DemoAccessMiddleware
 from app.demo_access import router as auth_router
+from app.demo_fixture_routes import router as demo_fixture_router
 from app.farm_location import router as location_router
 from app.geocoding import AddressSearch
 from app.photos.routes import router as photo_router
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.agent_draft_key = token_bytes(32)
     app.include_router(router)
     app.include_router(auth_router)
+    app.include_router(demo_fixture_router)
     app.include_router(location_router)
     app.include_router(photo_router)
     app.include_router(agent_router)

@@ -6,6 +6,7 @@ import { FarmChecklist } from "@/components/farm-checklist";
 import { FarmAlertInbox } from "@/components/farm-alert-inbox";
 import { FarmLocation } from "@/components/farm-location";
 import { useCanWrite } from "@/components/demo-access";
+import { DemoCases, type DemoFixture } from "@/components/demo-cases";
 import { api } from "@/lib/api";
 
 type Farm = { id: string; name: string; crop: string; planted_on: string; repeat_cropping: boolean };
@@ -25,6 +26,8 @@ export function FarmJournal() {
   const checklistId = `${sectionId}-checklist`;
   const soilId = `${sectionId}-soil`;
   const [farms, setFarms] = useState<Farm[]>([]);
+  const [fixture, setFixture] = useState<DemoFixture | null>(null);
+  const [fixtureError, setFixtureError] = useState("");
   const [selected, setSelected] = useState("");
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [busy, setBusy] = useState(false);
@@ -48,14 +51,23 @@ export function FarmJournal() {
     finally { if (request === generation.current) setLoading(false); }
   }, []);
 
-  const loadFarms = useCallback(() => api<Farm[]>("/farms").then(
-    (next) => {
+  const loadFarms = useCallback(() => Promise.all([
+    api<Farm[]>("/farms"),
+    api<DemoFixture | null>("/demo/fixture").then(
+      (value) => ({ value, error: "" }),
+      () => ({ value: null, error: "고정 데모 안내를 불러오지 못했어요. 기존 밭은 선택할 수 있어요." }),
+    ),
+  ]).then(
+    ([next, demo]) => {
       setFarms(next);
+      setFixture(demo.value); setFixtureError(demo.error);
       let previous = "";
       try { previous = sessionStorage.getItem("fields-clue-selected-farm") || ""; }
       catch { /* A fresh selection is available below. */ }
+      const pinned = demo.value && next.some((farm) => farm.id === demo.value?.farm_id)
+        ? demo.value.farm_id : "";
       const initial = next.some((farm) => farm.id === previous) ? previous
-        : !canWrite && next.length === 1 ? next[0].id : "";
+        : !canWrite && pinned ? pinned : !canWrite && next.length === 1 ? next[0].id : "";
       return selectFarm(initial);
     },
   ).catch((error: Error) => {
@@ -108,11 +120,17 @@ export function FarmJournal() {
         {canWrite && <div className="status-buttons" role="group" aria-label="작업 상태 변경">{Object.entries(statuses).map(([value, text]) => <button type="button" key={value} disabled={busy} aria-pressed={item.status === value} onClick={() => void updateStatus(item, value as Status)}>{text}</button>)}</div>}
       </article>
     </li>)}</ul>
+    {fixture && selected === fixture.farm_id && <DemoCases fixture={fixture} />}
   </section>;
 
   return <section className="journal" aria-labelledby="journal-title">
     <h2 id="journal-title">{canWrite ? "내 밭과 일상 기록" : "기록과 근거 둘러보기"}</h2>
     <p className="hint">공용 데모입니다. 실제 개인정보 대신 시험용 밭과 기록을 사용해 주세요.</p>
+    {fixtureError && <p className="hint">{fixtureError}</p>}
+    {!canWrite && fixture && selected !== fixture.farm_id && farms.some((farm) => farm.id === fixture.farm_id) && <button
+      type="button" disabled={busy || loading} onClick={() => void selectFarm(fixture.farm_id)}>
+      고정 합성 데모 열기
+    </button>}
     <p role="status" aria-live="polite">{message}</p>
     {error && <div role="alert"><p>{error}</p><button type="button" disabled={busy || loading} onClick={() => { setLoading(true); void loadFarms(); }}>다시 불러오기</button></div>}
     {canWrite && <form onSubmit={addFarm}>
@@ -136,7 +154,7 @@ export function FarmJournal() {
         <h3>세 단계로 살펴보세요</h3>
         <p className="hint">저장된 자료를 둘러보는 체험입니다. 기록과 점검 응답은 변경되지 않아요.</p>
         <ol className="demo-steps">
-          <li><a href={`#${recordId}`}>1. 작업 기록 보기</a><p>밭에 남긴 작업과 관찰 내용을 읽어요.</p></li>
+          <li><a href={`#${recordId}`}>1. 기록과 사례 보기</a><p>밭의 작업 기록과 합성 사례를 구분해 읽어요.</p></li>
           <li><a href={`#${checklistId}`}>2. 점검 근거 확인</a><p>‘점검 근거 보기’를 열어 출처와 예보 시점을 확인해요.</p></li>
           <li><a href={`#${soilId}`}>3. 지역 토양 살펴보기</a><p>지역 통계와 밭의 실제 상태를 구분해요.</p></li>
         </ol>

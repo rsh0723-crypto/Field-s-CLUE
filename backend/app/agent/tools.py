@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.cases.models import case_observations, case_photos
 from app.checklists import aware
+from app.demo_registry import is_seeded, seeded
 from app.farm_location import saved_grid
 from app.knowledge.actions import public_source_url
 from app.knowledge.models import entities, passages, relations, sources
@@ -58,7 +59,10 @@ def get_weather_summary(session: Session, grid: tuple[int, int] | None) -> dict:
 
 def crop_scope(session: Session, label: str) -> str | None:
     matched = session.scalars(
-        select(entities.c.id).where(entities.c.kind == "crop", entities.c.label == label).limit(2)
+        select(entities.c.id).where(
+            entities.c.kind == "crop", entities.c.label == label,
+            ~seeded("kb_entities", entities.c.id),
+        ).limit(2)
     ).all()
     return matched[0] if len(matched) == 1 else None
 
@@ -75,18 +79,28 @@ def reviewed_clue_ids(session: Session, crop_id: str | None) -> set[str]:
                 relations.c.relation == "has_clue",
                 relations.c.review_status == "reviewed",
                 entities.c.kind == "clue",
+                ~seeded("kb_relations", relations.c.id),
+                ~seeded("kb_entities", entities.c.id),
+                ~seeded("kb_entities", relations.c.subject_id),
+                ~seeded("kb_entities", relations.c.scope_crop_id),
+                ~seeded("kb_passages", relations.c.passage_id),
             )
         )
     )
 
 
 def rank_candidates(session: Session, case_id: str, crop_id: str | None):
-    if crop_id is None:
+    if crop_id is None or is_seeded(session, "cases", case_id):
         return apply_rules("", (), ())
     applicable = session.execute(
         select(relations).where(
             relations.c.scope_crop_id == crop_id,
             relations.c.review_status == "reviewed",
+            ~seeded("kb_relations", relations.c.id),
+            ~seeded("kb_entities", relations.c.subject_id),
+            ~seeded("kb_entities", relations.c.object_id),
+            ~seeded("kb_entities", relations.c.scope_crop_id),
+            ~seeded("kb_passages", relations.c.passage_id),
         )
     ).all()
     knowledge = [
@@ -103,12 +117,16 @@ def rank_candidates(session: Session, case_id: str, crop_id: str | None):
     ]
     observed = session.execute(
         select(case_observations.c.clue_id, case_observations.c.state).where(
-            case_observations.c.case_id == case_id, case_observations.c.source == "farmer"
+            case_observations.c.case_id == case_id, case_observations.c.source == "farmer",
+            ~seeded("case_observations", case_observations.c.id),
+            ~seeded("kb_entities", case_observations.c.clue_id),
         )
     )
     photos = session.execute(
         select(case_photos.c.part_entity_id, case_photos.c.quality).where(
-            case_photos.c.case_id == case_id
+            case_photos.c.case_id == case_id,
+            ~seeded("case_photos", case_photos.c.id),
+            ~seeded("kb_entities", case_photos.c.part_entity_id),
         )
     )
     return apply_rules(
@@ -134,6 +152,12 @@ def search_sources(session: Session, query: str, crop: str, candidate: str) -> l
             relations.c.subject_id == candidate,
             relations.c.relation == "has_clue",
             relations.c.review_status == "reviewed",
+            ~seeded("kb_relations", relations.c.id),
+            ~seeded("kb_passages", passages.c.id),
+            ~seeded("kb_sources", sources.c.id),
+            ~seeded("kb_entities", relations.c.subject_id),
+            ~seeded("kb_entities", relations.c.object_id),
+            ~seeded("kb_entities", relations.c.scope_crop_id),
         )
         .distinct()
         .order_by(passages.c.id)
