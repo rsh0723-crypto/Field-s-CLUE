@@ -54,7 +54,9 @@ export function OfficialReferences() {
         <h4>{source.title}</h4>
         <dl className="reference-meta">
           <dt>제공기관</dt><dd>{source.publisher}</dd>
-          <dt>출처</dt><dd><a href={source.url} target="_blank" rel="noreferrer">{source.url}</a></dd>
+          <dt>출처</dt><dd>{source.browsable
+            ? <a href={source.url} target="_blank" rel="noreferrer">{source.url}</a>
+            : <>{source.url}<br /><span className="hint">기관 API 서비스 주소예요. 키 없이 브라우저로 열면 오류가 표시돼요. 본문 출처를 식별하는 주소로 보관해요.</span></>}</dd>
           <dt>확보 방식</dt><dd>{acquisitions[source.acquisition]} · {source.acquisition_note}</dd>
           <dt>원문 수집 시각</dt><dd>{source.collected_at ? `${time(source.collected_at)} (한국 시각)` : "확인되지 않음"}</dd>
           <dt>원자료 기준일</dt><dd>{source.source_date ?? "확인되지 않음"}</dd>
@@ -63,7 +65,7 @@ export function OfficialReferences() {
         </dl>
         {passages.map((item) => <div key={item.passage_id} className="reference-passage">
           <p className="hint">{item.locator}</p>
-          <blockquote cite={source.url}>{item.text}</blockquote>
+          <blockquote cite={source.browsable ? source.url : undefined}>{item.text}</blockquote>
         </div>)}
       </article>)}
     </>}
