@@ -1,0 +1,30 @@
+.stage { position: relative; height: 420px; margin: -16px -16px 0; overflow: hidden; }
+.hud {
+  position: relative; z-index: 2; margin: -24px 0 12px; background: rgba(255, 255, 255, .94); backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px); border-radius: 24px; padding: 14px 16px; box-shadow: 0 10px 30px rgba(20, 40, 20, .18);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.hud p { margin: 0; }
+.hudHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.hudHead strong { font-size: 18px; }
+.toast { display: flex; align-items: center; gap: 8px; background: var(--leaf-ink); color: #fff; border-radius: 14px; padding: 8px 10px 8px 14px; font-size: 14px; }
+.toast span { flex: 1; }
+.toast button { min-height: 40px; padding: 0 12px; background: var(--clue); color: var(--leaf-ink); font-weight: 800; border-radius: 10px; }
+.toast .close { background: transparent; color: #fff; padding: 0 8px; font-size: 20px; }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acts button { font-weight: 800; }
+.secondary { background: var(--surface) !important; color: var(--leaf) !important; border: 1.5px solid var(--leaf) !important; }
+.edits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.edit { position: relative; min-height: 56px; background: #f1f4ea; color: var(--leaf-ink); border-radius: 14px; font-size: 14px; font-weight: 700; padding: 6px; }
+.pen {
+  position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--leaf); color: #fff;
+  font-size: 12px; line-height: 20px;
+}
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 4px 16px 16px; margin: 10px 0; scroll-margin-top: 80px; }
+.panel > summary { cursor: pointer; font-weight: 800; min-height: 52px; display: flex; align-items: center; }
+.onboard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.onboard h2 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
+.steps { display: flex; gap: 6px; }
+.steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.steps .on { background: var(--leaf); }
+.stepLabel { margin: 0; font-size: 14px; font-weight: 700; color: var(--leaf); }

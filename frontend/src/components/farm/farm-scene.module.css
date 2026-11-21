@@ -1,0 +1,45 @@
+.scene { position: absolute; inset: 0; overflow: hidden; background: #86b15d; }
+.sky { position: absolute; left: 0; right: 0; top: 0; height: 170px; background: linear-gradient(#cfe6f5, #e9f3ea); }
+.sun { position: absolute; top: 24px; right: 40px; width: 48px; height: 48px; border-radius: 50%; background: #ffe39a; box-shadow: 0 0 0 10px rgba(255, 227, 154, .35); }
+.cloud { position: absolute; height: 20px; width: 80px; border-radius: 20px; background: #fff; opacity: .9; animation: cloud 38s linear infinite; }
+.cloud::before { content: ""; position: absolute; width: 38px; height: 28px; border-radius: 50%; background: #fff; left: 16px; top: -13px; }
+.hills { position: absolute; left: 0; right: 0; top: 80px; width: 100%; height: 120px; }
+.ground { position: absolute; left: 0; right: 0; top: 160px; bottom: 0; background: linear-gradient(#a9cf7f, #94bf6a 30%, #86b15d); }
+.furrow { position: absolute; left: 0; right: 0; height: 14px; background: #7a5a3a; opacity: .35; border-radius: 8px; }
+.row { position: absolute; left: 0; display: flex; white-space: nowrap; will-change: transform; }
+.strip { display: flex; flex: 0 0 auto; }
+.r1 { top: 170px; animation: pan 46s linear infinite; opacity: .85; }
+.r2 { top: 240px; animation: pan 30s linear infinite; }
+.r3 { top: 335px; animation: pan 20s linear infinite; }
+.farmer { position: absolute; left: 50%; top: 262px; width: 110px; margin-left: -55px; z-index: 2; animation: bob .5s ease-in-out infinite alternate; }
+.shadow { position: absolute; left: 50%; top: 375px; width: 58px; height: 11px; margin-left: -29px; border-radius: 50%; background: rgba(40, 50, 30, .25); z-index: 1; }
+.bubble {
+  position: absolute; left: 50%; top: 226px; transform: translateX(-50%); z-index: 3; background: #fff; border-radius: 14px; padding: 6px 12px;
+  font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 12px rgba(20, 40, 20, .18); color: var(--leaf-ink);
+}
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fff; }
+
+.farmer [data-part="basket"], .farmer [data-part="pop"], .farmer [data-part="can"], .farmer [data-part="drops"] { opacity: 0; transition: opacity .25s; }
+.walk [data-part="leg-l"] { transform-origin: 26px 64px; animation: swing .5s ease-in-out infinite alternate; }
+.walk [data-part="leg-r"] { transform-origin: 34px 64px; animation: swing .5s ease-in-out infinite alternate-reverse; }
+.walk [data-part="arm-l"] { transform-origin: 15px 42px; animation: swing .5s ease-in-out infinite alternate-reverse; }
+.walk [data-part="arm-r"] { transform-origin: 45px 42px; animation: swing .5s ease-in-out infinite alternate; }
+.water, .harvest, .idle { animation: none; }
+.water [data-part="arm-r"] { transform-origin: 45px 42px; transform: rotate(-55deg); }
+.water [data-part="can"], .water [data-part="drops"] { opacity: 1; }
+.water [data-part="drops"] circle { animation: drop .7s linear infinite; }
+.water [data-part="drops"] circle:nth-child(2) { animation-delay: .23s; }
+.water [data-part="drops"] circle:nth-child(3) { animation-delay: .46s; }
+.harvest [data-part="body"] { transform-origin: 30px 90px; transform: translateY(9px) scaleY(.9); }
+.harvest [data-part="arm-r"] { transform-origin: 45px 42px; transform: rotate(-30deg); }
+.harvest [data-part="basket"] { opacity: 1; }
+.harvest [data-part="pop"] { opacity: 1; animation: pop 1.1s ease-in-out infinite; }
+
+.still .row, .still .cloud { animation-play-state: paused; }
+@keyframes pan { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes swing { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+@keyframes cloud { from { transform: translateX(110vw); } to { transform: translateX(-160px); } }
+@keyframes drop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(16px); opacity: 0; } }
+@keyframes pop { 0% { transform: translate(0, 0); } 50% { transform: translate(-10px, -16px); } 100% { transform: translate(-24px, 0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .scene *, .scene { animation: none !important; } }
