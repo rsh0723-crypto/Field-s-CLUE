@@ -1,5 +1,6 @@
 """Store exact farm coordinates privately and expose only the forecast grid."""
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -13,6 +14,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.geocoding import AddressError
 from app.models import Base
 from app.routes import farm_exists
 from app.weather.grid import kma_grid
@@ -89,12 +91,15 @@ def get_location(farm_id: UUID, request: Request):
 
 @router.patch("", response_model=LocationOutput)
 def save_location(farm_id: UUID, body: LocationInput, request: Request):
+    return persist_location(request.app.state.engine, farm_id, body)
+
+
+def persist_location(engine, farm_id, body):
     try:
         nx, ny = kma_grid(body.latitude, body.longitude)
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
 
-    engine = request.app.state.engine
     values = body.model_dump() | {"grid_nx": nx, "grid_ny": ny, "version": body.version + 1}
     try:
         with Session(engine) as session, session.begin():
@@ -112,8 +117,58 @@ def save_location(farm_id: UUID, body: LocationInput, request: Request):
                     )
                     .values(**values)
                 )
-            if session.execute(statement).rowcount != 1:
+            saved = session.execute(
+                statement.returning(farm_locations.c.version)
+            ).scalar_one_or_none()
+            if saved is None:
                 raise HTTPException(409, "밭 위치가 변경됐어요. 최신 버전을 확인해 주세요.")
     except SQLAlchemyError:
         raise HTTPException(503, "밭 위치를 저장하지 못했습니다.") from None
     return LocationOutput(grid_nx=nx, grid_ny=ny, version=body.version + 1)
+
+
+class AddressSearchInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    query: str = Field(min_length=5, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")
+    confirmed_external_lookup: Literal[True]
+
+
+class AddressSelectionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    selection_token: str = Field(min_length=40, max_length=80)
+    version: int = Field(ge=0, lt=2147483647)
+
+
+class AddressCandidate(BaseModel):
+    selection_token: str
+    address: str
+    address_type: Literal["REGION_ADDR", "ROAD_ADDR"]
+    grid_nx: int
+    grid_ny: int
+
+
+@router.post("/address-search", response_model=list[AddressCandidate])
+def search_address(farm_id: UUID, body: AddressSearchInput, request: Request):
+    with Session(request.app.state.engine) as session:
+        farm_exists(session, farm_id)
+    try:
+        return request.app.state.address_search.search(
+            str(farm_id), body.query,
+            request.app.state.settings.kakao_rest_api_key.get_secret_value().strip(),
+        )
+    except AddressError as error:
+        raise HTTPException(error.status, str(error)) from None
+
+
+@router.post("/address", response_model=LocationOutput)
+def save_address(farm_id: UUID, body: AddressSelectionInput, request: Request):
+    with Session(request.app.state.engine) as session:
+        farm_exists(session, farm_id)
+    try:
+        match = request.app.state.address_search.selected(str(farm_id), body.selection_token)
+    except AddressError as error:
+        raise HTTPException(error.status, str(error)) from None
+    return persist_location(
+        request.app.state.engine, farm_id,
+        LocationInput(latitude=match.latitude, longitude=match.longitude, version=body.version),
+    )

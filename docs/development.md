@@ -1,5 +1,8 @@
 # 개발 순서와 GitHub 설정
 
+주소 기반 위치 등록은 [주소 검색 설정과 API](farm-address.md)를 따른다. 서버 전용
+`KAKAO_REST_API_KEY`를 설정하며, 기존 위치 테이블을 사용해 추가 마이그레이션은 없다.
+
 원본 JSON이 없는 새 PC에서 초기 점검표를 만들려면 [서버 자료 복구 안내](checklist-recovery.md)를 따른다.
 키는 서버 환경변수로만 읽고 Render Shell에서 실행한다. 기존 점검표와 응답은 덮어쓰지 않는다.
 

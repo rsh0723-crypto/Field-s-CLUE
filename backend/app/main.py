@@ -11,6 +11,7 @@ from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
 from app.farm_location import router as location_router
+from app.geocoding import AddressSearch
 from app.photos.routes import router as photo_router
 from app.refresh import RefreshGuard
 from app.refresh import router as refresh_router
@@ -36,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = database_engine(settings.database_url)
     app.state.settings = settings
     app.state.refresh_guard = RefreshGuard()
+    app.state.address_search = AddressSearch()
     api_key = settings.openai_api_key.get_secret_value().strip()
     model = settings.openai_model.strip()
     app.state.agent_provider = OpenAIProvider(api_key, model) if api_key and model else None
