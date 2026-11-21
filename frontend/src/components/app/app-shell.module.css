@@ -1,0 +1,39 @@
+.shell { min-height: 100dvh; display: flex; flex-direction: column; }
+.topbar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 10px; background: rgba(247, 246, 240, .9);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+}
+.home { display: flex; border-radius: 10px; }
+.farmPicker { flex: 1; min-width: 0; margin: 0; }
+.farmPicker select {
+  margin: 0; min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+  font-weight: 800; padding: 8px 14px; max-width: 100%;
+}
+.role { flex: 0 0 auto; }
+.main {
+  flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 16px 16px calc(104px + env(safe-area-inset-bottom));
+}
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: rgba(255, 255, 255, .96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line); padding: 6px max(4px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+}
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px;
+  color: #5f6b5d; font-size: 12px; font-weight: 600; text-decoration: none;
+}
+.tab[aria-current="page"] { color: var(--leaf); font-weight: 800; }
+.dot {
+  width: 48px; height: 48px; border-radius: 16px; background: var(--leaf); color: #fff; display: flex; align-items: center;
+  justify-content: center; margin-top: -22px; box-shadow: 0 6px 16px rgba(47, 90, 53, .35);
+}
+.center[aria-current="page"] .dot { background: var(--leaf-deep); }
+.empty { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 20px; }
+.linkButton {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 10px 18px; border-radius: var(--radius-sm);
+  background: var(--leaf); color: #fff; font-weight: 700; text-decoration: none;
+}
+@media (min-width: 900px) {
+  .tabbar { left: 50%; right: auto; width: 560px; transform: translateX(-50%); bottom: 16px; border: 1px solid var(--line); border-radius: 24px; padding-bottom: 8px; }
+}

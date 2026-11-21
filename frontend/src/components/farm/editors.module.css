@@ -1,0 +1,30 @@
+.editor { display: flex; flex-direction: column; gap: 10px; }
+.editor [role="status"]:empty { display: none; }
+.preview {
+  position: relative; height: 210px; border-radius: 22px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 70%, var(--sprout-pale) 0 46%, #eef5e3 47%);
+}
+.preview > svg { position: relative; margin-bottom: 8px; }
+.oval { position: absolute; bottom: 12px; left: 50%; width: 120px; height: 16px; margin-left: -60px; border-radius: 50%; background: rgba(60, 80, 40, .18); }
+.shuffle {
+  position: absolute; right: 10px; top: 10px; min-height: 40px; padding: 4px 14px; border-radius: 12px; border: 1px solid #c9cfbf;
+  background: var(--surface); color: var(--leaf-ink); font-size: 14px; font-weight: 700;
+}
+.parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.parts button, .crops button, .zbar button {
+  min-height: 44px; padding: 4px 8px; border-radius: 12px; border: 1.5px solid #c9cfbf; background: var(--surface); color: var(--leaf-ink);
+  font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+}
+.parts button[aria-pressed="true"], .crops button[aria-pressed="true"], .zbar button[aria-pressed="true"] { border-color: var(--leaf); background: var(--sprout-pale); }
+.parts i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, .15); display: inline-block; }
+.swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.swatch { aspect-ratio: 1; min-height: 36px; padding: 0; border-radius: 12px; border: 2px solid #fff; box-shadow: 0 0 0 1px #c9cfbf; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--leaf-ink); }
+.crops { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: 10px; color: #6b7280; font-weight: 600; }
+.map { display: block; width: 100%; height: auto; border-radius: 16px; touch-action: none; cursor: crosshair; user-select: none; }
+.zbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+.zbar b { font-size: 13px; }
+.delete { border-color: #b42318 !important; color: #b42318 !important; }
+.mix { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #d9c7ae; }
+.preview [data-part="basket"], .preview [data-part="pop"], .preview [data-part="can"], .preview [data-part="drops"] { display: none; }

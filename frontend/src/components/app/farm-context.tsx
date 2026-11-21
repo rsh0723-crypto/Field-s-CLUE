@@ -1,0 +1,94 @@
+"use client";
+
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCanWrite } from "@/components/demo-access";
+import type { DemoFixture } from "@/components/demo-cases";
+import { api } from "@/lib/api";
+
+export type Farm = { id: string; name: string; crop: string; planted_on: string; repeat_cropping: boolean };
+export type NewFarm = { name: string; planted_on: string; repeat_cropping: boolean };
+
+type FarmState = {
+  farms: Farm[];
+  selected: string;
+  farm: Farm | undefined;
+  fixture: DemoFixture | null;
+  fixtureError: string;
+  loading: boolean;
+  error: string;
+  selectFarm: (id: string) => void;
+  addFarm: (input: NewFarm) => Promise<Farm>;
+  reload: () => void;
+};
+
+const STORAGE_KEY = "fields-clue-selected-farm";
+const FarmContext = createContext<FarmState | null>(null);
+
+export function useFarms(): FarmState {
+  const value = useContext(FarmContext);
+  if (!value) throw new Error("FarmProvider가 필요합니다.");
+  return value;
+}
+
+function remembered() {
+  try { return sessionStorage.getItem(STORAGE_KEY) || ""; } catch { return ""; }
+}
+
+function remember(id: string) {
+  try {
+    if (id) sessionStorage.setItem(STORAGE_KEY, id);
+    else sessionStorage.removeItem(STORAGE_KEY);
+  } catch { /* Selection still works without browser storage. */ }
+}
+
+/** Farms, the selected farm and the synthetic demo fixture, shared by every tab. */
+export function FarmProvider({ children }: { children: ReactNode }) {
+  const canWrite = useCanWrite();
+  const [farms, setFarms] = useState<Farm[]>([]);
+  const [selected, setSelected] = useState("");
+  const [fixture, setFixture] = useState<DemoFixture | null>(null);
+  const [fixtureError, setFixtureError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const generation = useRef(0);
+
+  const selectFarm = useCallback((id: string) => { setSelected(id); remember(id); }, []);
+
+  const fetchFarms = useCallback(() => {
+    const request = ++generation.current;
+    return Promise.all([
+      api<Farm[]>("/farms"),
+      api<DemoFixture | null>("/demo/fixture").then(
+        (value) => ({ value, error: "" }),
+        () => ({ value: null, error: "고정 데모 안내를 불러오지 못했어요. 기존 밭은 선택할 수 있어요." }),
+      ),
+    ]).then(([next, demo]) => {
+      if (request !== generation.current) return;
+      setFarms(next); setFixture(demo.value); setFixtureError(demo.error); setError("");
+      const previous = remembered();
+      const pinned = demo.value && next.some((farm) => farm.id === demo.value?.farm_id) ? demo.value.farm_id : "";
+      const initial = next.some((farm) => farm.id === previous) ? previous
+        : !canWrite && pinned ? pinned
+          : next.length === 1 ? next[0].id : "";
+      setSelected(initial); remember(initial);
+    }, (failure: Error) => {
+      if (request === generation.current) setError(failure.message);
+    }).finally(() => { if (request === generation.current) setLoading(false); });
+  }, [canWrite]);
+
+  useEffect(() => { void fetchFarms(); }, [fetchFarms]);
+  const reload = useCallback(() => { setLoading(true); void fetchFarms(); }, [fetchFarms]);
+
+  const addFarm = useCallback(async (input: NewFarm) => {
+    const farm = await api<Farm>("/farms", { method: "POST", body: JSON.stringify({ ...input, crop: "고추" }) });
+    setFarms((old) => [...old, farm]);
+    selectFarm(farm.id);
+    return farm;
+  }, [selectFarm]);
+
+  const value: FarmState = {
+    farms, selected, farm: farms.find((item) => item.id === selected), fixture, fixtureError,
+    loading, error, selectFarm, addFarm, reload,
+  };
+  return <FarmContext.Provider value={value}>{children}</FarmContext.Provider>;
+}
