@@ -181,7 +181,8 @@ export function FarmLocation({ farmId }: { farmId: string }) {
           최신 격자 다시 불러오기
         </button>
       )}
-      {view.status === "ready" && (
+      {view.status === "ready" && !canWrite && <p className="hint">주소와 정확한 좌표 대신 5 km 예보 격자만 표시해요. 밭 실측 기상과는 다를 수 있어요.</p>}
+      {view.status === "ready" && canWrite && (
         <>
         <form onSubmit={searchAddress} autoComplete="off" className={styles.form}>
           <fieldset disabled={!canWrite || saving || searching || needsReload}>

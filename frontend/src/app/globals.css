@@ -26,6 +26,14 @@ li p { font-size: 16px; color: var(--muted); margin: 0; }
 .connected .dot { background: #305c3d; }
 .unavailable .dot { background: #915c22; }
 .hint { font-size: 16px; color: var(--muted); }
+.demo-start { display: inline-flex; align-items: center; min-height: 48px; padding: 10px 22px; background: var(--green); color: white; border-radius: 8px; text-decoration: none; }
+.demo-guide { background: #eaf0e3; border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin: 24px 0; }
+.demo-steps { margin: 16px 0 0; }
+.demo-steps li { display: block; min-width: 0; }
+.demo-steps a { display: inline-block; min-height: 48px; color: var(--green); font-weight: bold; }
+.demo-section, #demo-access { scroll-margin-top: 24px; }
+.demo-extra { margin: 24px 0; }
+.demo-extra summary { cursor: pointer; font-weight: bold; }
 button { min-height: 48px; padding: 10px 22px; font: inherit; font-size: 16px; background: var(--green); border: none; border-radius: 8px; color: white; cursor: pointer; }
 button:disabled { opacity: .65; cursor: wait; }
 button:focus-visible, a:focus-visible { outline: 3px solid #a26a25; outline-offset: 4px; }

@@ -30,7 +30,7 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
     signal: options.signal ?? AbortSignal.timeout(8000),
     cache: "no-store",
   });
-  if (response.status === 401 && !path.startsWith("/auth/")) {
+  if (response.status === 401 && !path.startsWith("/auth/") && demoToken() === token) {
     setDemoToken("");
     if (typeof window !== "undefined") window.dispatchEvent(new Event("fields-clue-login-required"));
   }
