@@ -2,6 +2,7 @@ import { FarmJournal } from "@/components/farm-journal";
 import Link from "next/link";
 import { ConnectionStatus } from "@/components/connection-status";
 import { AndroidCamera } from "@/components/android-camera";
+import { DemoAccess, DemoWriteAccess } from "@/components/demo-access";
 
 export default function Home() {
   return (
@@ -21,8 +22,10 @@ export default function Home() {
           <li><span className="number">03</span><div><h3>다음 계절 준비하기</h3><p>확인한 일과 남은 일을 이어서 챙겨요.</p></div></li>
         </ol>
       </section>
-      <FarmJournal />
-      <AndroidCamera />
+      <DemoAccess>
+        <FarmJournal />
+        <DemoWriteAccess><AndroidCamera /></DemoWriteAccess>
+      </DemoAccess>
       <ConnectionStatus />
       <footer>노지 고추 · 탄저병 점검부터 시작합니다.</footer>
     </main>

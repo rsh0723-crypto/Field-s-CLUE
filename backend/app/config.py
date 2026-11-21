@@ -1,6 +1,7 @@
+import os
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,8 +21,24 @@ class Settings(BaseSettings):
     kakao_rest_api_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = ""
+    demo_auth_enabled: bool = Field(
+        default_factory=lambda: os.environ.get("RENDER", "").lower() == "true"
+    )
+    demo_admin_password: SecretStr = SecretStr("")
+    demo_reviewer_password: SecretStr = SecretStr("")
+    demo_public_review_enabled: bool = False
+    demo_session_minutes: int = Field(default=120, ge=5, le=240)
+    demo_geocode_daily_limit: int = Field(default=100, ge=0, le=10000)
+    demo_forecast_daily_limit: int = Field(default=100, ge=0, le=10000)
+    demo_ai_daily_limit: int = Field(default=20, ge=0, le=1000)
 
     database_url: str = "sqlite:///data/local/fields-clue.sqlite3"
+
+    @model_validator(mode="after")
+    def require_render_auth(self):
+        if os.environ.get("RENDER", "").lower() == "true":
+            self.demo_auth_enabled = True
+        return self
 
     @field_validator("database_url", mode="before")
     @classmethod

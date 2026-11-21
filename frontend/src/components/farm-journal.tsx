@@ -5,6 +5,7 @@ import { FarmSoil } from "@/components/farm-soil";
 import { FarmChecklist } from "@/components/farm-checklist";
 import { FarmAlertInbox } from "@/components/farm-alert-inbox";
 import { FarmLocation } from "@/components/farm-location";
+import { useCanWrite } from "@/components/demo-access";
 import { api } from "@/lib/api";
 
 type Farm = { id: string; name: string; crop: string; planted_on: string; repeat_cropping: boolean };
@@ -18,6 +19,7 @@ function today() {
 }
 
 export function FarmJournal() {
+  const canWrite = useCanWrite();
   const [farms, setFarms] = useState<Farm[]>([]);
   const [selected, setSelected] = useState("");
   const [records, setRecords] = useState<RecordItem[]>([]);
@@ -85,11 +87,11 @@ export function FarmJournal() {
 
   return <section className="journal" aria-labelledby="journal-title">
     <h2 id="journal-title">내 밭과 일상 기록</h2>
-    <p className="hint">1인용 로컬 데모입니다. 실제 개인정보 대신 시험용 밭과 기록을 입력해 주세요.</p>
+    <p className="hint">공용 데모입니다. 실제 개인정보 대신 시험용 밭과 기록을 사용해 주세요.</p>
     <p role="status" aria-live="polite">{message}</p>
     {error && <div role="alert"><p>{error}</p><button type="button" disabled={busy || loading} onClick={() => { void loadFarms(); void selectFarm(selected); }}>다시 불러오기</button></div>}
     <form onSubmit={addFarm}>
-      <fieldset disabled={busy}><legend>밭 등록</legend>
+      <fieldset disabled={busy || !canWrite}><legend>밭 등록</legend>
         <label>밭 이름<input name="name" required maxLength={80} placeholder="예: 시험용 고추밭" /></label>
         <p className="hint">작물: 고추</p>
         <label>정식일<input type="date" name="planted_on" required /></label>
@@ -107,7 +109,7 @@ export function FarmJournal() {
       <FarmAlertInbox key={`alerts-${selected}`} farmId={selected} />
       <FarmChecklist key={selected} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} />
       <FarmSoil key={`soil-${selected}`} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} />
-      <form onSubmit={addRecord}><fieldset disabled={busy}><legend>일상 기록</legend>
+      <form onSubmit={addRecord}><fieldset disabled={busy || !canWrite}><legend>일상 기록</legend>
         <label>날짜<input type="date" name="recorded_on" defaultValue={today()} required /></label>
         <label>작업 종류<select name="kind">{Object.entries(kinds).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         <label>기록 내용<textarea name="notes" required maxLength={2000} rows={3} placeholder="오늘 확인하거나 한 일을 적어 주세요." /></label>
@@ -118,7 +120,7 @@ export function FarmJournal() {
       {!records.length && <p className="hint">아직 기록이 없어요. 첫 기록을 남겨 보세요.</p>}
       <ul className="records">{records.map((item) => <li key={item.id}>
         <article><p className="hint">{item.recorded_on} · {kinds[item.kind]}</p><p className="record-note">{item.notes}</p><p>현재 상태: <strong>{statuses[item.status]}</strong></p>
-          <div className="status-buttons" role="group" aria-label="작업 상태 변경">{Object.entries(statuses).map(([value, text]) => <button type="button" key={value} disabled={busy} aria-pressed={item.status === value} onClick={() => void updateStatus(item, value as Status)}>{text}</button>)}</div>
+          <div className="status-buttons" role="group" aria-label="작업 상태 변경">{Object.entries(statuses).map(([value, text]) => <button type="button" key={value} disabled={busy || !canWrite} aria-pressed={item.status === value} onClick={() => void updateStatus(item, value as Status)}>{text}</button>)}</div>
         </article>
       </li>)}</ul>
     </>}

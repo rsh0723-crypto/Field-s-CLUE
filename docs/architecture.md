@@ -40,6 +40,7 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 - frontend/: Next.js App Router와 한국어 반응형 시작 화면.
 - 브라우저 → FastAPI GET /health: 연결 확인·5초 제한·실패 안내·수동 재시도.
 - backend/: Pydantic 응답 계약과 명시적인 로컬 origin CORS.
+- 공개 데모 접근: DB 해시 세션으로 관리자와 읽기 전용 체험자를 구분하고, 외부 호출 요청 한도를 DB에서 공유한다. [설정·권한 계약](demo-access.md)
 - GitHub Actions: PR과 main 푸시에서 백엔드 린트·테스트, 프런트엔드 린트·타입 검사·빌드, Git 이력 비밀값 검사.
 - Claude GitHub App: 검토 대상 경로를 변경한 PR에 1차 검토 댓글을 남기며 병합 전 최종 확인은 사람이 맡는다.
 - 감별 지식베이스: `kb_*` 테이블과 검토 대기 관계를 적재하는 [CSV 가져오기 명령](development.md#감별표-csv-가져오기).
@@ -62,7 +63,7 @@ LLM 실패가 원래 규칙 결과를 바꾸지 않도록 한다.
 - SQLite 로컬 데모와 PostgreSQL을 SQLAlchemy로 연결하고 Alembic으로 명시적으로 초기화한다.
 - POST /farms, GET /farms, GET·POST /farms/{id}/records,
   PATCH /farms/{id}/records/{record_id}/status, GET /farms/{id}/records/{record_id}/history.
-- 밭·기록 관계 확인은 사용자 인증을 대체하지 않는다. 단일 사용자 로컬 실행만 지원한다.
+- 밭·기록 관계 확인과 별도로 제출용 관리자·읽기 전용 역할을 검사한다. 공용 합성 자료를 사용하며 개인별 테넌트 분리는 후속이다.
 
 ## 점검함 이전
 

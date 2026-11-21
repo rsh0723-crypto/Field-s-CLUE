@@ -10,6 +10,8 @@ from app.agent.routes import router as agent_router
 from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
+from app.demo_access import DemoAccess, DemoAccessMiddleware
+from app.demo_access import router as auth_router
 from app.farm_location import router as location_router
 from app.geocoding import AddressSearch
 from app.photos.routes import router as photo_router
@@ -36,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="밭의단서 API", version="0.2.0", lifespan=lifespan)
     app.state.engine = database_engine(settings.database_url)
     app.state.settings = settings
+    app.state.demo_access = DemoAccess(app.state.engine, settings)
     app.state.refresh_guard = RefreshGuard()
     app.state.address_search = AddressSearch()
     api_key = settings.openai_api_key.get_secret_value().strip()
@@ -43,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.agent_provider = OpenAIProvider(api_key, model) if api_key and model else None
     app.state.agent_draft_key = token_bytes(32)
     app.include_router(router)
+    app.include_router(auth_router)
     app.include_router(location_router)
     app.include_router(photo_router)
     app.include_router(agent_router)
@@ -50,11 +54,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(refresh_router)
     app.include_router(soil_router)
     app.include_router(inbox_router)
+    app.add_middleware(DemoAccessMiddleware, service=app.state.demo_access)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Accept", "Content-Type"],
+        allow_headers=["Accept", "Content-Type", "Authorization"],
     )
 
     @app.get("/health", response_model=HealthResponse)

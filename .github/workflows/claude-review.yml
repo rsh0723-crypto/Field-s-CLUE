@@ -12,10 +12,13 @@ on:
       - 'backend/app/agent/**'
       - 'backend/app/checklists.py'
       - 'backend/app/config.py'
+      - 'backend/app/demo_access.py'
       - 'backend/app/routes.py'
       - 'backend/app/schemas.py'
       - 'frontend/src/components/farm-checklist.tsx'
       - 'frontend/src/components/farm-journal.tsx'
+      - 'frontend/src/components/demo-access.tsx'
+      - 'frontend/src/lib/api.ts'
 
 permissions:
   contents: read
