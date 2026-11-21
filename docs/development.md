@@ -1,5 +1,8 @@
 # 개발 순서와 GitHub 설정
 
+원본 JSON이 없는 새 PC에서 초기 점검표를 만들려면 [서버 자료 복구 안내](checklist-recovery.md)를 따른다.
+키는 서버 환경변수로만 읽고 Render Shell에서 실행한다. 기존 점검표와 응답은 덮어쓰지 않는다.
+
 ## 단계
 1. 기본 토대(완료): 문서, 에이전트 지침, Git 제외·줄바꿈, 환경변수 예시.
 2. 실행 뼈대(완료): backend/ FastAPI와 frontend/ Next.js, 버전·의존성 고정, 설치·실행 문서.
