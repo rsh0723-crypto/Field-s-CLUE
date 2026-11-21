@@ -585,6 +585,7 @@ py -3 -m uv run --project backend pytest backend/tests/test_record_dates.py
 
 ```powershell
 py -3 -m uv run --project backend pytest backend/tests/test_record_drafts.py
+```
 
 ## 밭 구역 배치 (My Farm 꾸미기)
 
