@@ -32,6 +32,9 @@ FORMAT = "fields-clue-official-passages/1"
 MAX_FILE_BYTES = 2_000_000
 MAX_PASSAGE_CHARS = 20_000
 NCPMS_URL = "https://ncpms.rda.go.kr/npmsAPI/service"
+# Service endpoints identify where text came from but return errors without a key.
+# They are shown as text, never as links for people to open.
+API_ENDPOINTS = frozenset({NCPMS_URL})
 NCPMS_PUBLISHER = "농촌진흥청 국가농작물병해충관리시스템(NCPMS)"
 NCPMS_TITLE = "NCPMS 병 상세정보(SVC05) · 고추 탄저병 · sickKey D00000195"
 # Only descriptive fields are taken. Chemical-control fields are left for the official
@@ -416,6 +419,7 @@ def search_references(connection: Connection, query: str = "", limit: int = 20) 
                 "id": row["source_id"],
                 "title": row["title"],
                 "url": row["url"],
+                "browsable": row["url"] not in API_ENDPOINTS,
                 "publisher": row["publisher"],
                 "license": row["license"],
                 "license_status": row["license_status"],

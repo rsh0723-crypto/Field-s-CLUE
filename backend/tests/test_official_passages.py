@@ -95,6 +95,7 @@ def test_load_preserves_source_metadata_and_unknown_dates(app_url):
     assert first["source"]["collected_at"] is None
     assert first["source"]["source_date"] is None
     assert first["source"]["url"] == "https://agri.test.kr/guide/1"
+    assert first["source"]["browsable"] is True
     assert first["source"]["loaded_at"].startswith("2026-11-21T03:00")
     assert first["locator"] == "증상 · 문단 1"
 
@@ -261,6 +262,10 @@ def test_extract_from_saved_checklist_keeps_farm_and_responses(app_url):
     ]
     assert counts(engine) == before  # extraction is read-only
     assert load(engine, extracted, now=NOW)["status"] == "loaded"
+    with engine.connect() as connection:
+        shown = search_references(connection, "")["results"][0]["source"]
+    assert shown["url"] == "https://ncpms.rda.go.kr/npmsAPI/service"
+    assert shown["browsable"] is False  # API endpoint: shown as text, not a link
     again = from_checklist(engine, fid)
     assert again.source.id == extracted.source.id
     assert load(engine, again, now=NOW)["status"] == "unchanged"

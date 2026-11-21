@@ -1,7 +1,7 @@
 // Official reference passages are shown for reading only, grouped by their source.
 
 export type ReferenceSource = {
-  id: string; title: string; url: string; publisher: string; license: string;
+  id: string; title: string; url: string; browsable: boolean; publisher: string; license: string;
   license_status: "confirmed" | "unconfirmed";
   acquisition: "saved_copy" | "web_capture" | "file_download" | "api_response";
   acquisition_note: string; collected_at: string | null; source_date: string | null; loaded_at: string;

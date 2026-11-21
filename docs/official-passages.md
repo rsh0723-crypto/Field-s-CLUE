@@ -107,6 +107,8 @@ py -3 -m uv run --project backend python -m app.knowledge.official_passages extr
 - `not_found`: ‘근거 없음’. 출처를 만들어 내지 않는다.
 - `empty`: 아직 적재된 공식 원문이 없음.
 - 항상 `reviewed: false`, 검토 전 안내, 농약안전정보시스템 확인 링크를 포함한다.
+- 출처의 `browsable`이 `false`인 기관 API 주소(NCPMS `npmsAPI/service`)는 링크로 만들지 않는다.
+  키 없이 열면 오류가 나므로 식별용 주소와 안내 문구만 표시한다. 저장된 URL과 적재 자료는 바꾸지 않는다.
 
 체험 화면의 4단계 **공식 원문 참고**에서 확인한다. 점검표의 ‘점검 근거’와 별도 영역이며
 ‘원문 참고 열람 · 전문가 검토 전’ 표시를 고정한다.
