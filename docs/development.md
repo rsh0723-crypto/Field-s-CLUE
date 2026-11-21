@@ -612,4 +612,6 @@ py -3 -m uv run --project backend pytest backend/tests/test_farm_layout.py
 - 말로 적기: Android 앱은 `@capacitor-community/speech-recognition`(기기 음성 인식, `RECORD_AUDIO` 권한), 웹은 브라우저 음성 인식.
   처음 사용할 때 "음성이 구글 서버에서 처리될 수 있어요 · 앱은 음성 원본을 저장하지 않아요" 안내를 보여 준다. 지원하지 않는 환경에서는 마이크 버튼을 숨긴다.
 - 체험(읽기 전용) 계정은 초안을 만들지 않고 안내만 보여 준다.
+- 사진 첨부는 `NEXT_PUBLIC_PHOTO_UPLOAD=on`일 때만 보인다. 기본은 숨김([제출 범위 결정](fixed-demo.md#사진-저장-한계와-제출-범위-2026-11-21-사용자-결정)).
+  Android에서 사진을 시험할 때: `NEXT_PUBLIC_PHOTO_UPLOAD=on npm run build:android`.
 - Android 에뮬레이터·실기기에서 한국어 인식과 권한 요청은 사람이 확인한다(자동 검사 범위 밖).
