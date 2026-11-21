@@ -507,3 +507,44 @@ py -3 -m uv run --directory backend alembic upgrade head
 검증은 합성 XML로 수행한다. 이전 마이그레이션의 기록 보존, 재시작 유지,
 밭별 분리, 손상 파일, 크기 제한, 충돌과 0 면적을 확인한다.
 확보 데이터 전체 현황은 [데이터 목록](data-inventory.md)을 참고한다.
+
+
+## WP13 상대 날짜 해석
+
+`app.record_dates.interpret_record_date(text, reference)`는 일상 기록 초안용 순수 함수다.
+LLM·외부 API·DB·시스템 현재 시각을 사용하지 않는다. 화면/API 연결과 사용자 확인 후 저장은 WP14 범위다.
+
+```python
+from datetime import date
+from app.record_dates import interpret_record_date
+
+result = interpret_record_date("어제부터 오늘까지 관찰", date(2026, 11, 20))
+assert result.start == date(2026, 11, 19)
+assert result.end == date(2026, 11, 20)
+```
+
+- `reference`가 `date`이면 호출자가 정한 한국 달력 기준일로 사용한다. 시간대가 있는 `datetime`이면
+  기존 기상 계약과 같은 KST(UTC+09:00)로 변환한다. 시간대 없는 `datetime`과 잘못된 입력 타입은 예외로 거부한다.
+  과거 한국 표준시 변경 이력까지 재현하는 시간대 변환 기능은 아니다.
+- 지원: 오늘·어제·그제·내일, 숫자 N일 전, 지난주/이번 주 요일, 지난달 N일,
+  M/D·M월 D일, YYYY-MM-DD·YYYY/M/D·YYYY년 M월 D일. 조사와 공백을 포함한 문장 안에서 찾는다.
+- 주는 월요일~일요일이다. 요일이 없는 '이번 주'와 '지난주'는 그 주의 양 끝 날짜를 반환한다.
+- 기간은 `A부터 B까지`만 지원하며 양 끝 날짜를 포함한다. A와 B는 각각 단일 날짜여야 한다.
+  역순 기간·끝점 누락·날짜 나열은 추측하거나 자동 정렬하지 않는다.
+- 연도가 없는 월/일은 기준일의 연도로 해석하고 `assumed_year=True`를 반환한다.
+  가까운 과거 연도로 바꾸거나 `12/31부터 1/2까지`를 자동으로 다음 해까지 늘리지 않는다.
+- 성공: `status="resolved"`, `start`, `end`(단일 날짜면 같음), `assumed_year`, `rule_version="record-dates-1"`.
+- 해석 불가: `status="unresolved"`, 날짜는 모두 `None`, `reason`과 고정 확인 질문을 반환한다.
+  원문·이름 등 입력 내용은 결과나 로그에 복사하지 않는다.
+- 윤년·월말·연말·유효하지 않은 날짜·계산 범위 초과를 검사한다. 2,000자를 넘는 입력은 해석하지 않는다.
+- '지난 장마 때', '작년 이맘때', 대략적인 날짜, 지원하지 않는 날짜 수식이나 여러 날짜가 남으면 보류한다.
+  지원 문법만 다루는 파서이며 임의의 한국어 문장 의미·부정·정정 관계를 완전히 이해하는 기능은 아니다.
+  결과는 저장된 사실이 아닌 초안용 값이다. 후속 저장 흐름은 사용자 확인을 거쳐야 한다.
+- 출처/범위: `codex-handoff.md` WP13. 주 시작일·연도 생략·기간 처리는 위에 명시한 제품 계약이며 병해 위험 판단과 무관하다.
+
+```powershell
+py -3 -m uv run --project backend pytest backend/tests/test_record_dates.py
+```
+
+고정 기준일 표 시험, 한국 자정 전후 UTC 시각, 월·연 경계, 윤년 366일에 대한 N일 전 계산,
+모호·잘못된 입력의 날짜 미생성을 검사한다. 추가 의존성과 마이그레이션은 없다.
