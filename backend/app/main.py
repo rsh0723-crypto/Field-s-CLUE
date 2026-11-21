@@ -17,6 +17,7 @@ from app.farm_location import router as location_router
 from app.geocoding import AddressSearch
 from app.knowledge.routes import router as knowledge_router
 from app.photos.routes import router as photo_router
+from app.record_drafts import router as record_draft_router
 from app.refresh import RefreshGuard
 from app.refresh import router as refresh_router
 from app.routes import router
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(refresh_router)
     app.include_router(soil_router)
     app.include_router(inbox_router)
+    app.include_router(record_draft_router)
     app.add_middleware(DemoAccessMiddleware, service=app.state.demo_access)
     app.add_middleware(
         CORSMiddleware,
