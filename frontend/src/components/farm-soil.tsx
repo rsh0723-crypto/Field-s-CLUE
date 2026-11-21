@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { useCanWrite } from "@/components/demo-access";
 
 type Area = { code: string; label: string; area_ha: string };
 type SoilTable = { source: string; source_url: string; service: string; unit: "ha"; total_ha: string; areas: Area[] };
@@ -38,6 +39,7 @@ async function xmlFile(value: FormDataEntryValue | null) {
 }
 
 export function FarmSoil({ farmId, farmName }: { farmId: string; farmName: string }) {
+  const canWrite = useCanWrite();
   const base = `/farms/${farmId}/soil`;
   const [soil, setSoil] = useState<Soil | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,7 +93,7 @@ export function FarmSoil({ farmId, farmName }: { farmId: string; farmName: strin
     </> : loaded ? <p className="hint">아직 연결한 토양 자료가 없어요. 자료가 없어도 기상 기반 점검과 기록은 사용할 수 있어요.</p> : null}
     <details><summary>저장한 토양 XML 가져오기</summary>
       <p className="hint">기존 data 폴더에서 배수등급과 고추 토양적성 XML을 선택해 주세요. 같은 지역의 두 자료가 필요하며, 기존 파일은 수정하지 않아요.</p>
-      <form onSubmit={importSoil}><fieldset disabled={busy || loading || !loaded}>
+      <form onSubmit={importSoil}><fieldset disabled={!canWrite || busy || loading || !loaded}>
         <legend>{farmName}에 연결할 지역 자료</legend>
         <label>배수등급 XML<input type="file" name="drainage" accept=".xml" required /></label>
         <p className="hint">soil-drainage-4717031022.xml</p>

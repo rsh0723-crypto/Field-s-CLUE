@@ -3,6 +3,7 @@ from alembic import context
 from app.cases import models as case_models  # noqa: F401 - register case tables
 from app.config import Settings
 from app.database import database_engine
+from app.demo_access import counters, sessions  # noqa: F401 - register demo protection tables
 from app.farm_location import farm_locations  # noqa: F401 - register farm location table
 from app.knowledge.models import metadata
 from app.weather import models as weather_models  # noqa: F401 - register weather tables

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { api } from "@/lib/api";
+import { useCanWrite } from "@/components/demo-access";
 import styles from "./farm-alert-inbox.module.css";
 
 type AlertResponse = "needed" | "not_needed" | null;
@@ -75,6 +76,7 @@ function detail(alert: FarmAlert) {
 }
 
 export function FarmAlertInbox({ farmId }: { farmId: string }) {
+  const canWrite = useCanWrite();
   const titleId = useId();
   const [state, setState] = useState<InboxState>({ status: "loading" });
   const [requestVersion, setRequestVersion] = useState(0);
@@ -160,7 +162,7 @@ export function FarmAlertInbox({ farmId }: { farmId: string }) {
                       type="button"
                       onClick={() => void saveResponse(alert.id, value)}
                       aria-pressed={alert.response === value}
-                      disabled={saving !== null || alert.response === value}
+                      disabled={!canWrite || saving !== null || alert.response === value}
                     >
                       {label}
                     </button>

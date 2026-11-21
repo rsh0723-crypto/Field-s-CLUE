@@ -10,7 +10,8 @@
 
 Next.js 화면과 FastAPI 서버가 실행되고, 브라우저에서 `/health` 연결을 확인할 수 있다.
 Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend/package-lock.json에 고정한다.
-밭 등록·일상 기록·상태 이력을 SQLite 또는 PostgreSQL에 저장한다. 현재는 인증 없는 1인용 로컬 데모다.
+밭 등록·일상 기록·상태 이력을 SQLite 또는 PostgreSQL에 저장한다.
+제출용 공용 데모는 [관리자 로그인·읽기 전용 체험·API 한도](docs/demo-access.md)로 보호한다.
 저장한 NCPMS 상세·기상청 예보 JSON으로 근거가 있는 점검표를 생성하고 응답·이력을 DB에 저장한다.
 프로토타입의 기존 응답 JSON도 처음 생성하는 점검에 이전할 수 있다.
 저장한 배수등급·고추 토양적성 XML을 가져오면 지역 통계 분포를 참고 표로 확인할 수 있다.

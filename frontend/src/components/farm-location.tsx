@@ -1,7 +1,8 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { api, apiBaseUrl } from "@/lib/api";
+import { api, apiRequest } from "@/lib/api";
+import { useCanWrite } from "@/components/demo-access";
 import styles from "./farm-location.module.css";
 
 type Location = { grid_nx: number; grid_ny: number; version: number };
@@ -14,6 +15,7 @@ type View =
   | { status: "ready"; location: Location | null };
 
 export function FarmLocation({ farmId }: { farmId: string }) {
+  const canWrite = useCanWrite();
   const heading = useId();
   const help = useId();
   const endpoint = `/farms/${encodeURIComponent(farmId)}/location`;
@@ -120,7 +122,7 @@ export function FarmLocation({ farmId }: { farmId: string }) {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(`${apiBaseUrl()}${path}`, {
+      const response = await apiRequest(path, {
         method: path === endpoint ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, version: view.location?.version ?? 0 }),
@@ -182,7 +184,7 @@ export function FarmLocation({ farmId }: { farmId: string }) {
       {view.status === "ready" && (
         <>
         <form onSubmit={searchAddress} autoComplete="off" className={styles.form}>
-          <fieldset disabled={saving || searching || needsReload}>
+          <fieldset disabled={!canWrite || saving || searching || needsReload}>
             <legend>주소로 밭 위치 찾기</legend>
             <label>도로명 또는 지번주소
               <input name="address" type="search" minLength={5} maxLength={200} required
@@ -202,7 +204,7 @@ export function FarmLocation({ farmId }: { farmId: string }) {
         {candidates !== null && (candidates.length === 0 ? (
           <p role="status">건물·지번 단위의 주소를 찾지 못했어요. 도로명과 건물번호 또는 지번을 확인해 주세요.</p>
         ) : (
-          <fieldset className={styles.results} disabled={saving || searching || needsReload}>
+          <fieldset className={styles.results} disabled={!canWrite || saving || searching || needsReload}>
             <legend>검색 결과에서 밭 주소 선택</legend>
             {candidates.map((candidate) => <label className={styles.choice} key={candidate.selection_token}>
               <input type="radio" name="address-result" value={candidate.selection_token}
@@ -223,7 +225,7 @@ export function FarmLocation({ farmId }: { farmId: string }) {
         <details className={styles.manual}><summary>주소를 찾지 못했나요? 좌표 직접 입력</summary>
         <form method="post" onSubmit={save} autoComplete="off" className={styles.form}>
           <p id={help} className="hint">예보 격자 X·Y가 아닌 위도·경도(WGS84 십진수)를 입력하세요. 안동 부근은 위도 약 36, 경도 약 128이에요.</p>
-          <fieldset disabled={saving || searching || needsReload}>
+          <fieldset disabled={!canWrite || saving || searching || needsReload}>
             <legend>{view.location ? "밭 위치 변경" : "밭 위치 등록"}</legend>
             <div className={styles.fields}>
               <label>위도<input name="latitude" type="number" inputMode="decimal" step="any"

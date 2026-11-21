@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useCanWrite } from "@/components/demo-access";
 
 type Status = "pending" | "done" | "later" | "unsure";
 type Task = {
@@ -29,6 +30,7 @@ async function readJSON(value: FormDataEntryValue | null, required: boolean) {
 }
 
 export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: string }) {
+  const canWrite = useCanWrite();
   const [doc, setDoc] = useState<Checklist | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -120,7 +122,7 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
     {error && <p role="alert">{error}</p>}
     <div className="status-buttons">
       <button type="button" disabled={busy || loading} onClick={() => void load()}>점검표 새로고침</button>
-      <button type="button" disabled={busy || loading || !doc} onClick={() => void refreshForecast()}>최신 예보로 갱신</button>
+      <button type="button" disabled={!canWrite || busy || loading || !doc} onClick={() => void refreshForecast()}>최신 예보로 갱신</button>
     </div>
     <p className="hint">처음 연결한 지역의 새 예보로 점검을 갱신해요. 처음 사용할 때는 아래에서 저장 자료를 한 번 가져와 주세요.</p>
     {loading ? <p>점검표를 불러오는 중이에요.</p> : !doc ? <p>아직 점검표가 없어요. 아래에서 저장해 둔 자료를 가져와 주세요.</p> : <>
@@ -131,7 +133,7 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
       <ul className="records">{doc.items.map((task) => <li key={task.id}><article>
         <h4>{task.title}</h4><p>현재 상태: <strong>{statuses[task.status]}</strong></p>
         <div className="status-buttons" role="group" aria-label={`${task.title} 응답`}>
-          {Object.entries(statuses).map(([value, label]) => <button type="button" key={value} disabled={busy || loading} aria-pressed={task.status === value} onClick={() => void respond(task, value as Status)}>{value === "pending" ? "미확인으로 되돌리기" : label}</button>)}
+          {Object.entries(statuses).map(([value, label]) => <button type="button" key={value} disabled={!canWrite || busy || loading} aria-pressed={task.status === value} onClick={() => void respond(task, value as Status)}>{value === "pending" ? "미확인으로 되돌리기" : label}</button>)}
         </div>
         <details><summary>점검 근거 보기</summary>
           <p className="hint">{task.evidence.source} · 고추 탄저병 · {task.evidence.sick_key} · {task.evidence.field}</p>
@@ -145,7 +147,7 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
     </>}
     <details className="import-panel"><summary>저장한 자료로 점검표 만들기</summary>
       <p className="hint">기존 data 폴더의 원본 JSON을 선택하세요. CSV·API 키·.env는 올리지 마세요. 원본 파일은 수정하지 않으며 필요한 근거와 예보 요약만 DB에 저장해요.</p>
-      <form onSubmit={importSources}><fieldset disabled={busy || loading}><legend>이 밭에 자료 연결</legend>
+      <form onSubmit={importSources}><fieldset disabled={!canWrite || busy || loading}><legend>이 밭에 자료 연결</legend>
         <label>NCPMS 상세 JSON<input type="file" name="ncpms" accept=".json" required /></label>
         <p className="hint">ncpms-pepper-anthracnose-detail.json</p>
         <label>기상청 예보 원본 JSON<input type="file" name="forecast" accept=".json" required /></label>
