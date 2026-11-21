@@ -18,6 +18,7 @@ Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend
 원본 JSON이 없는 새 PC는 [운영자용 초기 점검표 복구 명령](docs/checklist-recovery.md)으로 시작할 수 있다.
 밭 위치는 [도로명·지번주소 검색](docs/farm-address.md)으로 선택하고 서버에서 좌표와 예보 격자로 변환한다.
 GitHub Actions에서 PR과 main 푸시의 린트·테스트·타입 검사·빌드·비밀값 검사를 실행한다.
+작업 브랜치 push는 [Draft PR 자동 생성](docs/automatic-pr.md)과 CI를 실행한다. 검토·병합은 사람이 한다.
 Android 앱 껍데기와 카메라 미리보기 소스가 있다. 에뮬레이터 검증 절차는 [Android 로컬 개발](docs/development.md#android-로컬-개발)을 참고한다.
 다른 외부 API 자동 수집·위험 등급·LLM·알림·ship은 후속 단계다. 배포 서비스는 미정이다.
 
