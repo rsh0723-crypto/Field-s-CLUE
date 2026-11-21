@@ -91,7 +91,7 @@ export function FarmSoil({ farmId, farmName }: { farmId: string; farmName: strin
       <AreaTable title="지역 배수등급 분포" table={soil.drainage} />
       <AreaTable title="지역 고추 토양적성 분포" table={soil.suitability} />
     </> : loaded ? <p className="hint">아직 연결한 토양 자료가 없어요. 자료가 없어도 기상 기반 점검과 기록은 사용할 수 있어요.</p> : null}
-    <details><summary>저장한 토양 XML 가져오기</summary>
+    {canWrite && <details><summary>저장한 토양 XML 가져오기</summary>
       <p className="hint">기존 data 폴더에서 배수등급과 고추 토양적성 XML을 선택해 주세요. 같은 지역의 두 자료가 필요하며, 기존 파일은 수정하지 않아요.</p>
       <form onSubmit={importSoil}><fieldset disabled={!canWrite || busy || loading || !loaded}>
         <legend>{farmName}에 연결할 지역 자료</legend>
@@ -102,6 +102,6 @@ export function FarmSoil({ farmId, farmName }: { farmId: string; farmName: strin
         <label className="checkbox"><input type="checkbox" name="confirmed" required />두 파일이 ‘{farmName}’이 속한 지역의 자료이며, 저장하면 이 밭의 기존 토양 참고 자료가 교체됨을 확인했어요.</label>
         <button type="submit">토양 참고 자료 저장</button>
       </fieldset></form>
-    </details>
+    </details>}
   </section>;
 }

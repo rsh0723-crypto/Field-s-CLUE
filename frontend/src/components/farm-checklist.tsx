@@ -7,7 +7,8 @@ import { useCanWrite } from "@/components/demo-access";
 type Status = "pending" | "done" | "later" | "unsure";
 type Task = {
   id: string; code: string; title: string; status: Status; version: number;
-  evidence: { source: string; field: string; sick_key: string; text: string };
+  evidence: { source: string; field: string; sick_key: string; text: string;
+    source_mode?: string; imported_at_kst?: string; collected_at_kst?: string };
   forecast_evidence: { time_kst: string; precipitation_type: string; precipitation_raw: string }[];
 };
 type Checklist = {
@@ -122,21 +123,25 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
     {error && <p role="alert">{error}</p>}
     <div className="status-buttons">
       <button type="button" disabled={busy || loading} onClick={() => void load()}>점검표 새로고침</button>
-      <button type="button" disabled={!canWrite || busy || loading || !doc} onClick={() => void refreshForecast()}>최신 예보로 갱신</button>
+      {canWrite && <button type="button" disabled={busy || loading || !doc} onClick={() => void refreshForecast()}>최신 예보로 갱신</button>}
     </div>
-    <p className="hint">처음 연결한 지역의 새 예보로 점검을 갱신해요. 처음 사용할 때는 아래에서 저장 자료를 한 번 가져와 주세요.</p>
-    {loading ? <p>점검표를 불러오는 중이에요.</p> : !doc ? <p>아직 점검표가 없어요. 아래에서 저장해 둔 자료를 가져와 주세요.</p> : <>
+    <p className="hint">{canWrite ? "처음 연결한 지역의 새 예보로 점검을 갱신해요. 처음 사용할 때는 아래에서 저장 자료를 한 번 가져와 주세요." : "저장된 점검표와 응답을 조회해요. 각 항목의 ‘점검 근거 보기’를 열어 원문을 확인하세요."}</p>
+    {loading ? <p>점검표를 불러오는 중이에요.</p> : !doc ? <p>{canWrite ? "아직 점검표가 없어요. 아래에서 저장해 둔 자료를 가져와 주세요." : "아직 데모 점검표가 준비되지 않았어요. 작업 기록과 지역 토양 정보를 먼저 둘러보세요."}</p> : <>
       <p>남은 점검 <strong>{doc.remaining}개</strong></p>
       <p className="hint">예보 발표: {time(doc.forecast.issued_at_kst)} (한국 시각)<br />예보 격자: {doc.forecast.nx}, {doc.forecast.ny} · 생성 당시 검사한 시각: {doc.forecast.selected_points}개</p>
-      {(doc.forecast.expired || doc.forecast.superseded) && <p className="notice">{doc.forecast.expired ? "예보 기간이 지났어요." : "발표 후 시간이 지났어요. 최신 예보가 있는지 확인해 주세요."} ‘최신 예보로 갱신’을 누르거나 새로운 예보 원본을 가져오세요. 이전 기록의 응답은 계속 저장할 수 있어요.</p>}
+      {(doc.forecast.expired || doc.forecast.superseded) && <p className="notice">{doc.forecast.expired ? "예보 기간이 지났어요." : "발표 후 시간이 지났어요."} {canWrite ? "‘최신 예보로 갱신’을 누르거나 새로운 예보 원본을 가져오세요. 이전 기록의 응답은 계속 저장할 수 있어요." : "아래 내용은 저장 당시의 점검 근거이며 현재 날씨를 보장하지 않아요."}</p>}
       {doc.forecast.collected_at_kst && <p className="hint">기상청 API 수집: {time(doc.forecast.collected_at_kst)} (한국 시각)</p>}
       <ul className="records">{doc.items.map((task) => <li key={task.id}><article>
         <h4>{task.title}</h4><p>현재 상태: <strong>{statuses[task.status]}</strong></p>
-        <div className="status-buttons" role="group" aria-label={`${task.title} 응답`}>
+        {canWrite && <div className="status-buttons" role="group" aria-label={`${task.title} 응답`}>
           {Object.entries(statuses).map(([value, label]) => <button type="button" key={value} disabled={!canWrite || busy || loading} aria-pressed={task.status === value} onClick={() => void respond(task, value as Status)}>{value === "pending" ? "미확인으로 되돌리기" : label}</button>)}
-        </div>
+        </div>}
         <details><summary>점검 근거 보기</summary>
           <p className="hint">{task.evidence.source} · 고추 탄저병 · {task.evidence.sick_key} · {task.evidence.field}</p>
+          {task.evidence.source_mode === "operator_file" && <p className="hint">이전에 확보한 본문을 가져온 자료예요. 원 수집 시각은 확인되지 않았어요.
+            {task.evidence.imported_at_kst && <> 가져온 시각: {time(task.evidence.imported_at_kst)} (한국 시각)</>}
+          </p>}
+          {task.evidence.source_mode === "ncpms_api" && task.evidence.collected_at_kst && <p className="hint">NCPMS API 수집: {time(task.evidence.collected_at_kst)} (한국 시각)</p>}
           <p className="record-note">{task.evidence.text}</p>
           {task.forecast_evidence.map((point) => <p key={point.time_kst} className="hint">{time(point.time_kst)} · 강수형태 {point.precipitation_type} · 강수량 원문 {point.precipitation_raw}</p>)}
         </details>
@@ -145,7 +150,7 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
       </article></li>)}</ul>
       <p className="hint">기본 점검의 완료는 직접 초기화할 때까지 유지해요. 비 관련 점검은 예보 발표별로 새로 생성될 수 있어요. 제공되지 않은 시간의 강수와 병 발생 여부는 판단하지 않아요.</p>
     </>}
-    <details className="import-panel"><summary>저장한 자료로 점검표 만들기</summary>
+    {canWrite && <details className="import-panel"><summary>저장한 자료로 점검표 만들기</summary>
       <p className="hint">기존 data 폴더의 원본 JSON을 선택하세요. CSV·API 키·.env는 올리지 마세요. 원본 파일은 수정하지 않으며 필요한 근거와 예보 요약만 DB에 저장해요.</p>
       <form onSubmit={importSources}><fieldset disabled={!canWrite || busy || loading}><legend>이 밭에 자료 연결</legend>
         <label>NCPMS 상세 JSON<input type="file" name="ncpms" accept=".json" required /></label>
@@ -157,6 +162,6 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
         <label className="checkbox"><input type="checkbox" name="confirmed" required />선택한 자료의 격자와 기존 응답이 ‘{farmName}’의 자료임을 확인했어요.</label>
         <button type="submit">자료 가져와 점검표 만들기</button>
       </fieldset></form>
-    </details>
+    </details>}
   </section>;
 }

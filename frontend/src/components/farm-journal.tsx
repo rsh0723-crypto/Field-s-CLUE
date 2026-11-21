@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { FarmSoil } from "@/components/farm-soil";
 import { FarmChecklist } from "@/components/farm-checklist";
 import { FarmAlertInbox } from "@/components/farm-alert-inbox";
@@ -20,6 +20,10 @@ function today() {
 
 export function FarmJournal() {
   const canWrite = useCanWrite();
+  const sectionId = useId();
+  const recordId = `${sectionId}-records`;
+  const checklistId = `${sectionId}-checklist`;
+  const soilId = `${sectionId}-soil`;
   const [farms, setFarms] = useState<Farm[]>([]);
   const [selected, setSelected] = useState("");
   const [records, setRecords] = useState<RecordItem[]>([]);
@@ -28,17 +32,13 @@ export function FarmJournal() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const generation = useRef(0);
-  const loadFarms = useCallback(async () => {
-    await api<Farm[]>("/farms").then(
-      (next) => setFarms(next),
-      (e: Error) => setError(e.message),
-    ).finally(() => setLoading(false));
-  }, []);
-  useEffect(() => { void loadFarms(); }, [loadFarms]);
-
-  async function selectFarm(id: string) {
+  const selectFarm = useCallback(async (id: string) => {
     const request = ++generation.current;
     setSelected(id); setRecords([]); setError(""); setMessage("");
+    try {
+      if (id) sessionStorage.setItem("fields-clue-selected-farm", id);
+      else sessionStorage.removeItem("fields-clue-selected-farm");
+    } catch { /* Selection still works without browser storage. */ }
     if (!id) { setLoading(false); return; }
     setLoading(true);
     try {
@@ -46,7 +46,22 @@ export function FarmJournal() {
       if (request === generation.current) setRecords(next);
     } catch (e) { if (request === generation.current) setError((e as Error).message); }
     finally { if (request === generation.current) setLoading(false); }
-  }
+  }, []);
+
+  const loadFarms = useCallback(() => api<Farm[]>("/farms").then(
+    (next) => {
+      setFarms(next);
+      let previous = "";
+      try { previous = sessionStorage.getItem("fields-clue-selected-farm") || ""; }
+      catch { /* A fresh selection is available below. */ }
+      const initial = next.some((farm) => farm.id === previous) ? previous
+        : !canWrite && next.length === 1 ? next[0].id : "";
+      return selectFarm(initial);
+    },
+  ).catch((error: Error) => {
+      setError((error as Error).message); setLoading(false);
+  }), [canWrite, selectFarm]);
+  useEffect(() => { void loadFarms(); }, [loadFarms]);
 
   async function addFarm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,12 +100,22 @@ export function FarmJournal() {
     finally { setBusy(false); }
   }
 
+  const recordList = <section id={recordId} tabIndex={-1} className="demo-section" aria-labelledby={`${recordId}-title`}>
+    <h3 id={`${recordId}-title`}>저장한 작업 기록</h3>
+    {!records.length && !error && <p className="hint">{canWrite ? "아직 기록이 없어요. 첫 기록을 남겨 보세요." : "아직 시연용 작업 기록이 준비되지 않았어요."}</p>}
+    <ul className="records">{records.map((item) => <li key={item.id}>
+      <article><p className="hint">{item.recorded_on} · {kinds[item.kind]}</p><p className="record-note">{item.notes}</p><p>현재 상태: <strong>{statuses[item.status]}</strong></p>
+        {canWrite && <div className="status-buttons" role="group" aria-label="작업 상태 변경">{Object.entries(statuses).map(([value, text]) => <button type="button" key={value} disabled={busy} aria-pressed={item.status === value} onClick={() => void updateStatus(item, value as Status)}>{text}</button>)}</div>}
+      </article>
+    </li>)}</ul>
+  </section>;
+
   return <section className="journal" aria-labelledby="journal-title">
-    <h2 id="journal-title">내 밭과 일상 기록</h2>
+    <h2 id="journal-title">{canWrite ? "내 밭과 일상 기록" : "기록과 근거 둘러보기"}</h2>
     <p className="hint">공용 데모입니다. 실제 개인정보 대신 시험용 밭과 기록을 사용해 주세요.</p>
     <p role="status" aria-live="polite">{message}</p>
-    {error && <div role="alert"><p>{error}</p><button type="button" disabled={busy || loading} onClick={() => { void loadFarms(); void selectFarm(selected); }}>다시 불러오기</button></div>}
-    <form onSubmit={addFarm}>
+    {error && <div role="alert"><p>{error}</p><button type="button" disabled={busy || loading} onClick={() => { setLoading(true); void loadFarms(); }}>다시 불러오기</button></div>}
+    {canWrite && <form onSubmit={addFarm}>
       <fieldset disabled={busy || !canWrite}><legend>밭 등록</legend>
         <label>밭 이름<input name="name" required maxLength={80} placeholder="예: 시험용 고추밭" /></label>
         <p className="hint">작물: 고추</p>
@@ -98,31 +123,40 @@ export function FarmJournal() {
         <label className="checkbox"><input type="checkbox" name="repeat_cropping" />같은 밭에서 고추를 연작하고 있어요</label>
         <button type="submit">밭 등록하기</button>
       </fieldset>
-    </form>
-    <label>기록할 밭<select aria-label="기록할 밭" value={selected} disabled={busy} onChange={(e) => void selectFarm(e.target.value)}>
+    </form>}
+    <label>{canWrite ? "기록할 밭" : "둘러볼 밭"}<select value={selected} disabled={busy} onChange={(e) => void selectFarm(e.target.value)}>
       <option value="">밭을 선택해 주세요</option>
       {farms.map((farm) => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
     </select></label>
     {loading && <p>불러오는 중이에요.</p>}
+    {!canWrite && !loading && !farms.length && !error && <p role="status">데모 밭을 준비 중이에요. 관리자가 자료를 등록하면 여기에서 둘러볼 수 있어요.</p>}
+    {!canWrite && !loading && farms.length > 1 && !selected && <p>위에서 체험할 밭을 선택해 주세요. 선택한 밭의 기록과 근거를 순서대로 확인할 수 있어요.</p>}
     {selected && !loading && <>
-      <FarmLocation key={`location-${selected}`} farmId={selected} />
-      <FarmAlertInbox key={`alerts-${selected}`} farmId={selected} />
-      <FarmChecklist key={selected} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} />
-      <FarmSoil key={`soil-${selected}`} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} />
-      <form onSubmit={addRecord}><fieldset disabled={busy || !canWrite}><legend>일상 기록</legend>
+      {!canWrite && <nav className="demo-guide" aria-label="데모 체험 순서">
+        <h3>세 단계로 살펴보세요</h3>
+        <p className="hint">저장된 자료를 둘러보는 체험입니다. 기록과 점검 응답은 변경되지 않아요.</p>
+        <ol className="demo-steps">
+          <li><a href={`#${recordId}`}>1. 작업 기록 보기</a><p>밭에 남긴 작업과 관찰 내용을 읽어요.</p></li>
+          <li><a href={`#${checklistId}`}>2. 점검 근거 확인</a><p>‘점검 근거 보기’를 열어 출처와 예보 시점을 확인해요.</p></li>
+          <li><a href={`#${soilId}`}>3. 지역 토양 살펴보기</a><p>지역 통계와 밭의 실제 상태를 구분해요.</p></li>
+        </ol>
+      </nav>}
+      {!canWrite && recordList}
+      {canWrite && <><FarmLocation key={`location-${selected}`} farmId={selected} />
+        <FarmAlertInbox key={`alerts-${selected}`} farmId={selected} /></>}
+      <div id={checklistId} tabIndex={-1} className="demo-section"><FarmChecklist key={selected} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} /></div>
+      <div id={soilId} tabIndex={-1} className="demo-section"><FarmSoil key={`soil-${selected}`} farmId={selected} farmName={farms.find((farm) => farm.id === selected)?.name || "선택한 밭"} /></div>
+      {!canWrite && <details className="demo-extra"><summary>예보 격자와 알림함 더보기</summary>
+        <FarmLocation key={`location-${selected}`} farmId={selected} />
+        <FarmAlertInbox key={`alerts-${selected}`} farmId={selected} />
+      </details>}
+      {canWrite && <><form onSubmit={addRecord}><fieldset disabled={busy}><legend>일상 기록</legend>
         <label>날짜<input type="date" name="recorded_on" defaultValue={today()} required /></label>
         <label>작업 종류<select name="kind">{Object.entries(kinds).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         <label>기록 내용<textarea name="notes" required maxLength={2000} rows={3} placeholder="오늘 확인하거나 한 일을 적어 주세요." /></label>
         <label>작업 상태<select name="status" defaultValue="unknown">{Object.entries(statuses).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         <button type="submit">기록 저장하기</button>
-      </fieldset></form>
-      <h3>저장한 기록</h3>
-      {!records.length && <p className="hint">아직 기록이 없어요. 첫 기록을 남겨 보세요.</p>}
-      <ul className="records">{records.map((item) => <li key={item.id}>
-        <article><p className="hint">{item.recorded_on} · {kinds[item.kind]}</p><p className="record-note">{item.notes}</p><p>현재 상태: <strong>{statuses[item.status]}</strong></p>
-          <div className="status-buttons" role="group" aria-label="작업 상태 변경">{Object.entries(statuses).map(([value, text]) => <button type="button" key={value} disabled={busy || !canWrite} aria-pressed={item.status === value} onClick={() => void updateStatus(item, value as Status)}>{text}</button>)}</div>
-        </article>
-      </li>)}</ul>
+      </fieldset></form>{recordList}</>}
     </>}
   </section>;
 }

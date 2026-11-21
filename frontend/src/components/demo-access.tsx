@@ -85,16 +85,26 @@ export function DemoAccess({ children }: { children: ReactNode }) {
     }
   }
 
-  if (!session) return <section aria-label="데모 로그인">
+  const loginForm = <form onSubmit={login}><fieldset disabled={busy}><legend>접속 계정</legend>
+    <label>계정 종류<select name="role" defaultValue={session?.reviewer_login_enabled ? "reviewer" : "admin"}>
+      {session?.reviewer_login_enabled && <option value="reviewer">심사자 · 읽기 전용</option>}
+      <option value="admin">관리자</option>
+    </select></label>
+    <label>비밀번호<input name="password" type="password" required maxLength={256}
+      autoComplete="current-password" /></label>
+    <button type="submit">{busy ? "로그인 중" : "로그인"}</button>
+  </fieldset></form>;
+
+  if (!session) return <section id="demo-access" aria-label="데모 로그인">
     {error ? <><p role="alert">{error}</p><button onClick={() => {
       setError(""); setAttempt((value) => value + 1);
     }}>로그인 연결 다시 확인</button></> : <p role="status">로그인 상태를 확인하는 중이에요.</p>}
   </section>;
 
-  if (!session.enabled) return <WriteContext.Provider value={true}>{children}</WriteContext.Provider>;
+  if (!session.enabled) return <div id="demo-access"><WriteContext.Provider value={true}>{children}</WriteContext.Provider></div>;
 
   return <>
-    <section aria-label="데모 로그인" className="demo-access">
+    <section id="demo-access" aria-label="데모 로그인" className="demo-access">
       {error && <p role="alert">{error}</p>}
       {session.role ? <>
         <p><strong>{session.role === "admin" ? "관리자" : "심사자 · 읽기 전용"}</strong>으로 접속했어요.</p>
@@ -108,15 +118,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
             {busy ? "접속 중" : "읽기 전용으로 체험하기"}
           </button>
         </> : <p>전달받은 심사용 비밀번호로 로그인하세요. 심사자 계정은 읽기 전용입니다.</p>}
-        <form onSubmit={login}><fieldset disabled={busy}><legend>접속 계정</legend>
-          <label>계정 종류<select name="role" defaultValue={session.reviewer_login_enabled ? "reviewer" : "admin"}>
-            {session.reviewer_login_enabled && <option value="reviewer">심사자 · 읽기 전용</option>}
-            <option value="admin">관리자</option>
-          </select></label>
-          <label>비밀번호<input name="password" type="password" required maxLength={256}
-            autoComplete="current-password" /></label>
-          <button type="submit">{busy ? "로그인 중" : "로그인"}</button>
-        </fieldset></form>
+        {session.public_review_enabled ? <details className="demo-extra"><summary>관리자 로그인</summary>{loginForm}</details> : loginForm}
       </>}
     </section>
     {session.role && <WriteContext.Provider value={session.role === "admin"}>{children}</WriteContext.Provider>}
