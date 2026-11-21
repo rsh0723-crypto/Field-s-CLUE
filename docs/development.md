@@ -568,6 +568,24 @@ py -3 -m uv run --project backend pytest backend/tests/test_record_dates.py
 고정 기준일 표 시험, 한국 자정 전후 UTC 시각, 월·연 경계, 윤년 366일에 대한 N일 전 계산,
 모호·잘못된 입력의 날짜 미생성을 검사한다. 추가 의존성과 마이그레이션은 없다.
 
+## WP14 자유 기록 초안
+
+일상 기록 한 문장(말로 적기·직접 입력)을 작업 종류·날짜 **초안**으로 나누고, 사용자가 확인해야 `records`에 저장한다.
+규칙만 사용하며 LLM을 호출하지 않는다(`mode: "rules"`). LLM 구조화는 B2 기준으로 후속 검토한다.
+
+- `POST /farms/{farm_id}/record-drafts` `{text, kind?, recorded_on?}` → 초안. **저장하지 않는다.**
+  - 날짜: WP13 `interpret_record_date`, 기준일은 서버의 한국 날짜. 기간·해석 불가면 `question_kind: "date"`.
+  - 작업 종류: 키워드 규칙(물주기·비료·방제·증상 관찰). 해당 없음이나 둘 이상이면 추측하지 않고 `question_kind: "kind"`.
+  - 질문은 한 번에 하나다. 화면은 사용자가 고른 `kind`·`recorded_on`을 같은 문장과 다시 보낸다.
+  - 원문은 기록 메모에 그대로 둔다. 약제명을 추출·추천·보정하거나 희석배수를 만들지 않는다.
+- `POST /farms/{farm_id}/record-drafts/confirm` `{draft_token, confirmed: true}` → 기록 생성(201). 서명된 초안만 받고,
+  다른 밭 토큰은 404, 위조·만료된 서버 키는 422다. 같은 초안을 다시 보내면 같은 기록을 돌려준다.
+- 입력 오류 응답에는 원문을 되돌려 주지 않는다. 서버 재시작 시 서명 키가 바뀌어 기존 초안은 다시 만들어야 한다.
+- 공용 데모에서는 관리자만 호출할 수 있다(POST).
+
+```powershell
+py -3 -m uv run --project backend pytest backend/tests/test_record_drafts.py
+
 ## 밭 구역 배치 (My Farm 꾸미기)
 
 My Farm의 '밭 꾸미기'에서 사용자가 그린 **사각형 구역 배치**를 버전으로 저장한다.
