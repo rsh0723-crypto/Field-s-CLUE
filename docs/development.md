@@ -586,3 +586,20 @@ py -3 -m uv run --project backend pytest backend/tests/test_record_dates.py
 ```powershell
 py -3 -m uv run --project backend pytest backend/tests/test_record_drafts.py
 ```
+
+## 밭 구역 배치 (My Farm 꾸미기)
+
+My Farm의 '밭 꾸미기'에서 사용자가 그린 **사각형 구역 배치**를 버전으로 저장한다.
+사용자의 꾸미기 그림이며 실제 필지·면적·정식 기록이 아니고, 위험 규칙에 쓰지 않는다. 캐릭터 꾸미기는 기기에만 저장한다.
+
+- `GET /farms/{farm_id}/layout` → 최신 배치 또는 `null`.
+- `POST /farms/{farm_id}/layout` `{base_version, columns, rows, zones: [{crop, x, y, w, h}]}` → 새 버전(201).
+  - 저장할 때마다 새 버전을 **추가**하고 이전 버전은 고치지 않는다(구조 변경 이력).
+  - `base_version`이 최신 버전과 다르면 409. 처음 저장은 `base_version: 0`.
+  - 밭은 최대 64×64 칸, 구역은 최대 40개이며 밭 밖으로 나갈 수 없다.
+  - `crop`은 화면의 작물 목록 코드(`pepper`, `eggplant`, `napa` 등)다. 새 꾸미기 작물은 백엔드 변경 없이 추가한다. MVP 분석은 고추만 한다.
+- 마이그레이션 `0012_farm_layouts`(테이블 1개 추가). 운영 DB 적용은 사람이 한다.
+
+```powershell
+py -3 -m uv run --project backend pytest backend/tests/test_farm_layout.py
+```
