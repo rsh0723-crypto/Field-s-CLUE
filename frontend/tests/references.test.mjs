@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { groupBySource } from "../src/lib/references.ts";
 
 const source = (id) => ({
-  id, title: id, url: `https://agri.test.kr/${id}`, publisher: "합성", license: "합성",
+  id, title: id, url: `https://agri.test.kr/${id}`, browsable: true, publisher: "합성", license: "합성",
   license_status: "unconfirmed", acquisition: "saved_copy", acquisition_note: "합성",
   collected_at: null, source_date: null, loaded_at: "2026-11-21T03:00:00+00:00",
 });
