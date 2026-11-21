@@ -1,6 +1,6 @@
 import io
 import json
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -238,3 +238,83 @@ def test_cli_missing_key_safe_failure(prepared, monkeypatch, capsys):
     error = capsys.readouterr().err
     assert "NCPMS_OPENAPI_KEY" in error and KEY not in error
     assert counts(engine) == [0, 0, 0]
+
+
+def test_file_evidence_without_ncpms_key_and_refresh_keeps_provenance(
+    prepared, monkeypatch, tmp_path,
+):
+    from datetime import timedelta
+
+    from pydantic import SecretStr
+
+    from app import refresh
+
+    client, fid, engine = prepared
+    calls = fake_sources(monkeypatch)
+    path = tmp_path / "detail.json"
+    path.write_text(json.dumps(sources()["ncpms"]), encoding="utf-8-sig")
+    assert setup.initial_checklist(engine, fid, "", KEY, NOW, path) == "created"
+    assert calls == ["forecast"]  # No NCPMS network request, including failed fallback requests.
+    base = f"/farms/{fid}/checklists"
+    doc = client.get(base + "/latest").json()
+    evidence = doc["items"][0]["evidence"]
+    assert evidence["source_mode"] == "operator_file"
+    assert evidence["source_collected_at"] == "unknown"
+    assert evidence["imported_at_kst"] == NOW.isoformat()
+    assert "collected_at_kst" not in evidence
+    monkeypatch.setattr(checklists, "utc_now", lambda: NOW + timedelta(hours=4))
+    client.app.state.settings.forecast_api_key = SecretStr(KEY)
+    monkeypatch.setattr(refresh, "fetch_forecast", lambda key, nx, ny, issued:
+                        sources(True, issued.strftime("%H%M"))["forecast"])
+    updated = client.post(base + "/refresh", json={"batch_id": doc["id"]})
+    assert updated.status_code == 200
+    assert updated.json()["refresh_result"] == "updated"
+    assert updated.json()["items"][0]["evidence"] == evidence
+
+
+@pytest.mark.parametrize("problem", ["missing", "json", "crop", "empty", "large"])
+def test_file_failure_makes_no_requests_and_no_writes(prepared, monkeypatch, tmp_path, problem):
+    _, fid, engine = prepared
+    calls = fake_sources(monkeypatch)
+    path = tmp_path / "detail.json"
+    data = sources()["ncpms"]
+    if problem == "crop":
+        data["service"]["cropName"] = "다른 작물"
+    if problem == "empty":
+        data["service"]["symptoms"] = ""
+    if problem != "missing":
+        path.write_text(json.dumps(data), encoding="utf-8")
+    if problem == "json":
+        path.write_text("not JSON", encoding="utf-8")
+    if problem == "large":
+        path.write_bytes(b" " * (setup.MAX_BYTES + 1))
+    with pytest.raises(setup.SetupError):
+        setup.initial_checklist(engine, fid, "", KEY, NOW, path)
+    assert calls == []
+    assert counts(engine) == [0, 0, 0]
+
+
+def test_cli_file_mode_and_no_unneeded_file_read(prepared, monkeypatch, capsys, tmp_path):
+    _, fid, engine = prepared
+    fake_sources(monkeypatch)
+    path = tmp_path / "detail.json"
+    path.write_text(json.dumps(sources()["ncpms"]), encoding="utf-8")
+    monkeypatch.setenv("NCPMS_OPENAPI_KEY", "")
+    monkeypatch.setenv("ShortTerm_Forecast_OPENAPI_KEY", KEY)
+    assert setup.main(["--farm-id", fid, "--ncpms-file", str(path)]) == 0
+    assert "점검표를 저장" in capsys.readouterr().out
+    path.unlink()
+    assert setup.main(["--farm-id", fid, "--ncpms-file", str(path)]) == 0
+    assert "이미 점검표" in capsys.readouterr().out
+    assert counts(engine) == [1, 3, 3]
+
+
+def test_ncpms_404_suggests_file_without_credentials(monkeypatch):
+    class Opener:
+        def open(self, request, timeout):
+            raise HTTPError(request.full_url, 404, KEY, {}, None)
+
+    monkeypatch.setattr(setup, "build_opener", lambda *args: Opener())
+    with pytest.raises(setup.SetupError, match="--ncpms-file") as error:
+        setup.fetch_ncpms(KEY)
+    assert "404" in str(error.value) and KEY not in str(error.value)

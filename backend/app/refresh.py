@@ -64,6 +64,7 @@ def refresh(farm_id: UUID, body: RefreshInput, request: Request):
         source = batch.payload
         nx, ny = source["forecast"]["nx"], source["forecast"]["ny"]
         texts = {i["evidence"]["field"]: i["evidence"]["text"] for i in source["items"]}
+        stored_evidence = {i["evidence"]["field"]: i["evidence"] for i in source["items"]}
     key = request.app.state.settings.forecast_api_key.get_secret_value().strip()
     if not key:
         raise HTTPException(
@@ -111,6 +112,8 @@ def refresh(farm_id: UUID, body: RefreshInput, request: Request):
             if current.id != str(body.batch_id):
                 raise HTTPException(409, "다른 작업에서 점검표가 변경됐어요. 새로고침해 주세요.")
         payload["forecast"].update(source="kma_api", collected_at_kst=stamp(checklists.utc_now()))
+        for item in payload["items"]:
+            item["evidence"] = stored_evidence[item["evidence"]["field"]].copy()
         result = persist_generated(engine, farm_id, payload, release, now.astimezone(UTC))
         return result | {"refresh_result": "updated"}
     finally:
