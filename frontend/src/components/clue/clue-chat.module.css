@@ -24,3 +24,16 @@
 .ask input:focus { outline: none; }
 .ask:focus-within { outline: 3px solid #a26a25; outline-offset: 2px; }
 .send { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.modes button { min-height: 44px; border-radius: 12px; font-weight: 700; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--line); }
+.modes button[aria-pressed="true"] { background: var(--leaf); color: #fff; border-color: var(--leaf); }
+.answerHead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sentence { margin: 0 0 6px; }
+.sentence:last-child { margin-bottom: 0; }
+.cite { margin-left: 2px; font-size: 11px; }
+.cite a { color: var(--info); text-decoration: none; font-weight: 700; }
+.lookup { color: var(--info); font-weight: 700; }
+.evidence summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.evidence ol { margin: 8px 0 0; padding-left: 0; list-style: none; display: grid; gap: 12px; }
+.evidence li { border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
+.evidence blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line); white-space: pre-wrap; }

@@ -67,6 +67,7 @@ NCPMS 점검표 본문은 HTML 태그를 제거한 텍스트이며 원 수집 �
 }
 ```
 
+`crop`·`topic`은 `app/knowledge/scopes.py`의 활성 분석 범위여야 한다(현재 고추·탄저병).
 `acquisition`: `saved_copy`(이전 확보본), `web_capture`, `file_download`, `api_response`.
 `collected_at`은 시간대가 있어야 하며 모르면 `null`. MVP 범위 밖 작물·병은 거부한다.
 
