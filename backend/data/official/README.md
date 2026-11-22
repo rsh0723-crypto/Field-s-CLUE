@@ -1,0 +1,40 @@
+# 공식 원문 적재 파일 (고른 문단만)
+
+원본 파일(NCPMS 상세 JSON, D4 CSV, 코드북 등)은 저장소에 넣지 않는다. 여기에는 원본에서
+**고추 범위의 문단만 골라 출처와 함께 옮긴 적재 파일**만 둔다. 형식과 규칙은
+[공식 원문 적재](../../../docs/official-passages.md)를 따른다.
+
+| 파일 | 출처 | 범위 | 문단 | 이용 조건 |
+| --- | --- | --- | --- | --- |
+| `ncpms-pepper-anthracnose.json` | 농촌진흥청 NCPMS 병 상세(SVC05, sickKey D00000195) | 고추 · 탄저병(분석) | 12 (증상·발생생태·방제방법) | 사용자 확인(2026-11-22): 대회 시연 용도 이용. 이용약관 원문은 대조하지 않음 |
+| `d4-pepper-anthracnose.json` | 농림수산식품교육문화정보원 병해충 정보(공공데이터포털 15122567, 2023-09-11) | 고추 · 탄저병(분석) | 2 (정렬번호 48) | 공공누리 제1유형(출처표시) · CC BY |
+| `d4-pepper-phytophthora-blight.json` | 같은 D4 파일 | 고추 · 역병(**비교 대상**) | 4 (정렬번호 14·21) | 공공누리 제1유형(출처표시) · CC BY |
+
+D4 파일에는 작물 열이 없다. 본문에 "고추"가 적힌 행만 옮겼고, 같은 병명이라도 다른 작물 행
+(탄저병 3행, 역병 3행)은 제외했다. 역병은 판단 대상이 아니라 **탄저병과 비교하는 원문**이다.
+
+## 다시 만들기 (원본이 있는 PC)
+
+```powershell
+py -3 -m uv run --project backend python -m app.knowledge.official_passages extract-ncpms <원본폴더>\ncpms-pepper-anthracnose-detail.json --license "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조" --out backend\data\official\ncpms-pepper-anthracnose.json
+py -3 -m uv run --project backend python -m app.knowledge.official_passages extract-d4 "<원본폴더>\농림수산식품교육문화정보원_병해충 정보_20230911.csv" --topic 탄저병 --out backend\data\official\d4-pepper-anthracnose.json
+py -3 -m uv run --project backend python -m app.knowledge.official_passages extract-d4 "<원본폴더>\농림수산식품교육문화정보원_병해충 정보_20230911.csv" --topic 역병 --out backend\data\official\d4-pepper-phytophthora-blight.json
+```
+
+같은 결과인지 확인: `$env:FIELDS_CLUE_DATA_DIR="<원본폴더>"; py -3 -m uv run --project backend pytest backend/tests/test_official_data.py`
+
+## Render Shell 적재 (`backend` 디렉터리)
+
+```bash
+uv run --no-sync alembic upgrade head
+uv run --no-sync python -m app.knowledge.official_passages load data/official/ncpms-pepper-anthracnose.json
+uv run --no-sync python -m app.knowledge.official_passages load data/official/d4-pepper-anthracnose.json
+uv run --no-sync python -m app.knowledge.official_passages load data/official/d4-pepper-phytophthora-blight.json
+uv run --no-sync python -m app.knowledge.official_passages list
+```
+
+`list`에서 예전 점검표에서 옮긴 2문단 출처(`NCPMS-D00000195-…`, 문단 2개)를 찾아 숨긴다. 삭제하지 않는다.
+
+```bash
+uv run --no-sync python -m app.knowledge.official_passages retire <예전 출처 ID> --reason "NCPMS 원본 12문단으로 대체"
+```

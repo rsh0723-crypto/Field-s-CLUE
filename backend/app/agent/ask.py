@@ -28,7 +28,7 @@ from app.demo_registry import is_seeded, seeded
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL, public_source_url
 from app.knowledge.models import entities, passages, relations, sources
 from app.knowledge.official_passages import API_ENDPOINTS, search_references
-from app.knowledge.scopes import Scope, enabled_crops, scopes_for_crop
+from app.knowledge.scopes import Scope, comparisons_for, enabled_crops, scopes_for_crop
 from app.models import Farm, Record
 
 Intent = Literal[
@@ -197,17 +197,25 @@ def _stem_query(terms: list[str]) -> str:
 def gather(session: Session, farm_id: str, scope: Scope, route: Route) -> list[Evidence]:
     found: list[Evidence] = []
     if "official_passages" in route.tools:
-        result = search_references(
-            session.connection(), _stem_query(route.search_terms), limit=4,
-            crop=scope.crop, topic=scope.topic,
-        )
-        for item in result["results"]:
+        query = _stem_query(route.search_terms)
+        # The analysed disease first; look-alikes only as labelled comparison text.
+        hits = []
+        for topic_scope in (scope, *comparisons_for(scope)):
+            result = search_references(
+                session.connection(), query, limit=4,
+                crop=topic_scope.crop, topic=topic_scope.topic,
+            )
+            hits += [(item, topic_scope) for item in result["results"]]
+        hits.sort(key=lambda hit: (hit[1].role != "analysis", -hit[0]["score"]))
+        for item, topic_scope in hits[:5]:
             src = item["source"]
+            label = "" if topic_scope.role == "analysis" else f"비교 대상 · {topic_scope.topic} · "
             found.append(Evidence(
-                "official_passage", src["title"], item["text"], item["locator"],
+                "official_passage", label + src["title"], item["text"], item["locator"],
                 src["url"], src["url"] not in API_ENDPOINTS, False, False,
                 {"publisher": src["publisher"], "collected_at": src["collected_at"],
-                 "source_date": src["source_date"], "license_status": src["license_status"]},
+                 "source_date": src["source_date"], "license_status": src["license_status"],
+                 "topic": topic_scope.topic},
             ))
     if "knowledge_graph" in route.tools:
         found += reviewed_knowledge(session, scope)
