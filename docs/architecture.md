@@ -1,6 +1,7 @@
 # 시스템 구조
 
 목표 구조·최종 파이프라인·데이터 계약 초안은 [target-architecture.md](target-architecture.md)에 있다.
+역할 원칙: 사실은 API·공식 원문, 판단은 관계표(지식 그래프)·규칙 엔진, LLM은 설명만 한다([0003](decisions/0003-facts-judgment-explanation.md)). 남은 일은 [next-steps.md](next-steps.md).
 
 ## 예정 파이프라인
 Capacitor 앱(Next.js 정적 출력) → FastAPI → 외부 데이터 수집·조건 계산·지침 적재
