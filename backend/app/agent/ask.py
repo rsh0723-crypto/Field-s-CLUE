@@ -1,0 +1,417 @@
+"""Free questions: an LLM (or bounded rules) routes a question to tools; answers cite tool results.
+
+Flow: question → route (intent, tools, search terms) → server runs only the chosen tools
+→ answer sentences that each cite evidence returned by those tools → server validation.
+
+Boundaries kept here, not in prompts alone:
+- Pesticide names, dilution and spray intervals are never generated. Those questions get a fixed
+  answer with the official registry link.
+- Disease names are never confirmed. Diagnosis questions get a fixed answer plus reference text.
+- Every answer sentence must cite evidence the tools returned; otherwise the server falls back
+  to quoting the evidence itself. No evidence means "근거 없음".
+- The model sees the redacted question and evidence text only: no farm name, coordinates or
+  free-text farm records.
+"""
+
+import re
+from dataclasses import dataclass, field
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.agent import tools
+from app.agent.provider import ProviderError, responses_json
+from app.checklists import aware
+from app.demo_registry import is_seeded, seeded
+from app.knowledge.actions import PESTICIDE_LOOKUP_URL, public_source_url
+from app.knowledge.models import entities, passages, relations, sources
+from app.knowledge.official_passages import API_ENDPOINTS, search_references
+from app.knowledge.scopes import Scope, enabled_crops, scopes_for_crop
+from app.models import Farm, Record
+
+Intent = Literal[
+    "disease_info", "prevention", "weather", "records",
+    "diagnosis_request", "pesticide_request", "out_of_scope",
+]
+Tool = Literal["official_passages", "knowledge_graph", "weather", "records"]
+INTENTS: tuple[str, ...] = Intent.__args__
+TOOLS: tuple[str, ...] = Tool.__args__
+MAX_QUESTION = 300
+MAX_SENTENCES = 4
+MAX_SENTENCE_CHARS = 220
+# Crop words the service recognises but does not analyse yet (matches the farm crop list).
+KNOWN_CROPS = ("고추", "가지", "배추", "토마토", "오이", "상추", "옥수수")
+
+NOTICE = (
+    "공식 원문·검토된 지식·저장된 예보에서 찾은 근거로만 답해요. 병명을 확정하지 않고, "
+    "약제·희석배수·살포 간격은 안내하지 않아요. 공식 원문은 전문가 검토 전 참고 자료예요."
+)
+NOT_FOUND = "근거 없음: 저장된 공식 원문·지식·자료에서 이 질문의 근거를 찾지 못했어요."
+PESTICIDE_ANSWER = (
+    "약제 이름·희석배수·살포 간격은 안내하지 않아요. 고추 탄저병에 등록된 약제와 사용 기준은 "
+    "농약안전정보시스템과 제품 라벨에서 확인해 주세요."
+)
+DIAGNOSIS_ANSWER = (
+    "설명만으로 병명을 확정하지 않아요. 본 것을 날짜와 함께 기록으로 남기고, 의심되면 "
+    "농업기술센터에 확인을 요청해 주세요. 아래 공식 원문은 비교용 참고 자료예요."
+)
+
+RULES = {
+    "pesticide_request": re.compile(
+        r"농약|약제|살균제|희석|배액|몇\s*배|살포\s*간격|약\s*(을|를)?\s*(뭐|뭘|무엇|치|뿌|쳐|줘)|무슨\s*약"
+    ),
+    "diagnosis_request": re.compile(
+        r"무슨\s*병|어떤\s*병|병\s*(이야|인가|이에요|일까|맞)|진단|확진|걸린\s*(거|건)|탄저병\s*(맞|인가|이야)"
+    ),
+    "weather": re.compile(r"날씨|예보|강수|장마|비\s*(가|와|오|올|소식)"),
+    "records": re.compile(r"기록|작업\s*내역|언제\s*(했|했었)|지난\s*(번|작업)"),
+    "prevention": re.compile(r"예방|관리|막(으|는|을)|줄이|방제\s*방법|어떻게\s*해"),
+}
+FORBIDDEN = re.compile(
+    r"\d+\s*(배|ml|mL|㎖|cc|리터|g\b|그램)|희석|배액|살포\s*간격|\d+\s*일\s*(간격|마다)|확진|"
+    r"(탄저병|병)\s*(입니다|이에요|이네요|이\s*맞|으로\s*확인|이\s*확실)"
+)
+REDACT = (
+    re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),  # e-mail
+    re.compile(r"\d{2,3}[-\s]?\d{3,4}[-\s]?\d{4}"),  # phone number
+    re.compile(r"\d{1,3}\.\d{4,}"),  # coordinate-like decimals
+    re.compile(r"\d{6,}"),  # long identifiers
+)
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Route(_Strict):
+    intent: Intent
+    tools: list[Tool]
+    search_terms: list[str]
+
+
+class Sentence(_Strict):
+    text: str
+    cites: list[int]
+
+
+class Explanation(_Strict):
+    sentences: list[Sentence]
+
+
+class AskProvider(Protocol):
+    def route(self, payload: dict) -> object: ...
+    def explain(self, payload: dict) -> object: ...
+
+
+class OpenAIAskProvider:
+    def __init__(self, key: str, model: str):
+        self._key, self._model = key, model
+
+    def route(self, payload: dict) -> object:
+        return responses_json(
+            self._key, self._model,
+            "Classify a Korean farmer's question about the given crop and disease. Pick the "
+            "intent, up to 3 tools, and up to 6 short Korean noun search terms. Use "
+            "pesticide_request for any question about pesticide products, doses or intervals, "
+            "and diagnosis_request when the farmer asks what disease they have.",
+            payload, "ask_route", Route.model_json_schema(), max_output_tokens=200,
+        )
+
+    def explain(self, payload: dict) -> object:
+        return responses_json(
+            self._key, self._model,
+            "Answer in Korean in at most 4 short sentences using only the numbered evidence. "
+            "Every sentence must cite evidence numbers. Do not name pesticides, doses, dilution "
+            "or spray intervals. Do not say which disease the farm has. If the evidence does not "
+            "answer the question, return no sentences.",
+            payload, "ask_answer", Explanation.model_json_schema(), max_output_tokens=400,
+        )
+
+
+@dataclass
+class Evidence:
+    kind: str
+    title: str
+    text: str
+    locator: str = ""
+    url: str | None = None
+    browsable: bool = False
+    reviewed: bool = False
+    synthetic: bool = False
+    meta: dict = field(default_factory=dict)
+
+
+def redact(question: str) -> str:
+    text = question.strip()[:MAX_QUESTION]
+    for pattern in REDACT:
+        text = pattern.sub("[생략]", text)
+    return text
+
+
+def _terms(question: str) -> list[str]:
+    words = re.findall(r"[0-9A-Za-z가-힣]+", question)
+    return list(dict.fromkeys(word for word in words if len(word) >= 2))[:8]
+
+
+def rule_route(question: str, scope: Scope) -> Route:
+    other = [crop for crop in KNOWN_CROPS if crop in question and crop not in enabled_crops()]
+    if other and scope.crop not in question:
+        return Route(intent="out_of_scope", tools=[], search_terms=[])
+    for intent in ("pesticide_request", "diagnosis_request", "weather", "records", "prevention"):
+        if RULES[intent].search(question):
+            break
+    else:
+        intent = "disease_info"
+    chosen = {
+        "pesticide_request": [],
+        "diagnosis_request": ["official_passages"],
+        "weather": ["weather", "official_passages"],
+        "records": ["records"],
+        "prevention": ["official_passages", "knowledge_graph"],
+        "disease_info": ["official_passages", "knowledge_graph"],
+    }[intent]
+    return Route(intent=intent, tools=chosen, search_terms=_terms(question))
+
+
+def _clean_route(raw: object) -> Route:
+    route = Route.model_validate(raw)
+    terms = [t.strip()[:20] for t in route.search_terms if t.strip()][:6]
+    return Route(
+        intent=route.intent, tools=list(dict.fromkeys(route.tools))[:3], search_terms=terms
+    )
+
+
+def _stem_query(terms: list[str]) -> str:
+    # Korean words carry endings ("열매에", "비오면"). Add 2-3 character stems so the
+    # dependency-free token search can still match the passage text.
+    stems = []
+    for term in terms:
+        stems.append(term)
+        if len(term) >= 3:
+            stems += [term[:2], term[:3]]
+    return " ".join(dict.fromkeys(stems))
+
+
+def gather(session: Session, farm_id: str, scope: Scope, route: Route) -> list[Evidence]:
+    found: list[Evidence] = []
+    if "official_passages" in route.tools:
+        result = search_references(
+            session.connection(), _stem_query(route.search_terms), limit=4,
+            crop=scope.crop, topic=scope.topic,
+        )
+        for item in result["results"]:
+            src = item["source"]
+            found.append(Evidence(
+                "official_passage", src["title"], item["text"], item["locator"],
+                src["url"], src["url"] not in API_ENDPOINTS, False, False,
+                {"publisher": src["publisher"], "collected_at": src["collected_at"],
+                 "source_date": src["source_date"], "license_status": src["license_status"]},
+            ))
+    if "knowledge_graph" in route.tools:
+        found += reviewed_knowledge(session, scope)
+    if "weather" in route.tools:
+        context = tools.get_farm_context(session, farm_id)
+        summary = tools.get_weather_summary(session, context["grid"])
+        if summary["issued_at"]:
+            events = summary["events"][:5]
+            lines = [f"{e['start_at'][:16]} ~ {e['end_at'][:16]}" for e in events]
+            text = (
+                f"저장된 단기예보 발표 {summary['issued_at'][:16]} 기준 "
+                f"비 예보 구간 {len(events)}개"
+                + (": " + ", ".join(lines) if lines else "")
+            )
+            found.append(Evidence(
+                "weather", "기상청 단기예보 (저장본 · 공식 발병 예측 아님)", text,
+                meta={"issued_at": summary["issued_at"], "events": events},
+            ))
+    if "records" in route.tools:
+        synthetic = is_seeded(session.connection(), "farms", farm_id)
+        rows = session.scalars(
+            select(Record).where(Record.farm_id == farm_id)
+            .order_by(Record.recorded_on.desc(), Record.id.desc()).limit(5)
+        ).all()
+        for row in rows:
+            found.append(Evidence(
+                "record", "이 밭의 작업 기록" + (" (합성)" if synthetic else ""),
+                f"{row.recorded_on.isoformat()} · {row.kind} · 상태 {row.status}",
+                synthetic=synthetic, meta={"notes": row.notes},
+            ))
+    return found
+
+
+def reviewed_knowledge(session: Session, scope: Scope) -> list[Evidence]:
+    crop_id = tools.crop_scope(session, scope.crop)
+    if crop_id is None:
+        return []
+    subject = entities.alias("subject")
+    target = entities.alias("target")
+    rows = session.execute(
+        select(
+            relations.c.relation, relations.c.polarity, subject.c.label.label("subject"),
+            target.c.label.label("target"), passages.c.text, passages.c.locator, sources.c.url,
+            sources.c.title,
+        )
+        .join(subject, subject.c.id == relations.c.subject_id)
+        .join(target, target.c.id == relations.c.object_id)
+        .join(passages, passages.c.id == relations.c.passage_id)
+        .join(sources, sources.c.id == passages.c.source_id)
+        .where(
+            relations.c.scope_crop_id == crop_id,
+            relations.c.review_status == "reviewed",
+            relations.c.relation.in_(("has_clue", "distinguished_by", "risk_condition")),
+            ~seeded("kb_relations", relations.c.id),
+            ~seeded("kb_entities", relations.c.subject_id),
+            ~seeded("kb_entities", relations.c.object_id),
+            ~seeded("kb_passages", relations.c.passage_id),
+        )
+        .order_by(relations.c.id)
+        .limit(6)
+    ).mappings()
+    names = {"has_clue": "단서", "distinguished_by": "구분 질문", "risk_condition": "위험 조건"}
+    found = []
+    for row in rows:
+        url = public_source_url(row["url"])
+        found.append(Evidence(
+            "knowledge", f"검토된 지식 · {names[row['relation']]}",
+            f"{row['subject']} → {row['target']}: {row['text']}", row["locator"],
+            url, url is not None and row["url"] not in API_ENDPOINTS, True,
+        ))
+    return found
+
+
+def _sentences(text: str) -> list[str]:
+    parts = re.split(r"(?<=[다요\.])\s+", text.strip())
+    return [part.strip() for part in parts if part.strip()]
+
+
+def extractive(evidence: list[Evidence]) -> list[dict]:
+    answer = []
+    for index, item in enumerate(evidence):
+        if item.kind == "record":
+            continue
+        for sentence in _sentences(item.text)[:2]:
+            if len(answer) >= 3:
+                return answer
+            answer.append({"text": sentence[:MAX_SENTENCE_CHARS], "cites": [index]})
+    return answer
+
+
+def validate_explanation(raw: object, evidence_count: int) -> list[dict] | None:
+    try:
+        parsed = Explanation.model_validate(raw)
+    except ValidationError:
+        return None
+    sentences = parsed.sentences
+    if not sentences or len(sentences) > MAX_SENTENCES:
+        return None
+    answer = []
+    for sentence in sentences:
+        text = sentence.text.strip()
+        cites = list(dict.fromkeys(sentence.cites))
+        if (
+            not text or len(text) > MAX_SENTENCE_CHARS or not cites
+            or not all(0 <= c < evidence_count for c in cites) or FORBIDDEN.search(text)
+        ):
+            return None
+        answer.append({"text": text, "cites": cites})
+    return answer
+
+
+def answer_question(
+    session: Session, farm_id: str, question: str, provider: AskProvider | None
+) -> dict:
+    farm = session.get(Farm, farm_id)
+    scope = next(iter(scopes_for_crop(farm.crop if farm else None)), None)
+    base = {"notice": NOTICE, "pesticide_lookup_url": PESTICIDE_LOOKUP_URL}
+    if scope is None:
+        return base | _out_of_scope(None)
+    base["scope"] = {"crop": scope.crop, "topic": scope.topic}
+    clean = redact(question)
+    mode = "rules"
+    route = rule_route(clean, scope)
+    if provider is not None:
+        try:
+            route = _clean_route(provider.route({
+                "question": clean, "crop": scope.crop, "disease": scope.topic,
+                "intents": list(INTENTS), "tools": list(TOOLS),
+            }))
+            mode = "model"
+        except (ProviderError, ValidationError, ValueError, TypeError):
+            mode = "rules"
+        # Guarded intents stay guarded even if the model routes elsewhere.
+        guarded = rule_route(clean, scope)
+        if guarded.intent in ("pesticide_request", "out_of_scope"):
+            route = guarded
+    base |= {"intent": route.intent, "tools": route.tools}
+
+    if route.intent == "out_of_scope":
+        return base | _out_of_scope(scope) | {"mode": mode}
+    if route.intent == "pesticide_request":
+        return base | {
+            "mode": mode, "status": "guarded", "evidence": [],
+            "answer": [{"text": PESTICIDE_ANSWER, "cites": []}],
+        }
+
+    evidence = gather(session, farm_id, scope, route)
+    shown = [_public(item, index) for index, item in enumerate(evidence)]
+    if route.intent == "diagnosis_request":
+        return base | {
+            "mode": mode, "status": "guarded", "evidence": shown,
+            "answer": [{"text": DIAGNOSIS_ANSWER, "cites": []}],
+        }
+    if not evidence:
+        return base | {"mode": mode, "status": "not_found", "evidence": [],
+                       "answer": [{"text": NOT_FOUND, "cites": []}]}
+
+    answer = None
+    if mode == "model" and provider is not None:
+        packet = {
+            "question": clean, "crop": scope.crop, "disease": scope.topic,
+            # Records go to the model as dates, kinds and states only; notes stay on the server.
+            "evidence": [{"n": i, "kind": item.kind, "text": item.text}
+                         for i, item in enumerate(evidence)],
+        }
+        try:
+            answer = validate_explanation(provider.explain(packet), len(evidence))
+        except (ProviderError, ValueError, TypeError):
+            answer = None
+        if answer is None:
+            mode = "rules"
+    if answer is None:
+        answer = extractive(evidence)
+    if not answer:
+        return base | {"mode": mode, "status": "found_records", "evidence": shown,
+                       "answer": [{"text": "이 밭의 최근 작업 기록이에요. 아래에서 확인하세요.",
+                                   "cites": list(range(len(evidence)))}]}
+    return base | {"mode": mode, "status": "answered", "evidence": shown, "answer": answer}
+
+
+def _out_of_scope(scope: Scope | None) -> dict:
+    label = f"{scope.crop} {scope.topic}" if scope else "등록된 작물·병"
+    return {
+        "status": "out_of_scope", "evidence": [], "intent": "out_of_scope", "tools": [],
+        "answer": [{"text": f"지금은 {label}만 분석해요. 다른 작물·병은 지식과 공식 원문을 "
+                            "검토해 추가할 예정이에요.", "cites": []}],
+    }
+
+
+def _public(item: Evidence, index: int) -> dict:
+    data = {
+        "id": index, "kind": item.kind, "title": item.title, "text": item.text,
+        "locator": item.locator, "url": item.url, "browsable": item.browsable,
+        "reviewed": item.reviewed, "synthetic": item.synthetic,
+    }
+    if item.kind == "official_passage":
+        data |= {k: item.meta.get(k) for k in ("publisher", "collected_at", "source_date",
+                                                "license_status")}
+    if item.kind == "record":
+        data["notes"] = item.meta.get("notes")
+    if item.kind == "weather":
+        data["issued_at"] = aware_iso(item.meta.get("issued_at"))
+    return data
+
+
+def aware_iso(value):
+    return value if value is None or isinstance(value, str) else aware(value).isoformat()

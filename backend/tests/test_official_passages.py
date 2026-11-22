@@ -166,14 +166,13 @@ def test_invalid_sources_are_rejected(app_url, source, message):
 
 
 def test_manifest_contract_rejects_blank_license_wrong_scope_and_naive_time(tmp_path):
-    for override in (
-        {"license": ""},
-        {"crop": "토마토"},
-        {"topic": "역병"},
-        {"collected_at": "2026-10-01T09:00:00"},
-    ):
+    for override in ({"license": ""}, {"collected_at": "2026-10-01T09:00:00"}):
         with pytest.raises(ValueError):
             manifest(source=override)
+    # Crops and diseases outside the enabled scopes are refused until scopes.py enables them.
+    for override in ({"crop": "토마토"}, {"topic": "역병"}):
+        with pytest.raises(LoadError, match="분석 범위"):
+            load(None, manifest(source=override))
     duplicate = [{"locator": "같은 위치", "text": "가"}, {"locator": "같은 위치", "text": "나"}]
     with pytest.raises(LoadError, match="중복"):
         load(None, manifest(passages=duplicate))
