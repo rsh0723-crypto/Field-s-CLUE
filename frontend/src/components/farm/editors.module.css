@@ -28,3 +28,9 @@
 .delete { border-color: #b42318 !important; color: #b42318 !important; }
 .mix { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #d9c7ae; }
 .preview [data-part="basket"], .preview [data-part="pop"], .preview [data-part="can"], .preview [data-part="drops"] { display: none; }
+.settingList { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.settingList li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.settingList li > div { min-width: 0; }
+.settingList p { margin: 2px 0 0; }
+.switch { min-height: 40px; min-width: 76px; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); font-weight: 700; flex: 0 0 auto; }
+.switch[aria-checked="true"] { background: var(--leaf); color: #fff; }

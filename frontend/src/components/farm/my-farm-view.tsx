@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useCanWrite } from "@/components/demo-access";
 import { type Action, hasSavedLook, saveLook, useLook } from "@/components/farm/character";
+import { AlertSettings } from "@/components/farm/alert-settings";
 import { CharacterEditor } from "@/components/farm/character-editor";
 import { cropLabel } from "@/components/farm/crops";
 import { FarmScene } from "@/components/farm/farm-scene";
@@ -10,7 +11,7 @@ import { mainCrop, useLayout } from "@/components/farm/use-layout";
 import { ZoneEditor } from "@/components/farm/zone-editor";
 import styles from "./my-farm-view.module.css";
 
-type Panel = "character" | "zones" | "info";
+type Panel = "character" | "zones" | "alerts" | "info";
 const LOOP: [Action, number][] = [["walk", 3500], ["water", 3000], ["walk", 3500], ["harvest", 3000]];
 const noop = () => () => {};
 
@@ -27,7 +28,7 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
   const [step, setStep] = useState(0);
   const [skipped, setSkipped] = useState(false);
   const [draftLook, setDraftLook] = useState(look);
-  const panels = useRef<Record<Panel, HTMLElement | null>>({ character: null, zones: null, info: null });
+  const panels = useRef<Record<Panel, HTMLElement | null>>({ character: null, zones: null, alerts: null, info: null });
   const crop = cropLabel(mainCrop(layout?.zones));
 
   // Automatic moments keep playing while the app is open, editors included:
@@ -83,7 +84,7 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
         <button type="button" className={styles.secondary} onClick={() => setManual("harvest")}>수확하기</button>
       </div>
       <div className={styles.edits}>
-        {([["character", "나"], ["zones", "밭"], ["info", "정보"]] as [Panel, string][]).map(([panel, label]) =>
+        {([["character", "나"], ["zones", "밭"], ["alerts", "알림"], ["info", "정보"]] as [Panel, string][]).map(([panel, label]) =>
           <button type="button" key={panel} className={styles.edit} aria-label={`${label} 바꾸기`} onClick={() => edit(panel)}>
             <span className={styles.pen} aria-hidden="true">✎</span>{label}
           </button>)}
@@ -99,6 +100,10 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
       onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) setOpen("zones"); else if (open === "zones") setOpen(null); }}>
       <summary>밭 꾸미기</summary>
       {error ? <p role="alert">{error}</p> : loaded ? <ZoneEditor key={layout?.version ?? 0} initial={layout?.zones ?? []} readOnly={!canWrite} onSave={save} /> : <p role="status">불러오는 중이에요.</p>}
+    </details>
+    <details className={styles.panel} open={open === "alerts"} ref={(node) => { panels.current.alerts = node; }}
+      onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) setOpen("alerts"); else if (open === "alerts") setOpen(null); }}>
+      <summary>알림 설정</summary><AlertSettings farmId={farmId} />
     </details>
     <details className={styles.panel} open={open === "info"} ref={(node) => { panels.current.info = node; }}
       onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) setOpen("info"); else if (open === "info") setOpen(null); }}>

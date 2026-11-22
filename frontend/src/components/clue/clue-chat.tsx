@@ -1,14 +1,19 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MicButton } from "@/components/clue/mic-button";
 import { useCanWrite } from "@/components/demo-access";
 import { seoulToday } from "@/components/record/record-panel";
+import { CasePhotoUpload } from "@/components/case-photo-upload";
 import { ClueAnswer } from "@/components/clue/clue-answer";
+import { PhotoButton } from "@/components/clue/photo-button";
 import { api } from "@/lib/api";
 import { type AskResponse, looksLikeQuestion } from "@/lib/ask";
+import { takePendingPhoto } from "@/lib/pending-photo";
+import { preparePhoto } from "@/lib/prepare-photo";
 import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
 import styles from "./clue-chat.module.css";
 
@@ -86,7 +91,7 @@ export function ClueChat({ farmId }: { farmId: string }) {
       <p className={styles.meta}>작업 종류: <b>{draft.kind_label}</b>{data.date.assumed_year ? " · 연도는 올해로 가정했어요" : ""}</p>
       {symptom && <>
         <div className={styles.cond}><span className={styles.label}>겹친 조건 · 가능성</span>
-          예보와 관리 기록에서 겹친 조건은 <Link href="/inbox#inbox-checks">Inbox 점검함</Link>에서 근거와 함께 확인해요.
+          예보와 관리 기록에서 겹친 조건은 <Link href="/farm">My Farm 밭 정보의 점검표</Link>에서 근거와 함께 확인해요.
           <span className="chip chip-forecast">공식 예측 아님</span></div>
         <div className={styles.unknown}><span className={styles.label}>아직 모르는 것</span>
           {PHOTO_UPLOAD_ENABLED ? "사진을 남기면 다음에 같은 부위를 비교할 수 있어요."
@@ -136,6 +141,24 @@ export function ClueChat({ farmId }: { farmId: string }) {
     } finally { setBusy(false); }
   }, [canWrite, farmId, push]);
 
+  const attachPhoto = useCallback(async (file: File) => {
+    if (!PHOTO_UPLOAD_ENABLED) { push("bot", "이 환경에서는 사진 첨부가 꺼져 있어요."); return; }
+    let prepared;
+    try { prepared = await preparePhoto(file); }
+    catch { push("bot", "사진을 읽지 못했어요. JPEG나 PNG 사진으로 다시 골라 주세요."); return; }
+    const url = URL.createObjectURL(prepared.bytes);
+    push("me", <Image unoptimized src={url} width={prepared.width} height={prepared.height} alt="첨부한 사진" className={styles.photo} />);
+    if (!canWrite) {
+      push("bot", "체험 계정은 사진을 저장하지 않아요. 사진은 이 화면에서만 보여요. 본 것을 말로 물어보면 근거를 찾아 답해 드려요.");
+      return;
+    }
+    push("bot", <div className={styles.note}>
+      <b>어느 사례·부위의 사진인가요?</b>
+      <CasePhotoUpload farmId={farmId} bytes={prepared.bytes} uploadId={crypto.randomUUID()} onUploading={setBusy} />
+      <p className={styles.caution}>위치 정보(EXIF)를 지우고 저장해요. 사진으로 병명을 판정하지 않아요. 본 것을 말로 남기면 기록 초안으로 정리해요.</p>
+    </div>);
+  }, [canWrite, farmId, push]);
+
   const switchMode = useCallback((next: Mode) => {
     if (next === mode) return;
     setMode(next);
@@ -155,13 +178,18 @@ export function ClueChat({ farmId }: { farmId: string }) {
     void request({ text: sentence });
   }, [askQuestion, canWrite, mode, push, request]);
 
+  // A question or photo handed over from Today is handled once, after the first render.
   useEffect(() => {
-    const question = params.get("q");
-    if (question && !started.current) {
+    const timer = setTimeout(() => {
+      if (started.current) return;
       started.current = true;
-      send(question);
-    }
-  }, [params, send]);
+      const photo = takePendingPhoto();
+      if (photo) void attachPhoto(photo);
+      const question = params.get("q");
+      if (question) send(question);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [attachPhoto, params, send]);
 
   return <section className={styles.chat} aria-label="Clue 대화">
     <div className={styles.modes} role="group" aria-label="대화 방식">
@@ -176,6 +204,7 @@ export function ClueChat({ farmId }: { farmId: string }) {
       <label className="visually-hidden" htmlFor="clue-input">말하거나 적기</label>
       <input id="clue-input" value={text} maxLength={mode === "ask" ? 300 : 500} placeholder={PLACEHOLDER[mode]}
         onChange={(event) => setText(event.target.value)} />
+      <PhotoButton onPick={(file) => void attachPhoto(file)} className={styles.send} disabled={busy} />
       <MicButton onText={setText} onFinal={send} />
       <button type="submit" className={styles.send} disabled={busy} aria-label="보내기">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
