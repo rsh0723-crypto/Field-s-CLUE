@@ -24,6 +24,7 @@ Python 3.12·Node.js 24를 사용하며 의존성은 backend/uv.lock과 frontend
 [심사용 체험 흐름](docs/guided-demo.md)은 저장된 기록·점검 근거·지역 토양을 파일 준비 없이 순서대로 보여 준다.
 [고정 합성 데모](docs/fixed-demo.md)는 기존 밭을 보존하면서 두 시즌 기록·사례를 반복 생성한다.
 [공식 원문 참고](docs/official-passages.md)는 고추 탄저병 원문 문단과 출처를 적재해 검토 전 참고 자료로 보여 준다.
+[Clue 질문하기](docs/free-questions.md)는 질문을 공식 원문·검토된 지식·예보·기록 도구로 연결해 근거를 인용해 답한다.
 저장한 NCPMS 상세·기상청 예보 JSON으로 근거가 있는 점검표를 생성하고 응답·이력을 DB에 저장한다.
 프로토타입의 기존 응답 JSON도 처음 생성하는 점검에 이전할 수 있다.
 저장한 배수등급·고추 토양적성 XML을 가져오면 지역 통계 분포를 참고 표로 확인할 수 있다.
@@ -48,7 +49,8 @@ Android 앱 껍데기와 카메라 미리보기 소스가 있다. 에뮬레이�
 - [Codex 인수인계와 결정 항목](docs/codex-handoff.md), [로컬 Codex 자동 실행](docs/local-automation.md), [Claude·Codex 동시 작업 규칙](docs/agent-coordination.md)
 - [데이터 확보·연결 현황](docs/data-inventory.md)
 - [개발 순서와 GitHub 설정](docs/development.md)
-- [설계 결정 기록](docs/decisions/0001-foundation.md), [감별 지식베이스와 agent 경계](docs/decisions/0002-knowledge-and-agent.md)
+- [설계 결정 기록](docs/decisions/0001-foundation.md), [감별 지식베이스와 agent 경계](docs/decisions/0002-knowledge-and-agent.md), [사실은 API·판단은 관계표·LLM은 설명](docs/decisions/0003-facts-judgment-explanation.md)
+- [다음 할 일 (11/23~25)](docs/next-steps.md)
 
 ## 핵심 원칙
 

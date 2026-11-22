@@ -6,6 +6,7 @@ import { ConnectionStatus } from "@/components/connection-status";
 import { DemoAccountPanel } from "@/components/demo-access";
 import { FarmSetup } from "@/components/farm/farm-setup";
 import { MyFarmView } from "@/components/farm/my-farm-view";
+import { FarmChecklist } from "@/components/farm-checklist";
 import { FarmLocation } from "@/components/farm-location";
 import { FarmSoil } from "@/components/farm-soil";
 
@@ -16,6 +17,9 @@ export default function MyFarmPage() {
       <FarmSetup />
       <FarmLocation key={`location-${farmId}`} farmId={farmId} />
       <FarmSoil key={`soil-${farmId}`} farmId={farmId} farmName={farmName} />
+      <details className="clue-more"><summary>예보 기반 점검표 · 근거와 응답 이력</summary>
+        <FarmChecklist key={`checks-${farmId}`} farmId={farmId} farmName={farmName} />
+      </details>
     </>} />}</NeedFarm>
     <NoFarmSetup />
     <DemoAccountPanel />

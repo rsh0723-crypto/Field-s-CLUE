@@ -39,11 +39,13 @@ const openedDate = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Seoul",
 });
 
-export function CasePhotoUpload({ bytes, uploadId, onUploading }: {
+export function CasePhotoUpload({ bytes, uploadId, onUploading, farmId: fixedFarm }: {
   bytes: Blob; uploadId: string; onUploading: (value: boolean) => void;
+  /** When the screen already has a selected farm (Clue, Today), skip the farm picker. */
+  farmId?: string;
 }) {
   const farms = useOptions<Farm[]>("/farms");
-  const [farmId, setFarmId] = useState("");
+  const [farmId, setFarmId] = useState(fixedFarm ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   function updateSaving(value: boolean) {
@@ -60,7 +62,7 @@ export function CasePhotoUpload({ bytes, uploadId, onUploading }: {
         </div>
       )}
       {farms.value?.data?.length === 0 && <p>등록된 밭이 없어요.</p>}
-      {!!farms.value?.data?.length && (
+      {!fixedFarm && !!farms.value?.data?.length && (
         <label>사진을 첨부할 밭
           <select value={farmId} onChange={(event) => setFarmId(event.target.value)} disabled={saving || saved}>
             <option value="">밭 선택</option>

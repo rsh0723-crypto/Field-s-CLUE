@@ -199,7 +199,7 @@ class DemoAccess:
             elif path.endswith("/checklists/refresh"):
                 limits += [("forecast_minute", 60, 5),
                            ("forecast_day", 86400, self.settings.demo_forecast_daily_limit)]
-            elif path.endswith("/assistant/preview"):
+            elif path.endswith("/assistant/preview") or path.endswith("/ask"):
                 limits += [("ai_minute", 60, 3),
                            ("ai_day", 86400, self.settings.demo_ai_daily_limit)]
             take_limits(self.engine, limits, now)

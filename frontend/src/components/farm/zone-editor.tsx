@@ -3,6 +3,7 @@
 import { type PointerEvent, useRef, useState } from "react";
 import { CROP_BY_CODE, CROPS, CropIcon, cropLabel } from "@/components/farm/crops";
 import { FIELD, type Zone } from "@/components/farm/use-layout";
+import { firstOverlap, hasOverlap } from "@/lib/zones";
 import styles from "./editors.module.css";
 
 const CELL = 10;
@@ -46,6 +47,9 @@ export function ZoneEditor({ initial, readOnly, onSave }: {
     setDraft(null);
     if (w >= 2 && h >= 2) {
       if (zones.length >= 40) { setError("구역은 40개까지 그릴 수 있어요."); return; }
+      const hit = firstOverlap(zones, { x, y, w, h });
+      if (hit !== -1) { setError(`${cropLabel(zones[hit].crop)} 구역과 겹쳐요. 빈 곳에 그려 주세요.`); setSelected(hit); return; }
+      setError("");
       change([...zones, { crop: pick, x, y, w, h }]); setSelected(zones.length);
       return;
     }
@@ -56,7 +60,9 @@ export function ZoneEditor({ initial, readOnly, onSave }: {
     setSelected(hit);
   }
 
+  const overlapping = hasOverlap(zones);
   async function save() {
+    if (overlapping) { setError("겹친 구역이 있어요. 겹친 구역을 지우고 다시 그려 주세요."); return; }
     setBusy(true); setError(""); setMessage("");
     try { await onSave(zones); setDirty(false); setMessage("밭 구역을 저장했어요. 이전 구조도 이력으로 남아요."); }
     catch (failure) { setError((failure as Error).message); }
@@ -75,7 +81,7 @@ export function ZoneEditor({ initial, readOnly, onSave }: {
     {!readOnly && <>
       <div className={styles.crops} role="group" aria-label="그릴 작물">
         {CROPS.map((crop) => <button type="button" key={crop.code} aria-pressed={pick === crop.code} onClick={() => { setPick(crop.code); setSelected(-1); }}>
-          <CropIcon code={crop.code} size={26} />{crop.label}{!crop.analyzed && <span className={styles.tag}>꾸미기</span>}
+          <CropIcon code={crop.code} size={26} />{crop.label}
         </button>)}
       </div>
       <p className="hint">밭 위를 끌어서 <b>{cropLabel(pick)}</b> 구역을 그려요. 그린 구역을 누르면 바꾸거나 지울 수 있어요.</p>
@@ -104,7 +110,8 @@ export function ZoneEditor({ initial, readOnly, onSave }: {
     <div className={styles.mix} aria-hidden="true">{Object.entries(area).map(([crop, value]) =>
       <div key={crop} style={{ width: `${value / full * 100}%`, background: CROP_BY_CODE[crop]?.color || "#999" }} />)}</div>
     <p className="hint">{Object.entries(area).map(([crop, value]) => `${cropLabel(crop)} ${Math.round(value / full * 100)}%`).join(" · ") || "아직 심은 구역이 없어요"}
-      {" "}· 겹친 칸은 중복으로 셀 수 있어요. 꾸미기 그림이며 실제 면적이 아니에요. 분석은 고추만 해요.</p>
+      {" "}· 구역은 서로 겹치지 않게 그려요. 꾸미기 그림이며 실제 면적이 아니에요.</p>
+    {overlapping && <p className="hint">이전에 저장한 구역 중 겹친 곳이 있어요. 겹친 구역을 지우고 다시 그려 주세요.</p>}
     <p role="status" aria-live="polite">{message}</p>
     {error && <p role="alert">{error}</p>}
     {!readOnly && <button type="button" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "저장 중" : "구역 저장"}</button>}

@@ -146,7 +146,8 @@ def test_photo_options_scope_and_pagination(app_url, monkeypatch):
             "cases": [{"id": newest, "opened_at": "2026-02-01T00:00:00Z"}],
             "parts": [{"id": PART, "label": "Synthetic part"}],
             "more_cases": True,
-            "more_parts": False,
+            # 0013 adds plain parts (과실·잎 …); they sort after the synthetic label.
+            "more_parts": True,
         }
         second = client.get(path, params={"case_offset": 1}).json()
         assert second["cases"] == [{"id": case_id, "opened_at": "2026-01-01T00:00:00Z"}]

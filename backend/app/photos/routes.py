@@ -1,5 +1,7 @@
 import hashlib
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -20,7 +22,14 @@ from app.photos.images import IMAGE_FORMATS, MAX_UPLOAD_BYTES, InvalidPhoto, san
 from app.routes import farm_exists
 
 router = APIRouter(prefix="/farms/{farm_id}/cases", tags=["case photos"])
-UPLOAD_ROOT = ROOT / "uploads" / "case-photos"
+def _upload_root():
+    # PHOTO_UPLOAD_DIR points at a persistent disk in production (Render: /var/data).
+    # Without it, photos go to the repository folder, which a redeploy can erase.
+    base = os.environ.get("PHOTO_UPLOAD_DIR", "").strip()
+    return (Path(base) if base else ROOT / "uploads") / "case-photos"
+
+
+UPLOAD_ROOT = _upload_root()
 ENTITY_ID_PATTERN = r"^[A-Za-z0-9_.-]{1,80}$"
 PhotoQuality = Literal["ok", "retake", "unreadable"]
 ClueState = Literal["support", "counter", "unknown", "unreadable"]

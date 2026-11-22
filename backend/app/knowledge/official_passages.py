@@ -26,6 +26,7 @@ from app.database import database_engine
 from app.demo_registry import is_seeded, seeded
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL
 from app.knowledge.models import passages, reference_sources, sources
+from app.knowledge.scopes import find_scope
 from app.refresh import latest_batch
 
 FORMAT = "fields-clue-official-passages/1"
@@ -75,8 +76,8 @@ class SourceIn(BaseModel):
     publisher: Text160
     license: Text160
     license_status: Literal["confirmed", "unconfirmed"]
-    crop: Literal["고추"]
-    topic: Literal["탄저병"]
+    crop: Annotated[str, Field(min_length=1, max_length=20)]
+    topic: Annotated[str, Field(min_length=1, max_length=40)]
     acquisition: Literal["saved_copy", "web_capture", "file_download", "api_response"]
     acquisition_note: Annotated[str, Field(min_length=1, max_length=1000)]
     collected_at: AwareDatetime | None
@@ -91,6 +92,10 @@ class Manifest(BaseModel):
 
 
 def checked(manifest: Manifest) -> Manifest:
+    if find_scope(manifest.source.crop, manifest.source.topic) is None:
+        raise LoadError(
+            "분석 범위(작물·병)에 등록되지 않은 원문입니다. scopes.py를 먼저 확인하세요."
+        )
     url = manifest.source.url
     host = (url.host or "").lower()
     if url.username or url.password or SECRET_PARAMS.search(str(url)):
@@ -356,7 +361,13 @@ def _tokens(query: str) -> list[str]:
     return list(dict.fromkeys(word for word in words if len(word) >= 2))[:10]
 
 
-def search_references(connection: Connection, query: str = "", limit: int = 20) -> dict:
+def search_references(
+    connection: Connection,
+    query: str = "",
+    limit: int = 20,
+    crop: str = "고추",
+    topic: str = "탄저병",
+) -> dict:
     """Rank loaded official passages by matching query tokens; synthetic rows never appear."""
     statement = (
         select(
@@ -380,8 +391,8 @@ def search_references(connection: Connection, query: str = "", limit: int = 20) 
         .join(sources, sources.c.id == passages.c.source_id)
         .join(reference_sources, reference_sources.c.source_id == sources.c.id)
         .where(
-            reference_sources.c.crop == "고추",
-            reference_sources.c.topic == "탄저병",
+            reference_sources.c.crop == crop,
+            reference_sources.c.topic == topic,
             ~seeded("kb_sources", sources.c.id),
             ~seeded("kb_passages", passages.c.id),
         )
