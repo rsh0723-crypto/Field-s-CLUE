@@ -8,8 +8,6 @@ import { cropLabel } from "@/components/farm/crops";
 import { FarmScene } from "@/components/farm/farm-scene";
 import { mainCrop, useLayout } from "@/components/farm/use-layout";
 import { ZoneEditor } from "@/components/farm/zone-editor";
-import { seoulToday } from "@/components/record/record-panel";
-import { api } from "@/lib/api";
 import styles from "./my-farm-view.module.css";
 
 type Panel = "character" | "zones" | "info";
@@ -25,8 +23,6 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
   const [action, setAction] = useState<Action>("walk");
   const [manual, setManual] = useState<Action | null>(null);
   const [harvested, setHarvested] = useState(0);
-  const [askWater, setAskWater] = useState(false);
-  const [note, setNote] = useState("");
   const [open, setOpen] = useState<Panel | null>(null);
   const [step, setStep] = useState(0);
   const [skipped, setSkipped] = useState(false);
@@ -34,39 +30,28 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
   const panels = useRef<Record<Panel, HTMLElement | null>>({ character: null, zones: null, info: null });
   const crop = cropLabel(mainCrop(layout?.zones));
 
-  // Automatic moments: walk → water → walk → harvest. A button press plays that moment once.
+  // Automatic moments keep playing while the app is open, editors included:
+  // walk → water → walk → harvest. A button press plays that moment once. Nothing is recorded.
   useEffect(() => {
-    if (open) return;
     let index = 0;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       const [next, ms] = manual ? [manual, 3000] as [Action, number] : LOOP[index % LOOP.length];
       setAction(next);
       if (next === "harvest") setHarvested((value) => value + 1);
-      if (next === "water" && canWrite) setAskWater(true);
       timer = setTimeout(() => { if (manual) setManual(null); else { index += 1; tick(); } }, ms);
     };
     timer = setTimeout(tick, 0);
     return () => clearTimeout(timer);
-  }, [open, manual, canWrite]);
+  }, [manual]);
 
   function edit(panel: Panel) {
     setOpen(panel);
     requestAnimationFrame(() => panels.current[panel]?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
-  async function recordWater() {
-    setAskWater(false);
-    try {
-      await api(`/farms/${farmId}/records`, { method: "POST", body: JSON.stringify({
-        recorded_on: seoulToday(), kind: "watering", notes: "My Farm에서 남긴 물주기 기록", status: "done",
-      }) });
-      setNote("Record에 물주기를 남겼어요.");
-    } catch (failure) { setNote((failure as Error).message); }
-  }
-
   const firstVisit = canWrite && loaded && !error && !layout && !lookSaved && !skipped;
-  const bubble = action === "water" ? "물 주는 중" : action === "harvest" ? `${crop} 수확!` : note || undefined;
+  const bubble = action === "water" ? "물 주는 중" : action === "harvest" ? `${crop} 수확!` : undefined;
 
   if (firstVisit) return <section className={styles.onboard} aria-labelledby="onboard-title">
     <div className={styles.steps} aria-hidden="true">{[1, 2].map((value) => <i key={value} className={step >= value - 1 ? styles.on : ""} />)}</div>
@@ -86,16 +71,13 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
 
   return <>
     <div className={styles.stage}>
-      <FarmScene zones={layout?.zones} action={open ? "idle" : action} bubble={open ? undefined : bubble} still={Boolean(open)} />
+      <FarmScene zones={layout?.zones} action={action} bubble={bubble} />
     </div>
     <section className={styles.hud} aria-label="내 밭">
       <div className={styles.hudHead}>
         <div><strong>{farmName}</strong><p className="hint">{layout?.zones.length ? `${crop} 외 ${new Set(layout.zones.map((zone) => zone.crop)).size - 1}종 · 구역 ${layout.zones.length}개` : "아직 꾸민 구역이 없어요"}</p></div>
         <span className="chip chip-synthetic" title="캐릭터 연출이며 실제 수확 기록이 아니에요">오늘 수확 {harvested}</span>
       </div>
-      {askWater && <div className={styles.toast}><span>실제로도 물 줬나요?</span>
-        <button type="button" onClick={() => void recordWater()}>기록하기</button>
-        <button type="button" className={styles.close} aria-label="닫기" onClick={() => setAskWater(false)}>×</button></div>}
       <div className={styles.acts}>
         <button type="button" onClick={() => setManual("water")}>물 주기</button>
         <button type="button" className={styles.secondary} onClick={() => setManual("harvest")}>수확하기</button>
@@ -106,7 +88,7 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
             <span className={styles.pen} aria-hidden="true">✎</span>{label}
           </button>)}
       </div>
-      <p className="hint">수확·물 주기 장면은 캐릭터 연출이에요. 실제 기록은 &lsquo;기록하기&rsquo;를 눌렀을 때만 남아요.</p>
+      <p className="hint">물 주기·수확하기는 캐릭터를 움직이는 놀이예요. 기록으로 남지 않아요.</p>
     </section>
 
     <details className={styles.panel} open={open === "character"} ref={(node) => { panels.current.character = node; }}

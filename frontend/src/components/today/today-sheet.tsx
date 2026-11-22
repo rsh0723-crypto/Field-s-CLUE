@@ -6,7 +6,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { NeedFarm } from "@/components/app/app-shell";
 import { MicButton } from "@/components/clue/mic-button";
 import { useCanWrite } from "@/components/demo-access";
-import { FarmChecklist } from "@/components/farm-checklist";
+import { FarmAlertInbox } from "@/components/farm-alert-inbox";
 import styles from "./today-sheet.module.css";
 
 const QUICK = ["잎에 점이 생겼어요", "열매가 물러져요", "오늘 한 일을 기록할래요"];
@@ -40,13 +40,14 @@ export function AskBox({ placeholder = "예: 잎에 검은 점이 생겼어요" 
 
 function ReviewerGuide() {
   return <nav className={styles.guide} aria-label="데모 체험 순서">
-    <h2>네 단계로 살펴보세요</h2>
+    <h2>이 순서로 살펴보세요</h2>
     <p className="hint">저장된 자료를 둘러보는 체험이에요. 기록과 점검 응답은 바뀌지 않아요.</p>
     <ol>
-      <li><Link href="/record">1. Record · 기록과 합성 사례</Link></li>
-      <li><a href="#today-checks">2. Today · 점검 근거와 응답 이력</a></li>
-      <li><Link href="/farm">3. My Farm · 지역 토양(밭 실측 아님)</Link></li>
-      <li><Link href="/clue">4. Clue · 공식 원문 참고</Link></li>
+      <li><a href="#today-alerts">1. Today · 우리 밭 알림 내역</a></li>
+      <li><Link href="/clue">2. Clue · 질문하고 근거 확인</Link></li>
+      <li><Link href="/record">3. Record · 기록과 합성 사례</Link></li>
+      <li><Link href="/inbox">4. Inbox · 점검 근거와 응답 이력</Link></li>
+      <li><Link href="/farm">5. My Farm · 지역 토양(밭 실측 아님)</Link></li>
     </ol>
   </nav>;
 }
@@ -69,8 +70,8 @@ export function TodaySheet({ scene }: { scene?: ReactNode }) {
       </div>
       <AskBox />
       {!canWrite && <ReviewerGuide />}
-      <div id="today-checks" tabIndex={-1} className={styles.checks}>
-        <NeedFarm>{(farmId, farmName) => <FarmChecklist key={farmId} farmId={farmId} farmName={farmName} />}</NeedFarm>
+      <div id="today-alerts" tabIndex={-1} className={styles.checks}>
+        <NeedFarm>{(farmId) => <FarmAlertInbox key={farmId} farmId={farmId} />}</NeedFarm>
       </div>
     </section> : <button type="button" className={styles.peek} onClick={() => setOpen(true)}>무엇이 궁금하세요?</button>}
   </div>;

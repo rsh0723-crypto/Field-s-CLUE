@@ -86,7 +86,7 @@ export function ClueChat({ farmId }: { farmId: string }) {
       <p className={styles.meta}>작업 종류: <b>{draft.kind_label}</b>{data.date.assumed_year ? " · 연도는 올해로 가정했어요" : ""}</p>
       {symptom && <>
         <div className={styles.cond}><span className={styles.label}>겹친 조건 · 가능성</span>
-          예보와 관리 기록에서 겹친 조건은 <Link href="/#today-checks">Today 점검함</Link>에서 근거와 함께 확인해요.
+          예보와 관리 기록에서 겹친 조건은 <Link href="/inbox#inbox-checks">Inbox 점검함</Link>에서 근거와 함께 확인해요.
           <span className="chip chip-forecast">공식 예측 아님</span></div>
         <div className={styles.unknown}><span className={styles.label}>아직 모르는 것</span>
           {PHOTO_UPLOAD_ENABLED ? "사진을 남기면 다음에 같은 부위를 비교할 수 있어요."
