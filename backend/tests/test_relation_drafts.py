@@ -45,8 +45,8 @@ def write(tmp_path, data, name="r.csv"):
 
 
 def test_committed_draft_loads_as_draft_and_reloads_unchanged(engine):
-    assert load(engine, CSV) == {"new": 20, "unchanged": 0, "back_to_draft": 0}
-    assert load(engine, CSV) == {"new": 0, "unchanged": 20, "back_to_draft": 0}
+    assert load(engine, CSV) == {"new": 30, "unchanged": 0, "back_to_draft": 0}
+    assert load(engine, CSV) == {"new": 0, "unchanged": 30, "back_to_draft": 0}
     with engine.connect() as connection:
         statuses = set(connection.scalars(select(relations.c.review_status)))
         listed = show(connection)
@@ -62,7 +62,8 @@ def test_every_relation_quotes_its_own_disease(engine):
     for item in listed:
         topic = "탄저병" if item["id"].startswith("R_ANT_") else "역병"
         assert item["subject"] == topic
-        assert ("phytophthora" in item["passage_id"]) == (topic == "역병")
+        blight_passage = "phytophthora" in item["passage_id"] or "D00000198" in item["passage_id"]
+        assert blight_passage == (topic == "역병")
 
 
 def test_review_makes_a_relation_usable_and_changes_send_it_back(engine, app_url, tmp_path):
@@ -146,7 +147,7 @@ def test_reviewed_graph_drives_candidates_and_the_distinguishing_question(engine
 
 def test_cli(engine, capsys, monkeypatch):
     assert main(["load", str(CSV)]) == 0
-    assert "'new': 20" in capsys.readouterr().out
+    assert "'new': 30" in capsys.readouterr().out
     assert main(["show", "--status", "draft"]) == 0
     out = capsys.readouterr().out
     assert "[draft] R_ANT_ACT_HEALTHY_SEED" in out and "classify_action" in out

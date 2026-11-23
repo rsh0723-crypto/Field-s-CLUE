@@ -9,6 +9,7 @@
 | `ncpms-pepper-anthracnose.json` | 농촌진흥청 NCPMS 병 상세(SVC05, sickKey D00000195) | 고추 · 탄저병(분석) | 12 (증상·발생생태·방제방법) | 사용자 확인(2026-11-22): 대회 시연 용도 이용. 이용약관 원문은 대조하지 않음 |
 | `d4-pepper-anthracnose.json` | 농림수산식품교육문화정보원 병해충 정보(공공데이터포털 15122567, 2023-09-11) | 고추 · 탄저병(분석) | 2 (정렬번호 48) | 공공누리 제1유형(출처표시) · CC BY |
 | `d4-pepper-phytophthora-blight.json` | 같은 D4 파일 | 고추 · 역병(**비교 대상**) | 4 (정렬번호 14·21) | 공공누리 제1유형(출처표시) · CC BY |
+| `ncpms-pepper-phytophthora-blight.json` | NCPMS 병해충 상세 웹 화면(detailKey D00000198), 사용자가 복사(2026-11-23) | 고추 · 역병(비교 대상) | 6 (증상설명·발생환경·방제방법 4) | 탄저병 NCPMS와 같음. 병원체·화학적방제 칸은 옮기지 않음 |
 
 D4 파일에는 작물 열이 없다. 본문에 "고추"가 적힌 행만 옮겼고, 같은 병명이라도 다른 작물 행
 (탄저병 3행, 역병 3행)은 제외했다. 역병은 판단 대상이 아니라 **탄저병과 비교하는 원문**이다.
@@ -30,6 +31,7 @@ uv run --no-sync alembic upgrade head
 uv run --no-sync python -m app.knowledge.official_passages load data/official/ncpms-pepper-anthracnose.json
 uv run --no-sync python -m app.knowledge.official_passages load data/official/d4-pepper-anthracnose.json
 uv run --no-sync python -m app.knowledge.official_passages load data/official/d4-pepper-phytophthora-blight.json
+uv run --no-sync python -m app.knowledge.official_passages load data/official/ncpms-pepper-phytophthora-blight.json
 uv run --no-sync python -m app.knowledge.official_passages list
 ```
 
@@ -56,3 +58,5 @@ cat /tmp/ncpms-pepper-blight.json
 ```
 
 응답의 작물·병명이 다르면 파일을 만들지 않는다. 파일 내용을 공유하면 저장소의 적재 파일·관계표에 추가한다.
+
+Render에서 NCPMS HTTPS 호출은 실패했다(2026-11-23). 키를 HTTP로 보내지 않으므로, 웹 상세 화면의 공개 원문을 복사해 적재 파일을 만든다.

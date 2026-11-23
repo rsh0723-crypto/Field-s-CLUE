@@ -29,7 +29,7 @@
   uv run --no-sync python -m app.pesticide_registry list
   ```
 
-  기대: `0017_pesticide_registry (head)`, `missing_rows` 0, 원문 출처 3개(NCPMS 문단 12·D4 탄저병 2·D4 역병 4, 예전 2문단 출처는 retired),
+  기대: `0017_pesticide_registry (head)`, `missing_rows` 0, 원문 출처 4개(NCPMS 탄저병 12·D4 탄저병 2·D4 역병 4·NCPMS 역병 6, 예전 2문단 출처는 retired),
   draft 관계 0개(남아 있으면 검토 필요. 관계가 모두 draft면 ‘증상 확인’ 단서 목록이 비어 보임), 등록 정보 스냅샷 2개(탄저병 628·역병 312)
 - [ ] OpenAI 콘솔 크레딧 잔액이 남아 있고 자동 충전이 꺼져 있음
 - [ ] GitHub Actions 최근 main 실행(린트·테스트·빌드·비밀값 검사) 통과

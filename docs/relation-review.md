@@ -6,7 +6,7 @@
 
 ## 초안
 
-[`backend/data/official/relations-pepper-anthracnose.csv`](../backend/data/official/relations-pepper-anthracnose.csv) — 20개, 모두 공식 원문 문단 ID를 인용한다.
+[`backend/data/official/relations-pepper-anthracnose.csv`](../backend/data/official/relations-pepper-anthracnose.csv) — 30개(탄저병 13·역병 17), 모두 공식 원문 문단 ID를 인용한다.
 
 | 묶음 | 탄저병 | 역병(비교) |
 | --- | --- | --- |

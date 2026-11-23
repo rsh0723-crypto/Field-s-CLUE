@@ -25,7 +25,7 @@ SCOPES: tuple[Scope, ...] = (
     Scope("고추", "pepper", "탄저병", "anthracnose", "D00000195", True),
     # 2026-11-22 user decision: first look-alike for pepper anthracnose, from the D4 file's
     # rows that name 고추 (stem near the soil vs. fruit). NCPMS key not confirmed yet.
-    Scope("고추", "pepper", "역병", "phytophthora-blight", None, True, role="comparison"),
+    Scope("고추", "pepper", "역병", "phytophthora-blight", "D00000198", True, role="comparison"),
 )
 
 
