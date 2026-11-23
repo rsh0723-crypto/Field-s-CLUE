@@ -143,7 +143,7 @@ export function ClueChat({ farmId }: { farmId: string }) {
       const data = canWrite
         ? await api<AskResponse>(`/farms/${farmId}/ask`, { method: "POST", body: JSON.stringify({ question }) })
         : await api<AskResponse>(`/farms/${farmId}/ask?q=${encodeURIComponent(question)}`);
-      push("bot", <ClueAnswer data={data} onStartSymptoms={data.intent === "diagnosis_request" ? () => startSymptoms.current() : undefined} />);
+      push("bot", <ClueAnswer data={data} farmId={farmId} onStartSymptoms={data.intent === "diagnosis_request" ? () => startSymptoms.current() : undefined} />);
     } catch (failure) {
       push("bot", (failure as Error).message);
     } finally { setBusy(false); }

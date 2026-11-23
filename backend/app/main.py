@@ -21,6 +21,7 @@ from app.farm_layout import router as layout_router
 from app.farm_location import router as location_router
 from app.geocoding import AddressSearch
 from app.knowledge.routes import router as knowledge_router
+from app.pesticide_registry import router as pesticide_router
 from app.photos.routes import router as photo_router
 from app.record_drafts import router as record_draft_router
 from app.refresh import RefreshGuard
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(soil_router)
     app.include_router(inbox_router)
     app.include_router(record_draft_router)
+    app.include_router(pesticide_router)
     app.include_router(layout_router)
     app.include_router(ask_router)
     app.include_router(symptom_router)

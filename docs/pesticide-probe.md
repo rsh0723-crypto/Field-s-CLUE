@@ -45,3 +45,48 @@ cat /tmp/psis-probe.json | head -80
 
 U5에서 필드와 고추·탄저병 일치가 확인될 때만 앱에 표로 보인다(조회 시각, 라벨 확인 안내, LLM 미경유).
 확인되지 않으면 지금처럼 농약안전정보시스템 링크만 둔다.
+
+## U5 결과 (2026-11-23, 사용자 Render Shell)
+
+- HTTPS 200, `text/xml`, `serviceType=AA001` 동작. `cropName`·`diseaseWeedName` 요청 변수로 실제 검색됨
+  (고추+탄저병 `totalCount` 628, 첫 50건 모두 일치).
+- 응답 필드: applyFirstRegDate, cmpaItmNm, compName, cropCd, cropLrclCd, cropLrclNm, cropName, dilutUnit,
+  diseaseUseSeq, diseaseWeedName, engName, indictSymbl, pestiBrandName, pestiCode, pestiKorName, pestiUse,
+  useName, useNum, useSuittime, wafindex. 안내서 필드 누락 없음.
+
+# D5 등록 정보 표시 (C5)
+
+## 적재 (Render Shell, `backend`) — 사람이 실행
+
+```bash
+uv run --no-sync alembic upgrade head   # 기대: 0017_pesticide_registry (head)
+uv run --no-sync python -m app.pesticide_registry load --crop 고추 --disease 탄저병
+uv run --no-sync python -m app.pesticide_registry load --crop 고추 --disease 역병
+uv run --no-sync python -m app.pesticide_registry list
+```
+
+- 전체 페이지(50건씩)를 받은 뒤에만 저장한다. 일부만 받았거나 일치 행이 0건이면 저장하지 않는다.
+- 작물명에 `고추`, 병해충명에 해당 병이 들어간 행만, 아래 필드만 저장(`pesticide_registry_snapshots`, 조회 시각 포함).
+  같은 명령을 다시 실행하면 새 스냅샷이 추가되고 앱은 가장 최근 것을 보인다.
+- `scopes.py`에 없는 작물·병해충은 적재하지 않는다.
+
+## 앱 표시
+
+- `GET /farms/{id}/pesticide-registrations?disease=탄저병` → 최근 스냅샷 그대로(조회 시각·전체 건수·출처·라벨 안내).
+- Clue ‘질문하기’의 약제 질문(고정 답 아래)과 ‘증상 확인’ 결과(후보별)에 **등록 약제 정보 보기**(눌러서 열기).
+  이름 검색·20건씩 더 보기만 있고, 정렬·추천·선택은 없다. LLM 요청에 이 표를 넣지 않는다.
+
+| 화면 이름 | 필드 | 비고 |
+| --- | --- | --- |
+| 상표명 | pestiBrandName | |
+| 품목명 | pestiKorName | |
+| 회사 | compName | |
+| 용도 | useName | |
+| 작물 / 병해충 | cropName / diseaseWeedName | |
+| 사용 적기·방법 | pestiUse | 예: "발병 초부터 경엽처리" |
+| 희석배수 | dilutUnit | 예: "1000배 -" |
+| 사용 시기 기준 | useSuittime | **의미 확인 필요**(수확 전 일수로 추정, 단정하지 않으려고 중립 이름 사용) |
+| 사용 횟수 기준 | useNum | **의미 확인 필요** |
+| 계통 표시 | indictSymbl | 예: "라3+나1" |
+
+저장만 하고 보이지 않는 필드: pestiCode, diseaseUseSeq, engName, applyFirstRegDate. cmpaItmNm·cropCd·wafindex 등은 저장하지 않는다.

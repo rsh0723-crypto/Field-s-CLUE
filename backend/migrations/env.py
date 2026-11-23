@@ -8,6 +8,7 @@ from app.demo_registry import seed_rows  # noqa: F401 - register fixture ownersh
 from app.farm_layout import farm_layouts  # noqa: F401 - register farm layout versions
 from app.farm_location import farm_locations  # noqa: F401 - register farm location table
 from app.knowledge.models import metadata
+from app.pesticide_registry import snapshots  # noqa: F401 - register pesticide snapshots
 from app.weather import models as weather_models  # noqa: F401 - register weather tables
 
 # The URL is deliberately not interpolated by ConfigParser or printed.

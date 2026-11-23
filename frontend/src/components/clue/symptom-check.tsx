@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CasePhotoUpload } from "@/components/case-photo-upload";
+import { PesticideRegistry } from "@/components/clue/pesticide-registry";
 import { api } from "@/lib/api";
 import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
 import { type Assessment, type SignState, STATE_LABEL, type SuggestResponse, obsParam } from "@/lib/symptoms";
@@ -73,7 +74,7 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
     </ul>
     {!result && <button type="button" disabled={busy} onClick={() => void run(false)}>가능성과 관리 방법 보기</button>}
     {error && <p className={styles.unknown} role="alert">{error}</p>}
-    {result && <SymptomResult result={result} />}
+    {result && <SymptomResult result={result} farmId={farmId} />}
     {result && !result.saved && canWrite && <div className={styles.saveRow}>
       <label><input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} /> 기록(Record)으로도 남기기</label>
       <button type="button" disabled={busy} onClick={() => void run(true)}>이 확인 저장</button>
@@ -91,7 +92,7 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
   </div>;
 }
 
-function SymptomResult({ result }: { result: Assessment }) {
+function SymptomResult({ result, farmId }: { result: Assessment; farmId: string }) {
   const steps = result.steps;
   return <>
     <div className={result.candidates.length ? styles.cond : styles.unknown}>
@@ -124,6 +125,8 @@ function SymptomResult({ result }: { result: Assessment }) {
         {step.url && <a href={step.url} target="_blank" rel="noreferrer">출처 열기</a>}
       </li>)}</ul> : "적재된 관리 방법 원문이 없어요."}
     </div>
+    {result.candidates.slice(0, 2).map((candidate) =>
+      <PesticideRegistry key={candidate.id} farmId={farmId} disease={candidate.label} />)}
     <a className={styles.lookup} href={result.pesticide_lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 등록 약제 확인</a>
     <p className={styles.caution}>{result.notice}</p>
   </>;
