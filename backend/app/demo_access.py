@@ -239,7 +239,8 @@ class DemoAccess:
         elif path.endswith("/checklists/refresh"):
             limits += [("forecast_minute", 60, 5),
                        ("forecast_day", 86400, self.settings.demo_forecast_daily_limit)]
-        elif path.endswith("/assistant/preview") or path.endswith("/ask"):
+        elif (path.endswith("/assistant/preview") or path.endswith("/ask")
+              or path.endswith("/symptoms/suggest")):
             limits += [("ai_minute", 60, 3),
                        ("ai_day", 86400, self.settings.demo_ai_daily_limit)]
             if role == "visitor":

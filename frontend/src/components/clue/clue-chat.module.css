@@ -24,7 +24,7 @@
 .ask input:focus { outline: none; }
 .ask:focus-within { outline: 3px solid #a26a25; outline-offset: 2px; }
 .send { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .modes button { min-height: 44px; border-radius: 12px; font-weight: 700; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--line); }
 .modes button[aria-pressed="true"] { background: var(--leaf); color: #fff; border-color: var(--leaf); }
 .answerHead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -38,3 +38,15 @@
 .evidence li { border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
 .evidence blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line); white-space: pre-wrap; }
 .photo { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 12px; }
+
+.signs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.signs li { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
+.signs blockquote, .plain blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--line); white-space: pre-wrap; font-size: 14px; }
+.signLabel { font-weight: 700; }
+.toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.toggle button { min-height: 40px; border-radius: 10px; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--line); font-weight: 700; }
+.toggle button[aria-pressed="true"] { background: var(--leaf); color: #fff; border-color: var(--leaf); }
+.plain { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.saveRow { display: grid; gap: 8px; }
+.saveRow label { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.saveRow input { width: auto; min-height: 0; margin: 0; }

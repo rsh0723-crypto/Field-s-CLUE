@@ -89,9 +89,8 @@ def reviewed_clue_ids(session: Session, crop_id: str | None) -> set[str]:
     )
 
 
-def rank_candidates(session: Session, case_id: str, crop_id: str | None):
-    if crop_id is None or is_seeded(session, "cases", case_id):
-        return apply_rules("", (), ())
+def reviewed_relations(session: Session, crop_id: str) -> list[Relation]:
+    """Reviewed, non-synthetic relations of one crop, as the rule engine reads them."""
     applicable = session.execute(
         select(relations).where(
             relations.c.scope_crop_id == crop_id,
@@ -115,6 +114,13 @@ def rank_candidates(session: Session, case_id: str, crop_id: str | None):
         )
         for row in applicable
     ]
+    return knowledge
+
+
+def rank_candidates(session: Session, case_id: str, crop_id: str | None):
+    if crop_id is None or is_seeded(session, "cases", case_id):
+        return apply_rules("", (), ())
+    knowledge = reviewed_relations(session, crop_id)
     observed = session.execute(
         select(case_observations.c.clue_id, case_observations.c.state).where(
             case_observations.c.case_id == case_id, case_observations.c.source == "farmer",

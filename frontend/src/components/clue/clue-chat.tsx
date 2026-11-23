@@ -10,10 +10,12 @@ import { seoulToday } from "@/components/record/record-panel";
 import { CasePhotoUpload } from "@/components/case-photo-upload";
 import { ClueAnswer } from "@/components/clue/clue-answer";
 import { PhotoButton } from "@/components/clue/photo-button";
+import { SymptomCheck } from "@/components/clue/symptom-check";
 import { api } from "@/lib/api";
 import { type AskResponse, looksLikeQuestion } from "@/lib/ask";
 import { takePendingPhoto } from "@/lib/pending-photo";
 import { preparePhoto } from "@/lib/prepare-photo";
+import { type SuggestResponse, blobToBase64 } from "@/lib/symptoms";
 import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
 import styles from "./clue-chat.module.css";
 
@@ -30,13 +32,15 @@ type DraftResponse = {
 type Pending = { text: string; kind?: Kind; recorded_on?: string };
 type Message = { id: number; from: "me" | "bot"; body: ReactNode };
 
-type Mode = "ask" | "record";
+type Mode = "ask" | "symptom" | "record";
 const GREETING: Record<Mode, string> = {
   ask: "안녕하세요! 고추 탄저병에 대해 궁금한 점을 물어보세요. 공식 원문·검토된 지식·저장된 예보에서 근거를 찾아 답해요.",
+  symptom: "본 증상을 적어 주세요(사진도 함께 올릴 수 있어요). 검토된 단서 목록에서 보이는 특징을 골라 드리고, 확인한 뒤 가능성과 공식 원문의 관리 방법을 보여 줘요. 병명은 확정하지 않아요.",
   record: "언제 무엇을 봤는지 말해 주면 기록 초안으로 정리해 드려요. 저장은 확인한 뒤에만 해요.",
 };
 const PLACEHOLDER: Record<Mode, string> = {
   ask: "예: 탄저병은 비가 오면 왜 잘 번지나요?",
+  symptom: "예: 열매에 움푹 들어간 둥근 반점이 생겼어요",
   record: "예: 그제 비 온 뒤 열매에 둥근 점이 생겼어",
 };
 
@@ -55,6 +59,8 @@ export function ClueChat({ farmId }: { farmId: string }) {
     const first = params.get("q");
     return first && !looksLikeQuestion(first) ? "record" : "ask";
   });
+  const modeRef = useRef<Mode>(mode);
+  const startSymptoms = useRef<() => void>(() => {});
   const [messages, setMessages] = useState<Message[]>(() => [{ id: 0, from: "bot", body: GREETING[mode] }]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,6 +69,8 @@ export function ClueChat({ farmId }: { farmId: string }) {
   const started = useRef(false);
   // Answer buttons call the latest request without making the callback refer to itself.
   const again = useRef<(pending: Pending) => Promise<void>>(async () => {});
+  // A photo attached in symptom mode goes with the next description (and can be saved to the case).
+  const symptomPhoto = useRef<Blob | null>(null);
 
   const push = useCallback((from: Message["from"], body: ReactNode) => {
     setMessages((old) => [...old, { id: nextId.current++, from, body }]);
@@ -135,7 +143,23 @@ export function ClueChat({ farmId }: { farmId: string }) {
       const data = canWrite
         ? await api<AskResponse>(`/farms/${farmId}/ask`, { method: "POST", body: JSON.stringify({ question }) })
         : await api<AskResponse>(`/farms/${farmId}/ask?q=${encodeURIComponent(question)}`);
-      push("bot", <ClueAnswer data={data} />);
+      push("bot", <ClueAnswer data={data} onStartSymptoms={data.intent === "diagnosis_request" ? () => startSymptoms.current() : undefined} />);
+    } catch (failure) {
+      push("bot", (failure as Error).message);
+    } finally { setBusy(false); }
+  }, [canWrite, farmId, push]);
+
+  const checkSymptoms = useCallback(async (sentence: string) => {
+    setBusy(true);
+    const photo = symptomPhoto.current;
+    symptomPhoto.current = null;
+    try {
+      // Admins and visitors in their own farm may use the model (counted against the AI limit).
+      const data = canWrite
+        ? await api<SuggestResponse>(`/farms/${farmId}/symptoms/suggest`, { method: "POST", body: JSON.stringify({
+          text: sentence, image_jpeg_b64: photo ? await blobToBase64(photo) : null }) })
+        : await api<SuggestResponse>(`/farms/${farmId}/symptoms/suggest?text=${encodeURIComponent(sentence)}`);
+      push("bot", <SymptomCheck farmId={farmId} text={sentence} data={data} canWrite={canWrite} photo={photo} />);
     } catch (failure) {
       push("bot", (failure as Error).message);
     } finally { setBusy(false); }
@@ -148,6 +172,13 @@ export function ClueChat({ farmId }: { farmId: string }) {
     catch { push("bot", "사진을 읽지 못했어요. JPEG나 PNG 사진으로 다시 골라 주세요."); return; }
     const url = URL.createObjectURL(prepared.bytes);
     push("me", <Image unoptimized src={url} width={prepared.width} height={prepared.height} alt="첨부한 사진" className={styles.photo} />);
+    if (modeRef.current === "symptom") {
+      symptomPhoto.current = prepared.bytes;
+      push("bot", canWrite
+        ? "사진을 받았어요. 본 증상을 한 문장으로 적어 주면 사진과 함께 보이는 특징을 골라 드려요."
+        : "체험 계정은 사진을 분석·저장하지 않아요. 본 증상을 문장으로 적어 주세요.");
+      return;
+    }
     if (!canWrite) {
       push("bot", "체험 계정은 사진을 저장하지 않아요. 사진은 이 화면에서만 보여요. 본 것을 말로 물어보면 근거를 찾아 답해 드려요.");
       return;
@@ -160,23 +191,26 @@ export function ClueChat({ farmId }: { farmId: string }) {
   }, [canWrite, farmId, push]);
 
   const switchMode = useCallback((next: Mode) => {
-    if (next === mode) return;
+    if (next === modeRef.current) return;
+    modeRef.current = next;
     setMode(next);
     push("bot", GREETING[next]);
-  }, [mode, push]);
+  }, [push]);
+  useEffect(() => { startSymptoms.current = () => switchMode("symptom"); }, [switchMode]);
 
   const send = useCallback((value: string, as: Mode = mode) => {
-    const sentence = value.trim().slice(0, as === "ask" ? 300 : 500);
+    const sentence = value.trim().slice(0, as === "record" ? 500 : 300);
     if (!sentence) return;
     push("me", sentence);
     setText("");
     if (as === "ask") { void askQuestion(sentence); return; }
+    if (as === "symptom") { void checkSymptoms(sentence); return; }
     if (!canWrite) {
       push("bot", "체험 계정은 읽기 전용이라 기록 초안을 만들지 않아요. ‘질문하기’로 바꾸면 근거를 찾아 답해 드려요.");
       return;
     }
     void request({ text: sentence });
-  }, [askQuestion, canWrite, mode, push, request]);
+  }, [askQuestion, canWrite, checkSymptoms, mode, push, request]);
 
   // A question or photo handed over from Today is handled once, after the first render.
   useEffect(() => {
@@ -194,15 +228,16 @@ export function ClueChat({ farmId }: { farmId: string }) {
   return <section className={styles.chat} aria-label="Clue 대화">
     <div className={styles.modes} role="group" aria-label="대화 방식">
       <button type="button" aria-pressed={mode === "ask"} onClick={() => switchMode("ask")}>질문하기</button>
+      <button type="button" aria-pressed={mode === "symptom"} onClick={() => switchMode("symptom")}>증상 확인</button>
       <button type="button" aria-pressed={mode === "record"} onClick={() => switchMode("record")}>기록하기</button>
     </div>
     <div ref={listRef} className={styles.list} aria-live="polite">
       {messages.map((message) => <div key={message.id} className={message.from === "me" ? styles.me : styles.bot}>{message.body}</div>)}
-      {busy && <div className={styles.bot} role="status">{mode === "ask" ? "근거를 찾는 중이에요…" : "정리하는 중이에요…"}</div>}
+      {busy && <div className={styles.bot} role="status">{mode === "record" ? "정리하는 중이에요…" : "근거를 찾는 중이에요…"}</div>}
     </div>
     <form className={styles.ask} onSubmit={(event: FormEvent) => { event.preventDefault(); send(text); }}>
       <label className="visually-hidden" htmlFor="clue-input">말하거나 적기</label>
-      <input id="clue-input" value={text} maxLength={mode === "ask" ? 300 : 500} placeholder={PLACEHOLDER[mode]}
+      <input id="clue-input" value={text} maxLength={mode === "record" ? 500 : 300} placeholder={PLACEHOLDER[mode]}
         onChange={(event) => setText(event.target.value)} />
       <PhotoButton onPick={(file) => void attachPhoto(file)} className={styles.send} disabled={busy} />
       <MicButton onText={setText} onFinal={send} />
