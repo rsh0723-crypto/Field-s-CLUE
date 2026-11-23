@@ -95,7 +95,12 @@ async function photoFile(browser) {
   await p.screenshot({ path }); await p.close();
   return path;
 }
-async function farmOptions(page) { return page.locator("header select option").allTextContents().catch(() => []); }
+// The farm picker is disabled while the list loads; read it only after it is enabled.
+async function waitFarms(page) {
+  await page.locator("header select:not([disabled])").waitFor({ timeout: 30_000 }).catch(() => {});
+  await page.waitForTimeout(300);
+}
+async function farmOptions(page) { await waitFarms(page); return page.locator("header select option").allTextContents().catch(() => []); }
 async function setSign(page, labelPart, state) {
   const item = chat(page).locator("li").filter({ hasText: labelPart }).last();
   await item.getByRole("button", { name: state, exact: true }).click();
@@ -326,6 +331,7 @@ await step("S16", "Record에 증상 기록", "2·Record 기록", vPage, async (c
 await step("S17", "새로고침 후 세션·선택 밭 유지", "2·새로고침", vPage, async (check) => {
   await vPage.reload({ waitUntil: "domcontentloaded" });
   await vPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 }).catch(() => {});
+  await waitFarms(vPage);
   const selected = await vPage.locator("header select").evaluate((s) => s.options[s.selectedIndex]?.textContent).catch(() => "");
   check("로그인 유지·내 밭 선택", (selected || "").includes(FARM), FARM, selected);
 });
@@ -387,6 +393,10 @@ if (ADMIN_PASSWORD) {
     await aPage.locator('input[name="password"]').fill(ADMIN_PASSWORD);
     await aPage.getByRole("button", { name: "로그인", exact: true }).click();
     await aPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
+    const picked = await farmOptions(aPage);
+    const selected = await aPage.locator("header select").evaluate((x) => x.value);
+    check("관리자 입장 시 밭 자동 선택", !!selected, "고정 합성 데모 밭 선택됨", picked.join(" | "));
+    if (!selected) await aPage.locator("header select").selectOption({ index: 1 });
     await tab(aPage, "Clue"); await mode(aPage, "질문하기");
     await send(aPage, "탄저병은 비가 오면 왜 번지나요?");
     const text = await (await lastBot(aPage)).innerText();
