@@ -14,7 +14,7 @@ type Registry = {
 const SHOWN: [string, string][] = [
   ["pestiKorName", "품목명"], ["compName", "회사"], ["useName", "용도"], ["cropName", "작물"],
   ["diseaseWeedName", "병해충"], ["pestiUse", "사용 적기·방법"], ["dilutUnit", "희석배수"],
-  ["useSuittime", "사용 시기 기준"], ["useNum", "사용 횟수 기준"], ["indictSymbl", "계통 표시"],
+  ["useSuittime", "안전사용기준(수확 ~일 전)"], ["useNum", "안전사용기준(~회 이내)"], ["indictSymbl", "계통 표시"],
 ];
 const STEP = 20;
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });

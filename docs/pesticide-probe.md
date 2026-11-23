@@ -85,8 +85,15 @@ uv run --no-sync python -m app.pesticide_registry list
 | 작물 / 병해충 | cropName / diseaseWeedName | |
 | 사용 적기·방법 | pestiUse | 예: "발병 초부터 경엽처리" |
 | 희석배수 | dilutUnit | 예: "1000배 -" |
-| 사용 시기 기준 | useSuittime | **의미 확인 필요**(수확 전 일수로 추정, 단정하지 않으려고 중립 이름 사용) |
-| 사용 횟수 기준 | useNum | **의미 확인 필요** |
+| 안전사용기준(수확 ~일 전) | useSuittime | 안내서 정의 확인(2026-11-23 사용자) |
+| 안전사용기준(~회 이내) | useNum | 안내서 정의 확인(2026-11-23 사용자) |
 | 계통 표시 | indictSymbl | 예: "라3+나1" |
 
 저장만 하고 보이지 않는 필드: pestiCode, diseaseUseSeq, engName, applyFirstRegDate. cmpaItmNm·cropCd·wafindex 등은 저장하지 않는다.
+
+## 운영 적재 결과 (2026-11-23, 사용자 Render Shell)
+
+| 작물 | 병해충 | 전체 | 저장 | 제외 | 조회 시각(UTC) |
+| --- | --- | --- | --- | --- | --- |
+| 고추 | 탄저병 | 628 | 628 | 0 | 2026-11-23 02:21 |
+| 고추 | 역병 | 312 | 312 | 0 | 2026-11-23 02:22 |
