@@ -126,7 +126,7 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
       {canWrite && <button type="button" disabled={busy || loading || !doc} onClick={() => void refreshForecast()}>최신 예보로 갱신</button>}
     </div>
     <p className="hint">{canWrite ? "처음 연결한 지역의 새 예보로 점검을 갱신해요. 처음 사용할 때는 아래에서 저장 자료를 한 번 가져와 주세요." : "저장된 점검표와 응답을 조회해요. 각 항목의 ‘점검 근거 보기’를 열어 원문을 확인하세요."}</p>
-    {loading ? <p>점검표를 불러오는 중이에요.</p> : !doc ? <p>{canWrite ? "아직 점검표가 없어요. 아래에서 저장해 둔 자료를 가져와 주세요." : "아직 데모 점검표가 준비되지 않았어요. 작업 기록과 지역 토양 정보를 먼저 둘러보세요."}</p> : <>
+    {loading ? <p>점검표를 불러오는 중이에요.</p> : !doc ? <p>{canWrite ? "아직 점검표가 없어요. 아래에서 저장해 둔 자료를 가져와 주세요." : "아직 점검표가 준비되지 않았어요. 작업 기록과 지역 토양 정보를 먼저 둘러보세요."}</p> : <>
       <p>남은 점검 <strong>{doc.remaining}개</strong></p>
       <p className="hint">예보 발표: {time(doc.forecast.issued_at_kst)} (한국 시각)<br />예보 격자: {doc.forecast.nx}, {doc.forecast.ny} · 생성 당시 검사한 시각: {doc.forecast.selected_points}개</p>
       {(doc.forecast.expired || doc.forecast.superseded) && <p className="notice">{doc.forecast.expired ? "예보 기간이 지났어요." : "발표 후 시간이 지났어요."} {canWrite ? "‘최신 예보로 갱신’을 누르거나 새로운 예보 원본을 가져오세요. 이전 기록의 응답은 계속 저장할 수 있어요." : "아래 내용은 저장 당시의 점검 근거이며 현재 날씨를 보장하지 않아요."}</p>}

@@ -45,7 +45,7 @@ function VisitorStart() {
   if (role !== "visitor" || loading || farms.some((farm) => farm.shared === false && farm.editable)) return null;
   return <section className="visitor-start" aria-labelledby="visitor-start-title">
     <h2 id="visitor-start-title">내 밭을 만들어 보세요</h2>
-    <p className="hint">내 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 데모 밭은 둘러보기만 할 수 있어요.</p>
+    <p className="hint">내 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 예시 밭은 둘러보기만 할 수 있어요.</p>
     <FarmSetup />
   </section>;
 }

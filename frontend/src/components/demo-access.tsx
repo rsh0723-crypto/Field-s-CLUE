@@ -32,9 +32,9 @@ export function DemoAccountPanel() {
   const account = useDemoAccount();
   if (!account.enabled || !account.role) return null;
   return <div className="demo-account">
-    <p><strong>{account.role === "admin" ? "관리자" : account.role === "visitor" ? `방문자 · ${account.nickname ?? ""}` : "심사자 · 읽기 전용"}</strong>으로 접속했어요.</p>
-    {account.role === "reviewer" && <p className="hint">공용 데모의 기록·점검·근거를 둘러볼 수 있어요. 수정과 외부 API 호출은 관리자만 할 수 있어요.</p>}
-    {account.role === "visitor" && <p className="hint">내가 만든 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 데모 밭은 읽기 전용이에요. 로그아웃하거나 시간이 지나면 이 체험 밭에 다시 들어올 수 없어요.</p>}
+    <p><strong>{account.role === "admin" ? "관리자" : account.role === "visitor" ? `${account.nickname ?? "방문자"} 농부님` : "둘러보기 · 읽기 전용"}</strong>으로 접속했어요.</p>
+    {account.role === "reviewer" && <p className="hint">공용 예시 밭의 기록·점검·근거를 둘러볼 수 있어요. 수정은 관리자만 할 수 있어요.</p>}
+    {account.role === "visitor" && <p className="hint">내가 만든 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 예시 밭은 둘러보기만 할 수 있어요. 로그아웃하거나 시간이 지나면 이 체험 밭에 다시 들어올 수 없어요.</p>}
     <button type="button" disabled={account.busy} onClick={account.logout}>로그아웃</button>
   </div>;
 }
@@ -136,7 +136,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
 
   const loginForm = <form onSubmit={login}><fieldset disabled={busy}><legend>접속 계정</legend>
     <label>계정 종류<select name="role" defaultValue={session?.reviewer_login_enabled ? "reviewer" : "admin"}>
-      {session?.reviewer_login_enabled && <option value="reviewer">심사자 · 읽기 전용</option>}
+      {session?.reviewer_login_enabled && <option value="reviewer">둘러보기 · 읽기 전용</option>}
       <option value="admin">관리자</option>
     </select></label>
     <label>비밀번호<input name="password" type="password" required maxLength={256}
@@ -144,7 +144,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
     <button type="submit">{busy ? "로그인 중" : "로그인"}</button>
   </fieldset></form>;
 
-  if (!session) return <Welcome><section id="demo-access" aria-label="데모 로그인">
+  if (!session) return <Welcome><section id="demo-access" aria-label="로그인">
     {error ? <><p role="alert">{error}</p><button onClick={() => {
       setError(""); setAttempt((value) => value + 1);
     }}>로그인 연결 다시 확인</button></> : <p role="status">로그인 상태를 확인하는 중이에요.</p>}
@@ -174,7 +174,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
         {session.visitor_enabled ? <form onSubmit={visit} className="visit-form">
           <fieldset disabled={busy}><legend>내 밭 만들어 체험하기</legend>
             <p className="hint">별명만 정하면 바로 시작해요. 실제 이름이나 연락처는 쓰지 마세요.</p>
-            <label>별명<input name="nickname" required maxLength={24} pattern="[0-9A-Za-z가-힣 _.\-]+" placeholder="예: 고추농부" /></label>
+            <label>별명<input name="nickname" required maxLength={24} placeholder="예: 고추농부" /></label>
             <button type="submit">{busy ? "접속 중" : "내 밭 만들어 시작하기"}</button>
           </fieldset>
         </form> : session.public_review_enabled ? <button type="button" disabled={busy} onClick={() => void review()}>

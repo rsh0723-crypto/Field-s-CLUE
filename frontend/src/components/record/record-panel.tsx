@@ -93,7 +93,7 @@ export function RecordPanel({ farmId }: { farmId: string }) {
       <h2 id="record-list-title" className={styles.title}>지난 기록</h2>
       {loading && <p role="status">불러오는 중이에요.</p>}
       {!loading && !records.length && !error && <p className="hint">
-        {canWrite ? "아직 기록이 없어요. 첫 기록을 남겨 보세요." : "아직 시연용 작업 기록이 준비되지 않았어요."}</p>}
+        {canWrite ? "아직 기록이 없어요. 첫 기록을 남겨 보세요." : "아직 작업 기록이 없어요."}</p>}
       <ul className={styles.list}>{records.map((item) => <li key={item.id} className={styles.item}>
         <div className={styles.itemHead}>
           <strong>{KINDS[item.kind] || "기타"}</strong>

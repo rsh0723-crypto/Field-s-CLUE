@@ -414,7 +414,9 @@ def review(request: Request):
 
 class VisitInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    nickname: str = Field(min_length=1, max_length=24, pattern=r"^[0-9A-Za-z가-힣 _.-]+$")
+    # Free-form display name (2026-11-23 user decision); only control characters are refused.
+    # It is shown as text and never sent to the model.
+    nickname: str = Field(min_length=1, max_length=24, pattern=r"^[^\x00-\x1f\x7f]+$")
 
 
 @router.post("/visit")

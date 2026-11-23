@@ -41,3 +41,9 @@
   border-radius: 999px; padding: 12px 22px; font-weight: 800; box-shadow: 0 8px 24px rgba(20, 40, 20, .25); white-space: nowrap; z-index: 10;
 }
 label.send { cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+.name { color: var(--leaf); overflow-wrap: anywhere; }
+.welcomeHint { display: grid; gap: 6px; margin: 14px 0 0; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface); border: 1.5px solid var(--leaf); }
+.welcomeHint b { font-size: 17px; }
+.welcomeHint span { color: var(--muted); font-size: 14px; }
+.welcomeLink { justify-self: start; margin-top: 4px; padding: 10px 16px; border-radius: 12px; background: var(--leaf); color: #fff; font-weight: 700; text-decoration: none; }

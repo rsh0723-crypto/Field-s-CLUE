@@ -66,7 +66,7 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       api<Farm[]>("/farms"),
       api<DemoFixture | null>("/demo/fixture").then(
         (value) => ({ value, error: "" }),
-        () => ({ value: null, error: "고정 데모 안내를 불러오지 못했어요. 기존 밭은 선택할 수 있어요." }),
+        () => ({ value: null, error: "예시 밭 안내를 불러오지 못했어요. 기존 밭은 선택할 수 있어요." }),
       ),
     ]).then(([next, demo]) => {
       if (request !== generation.current) return;
