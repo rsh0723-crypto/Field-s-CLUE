@@ -4,7 +4,11 @@ export type SignState = "support" | "counter" | "unknown";
 export type Sign = { id: string; label: string; locator: string; quote: string };
 export type Suggestion = { clue_id: string; state: SignState; why: string };
 export type SuggestResponse = { mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[] };
+export type Judgment =
+  | { status: "suspected"; id: string; label: string; title: string; basis: string[]; note: string; more: string }
+  | { status: "held"; reason: string };
 export type Assessment = {
+  judgment: Judgment;
   outcome: string; gate_reason: string | null; gate_text: string;
   candidates: { id: string; label: string; has_support: boolean }[];
   question: { id: string; label: string } | null;

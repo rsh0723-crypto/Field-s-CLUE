@@ -36,10 +36,15 @@ State = Literal["support", "counter", "unknown"]
 MAX_TEXT = 300
 MAX_IMAGE_BYTES = 1_500_000
 NOTICE = (
-    "병명을 확정하지 않아요. 검토된 관계로 계산한 가능성과 판단 보류 사유, "
-    "공식 원문의 관리 방법만 보여 줘요. "
-    "약제는 농약 등록 정보와 제품 라벨에서 확인하고, 의심되면 농업기술센터에 확인을 요청하세요."
+    "병명은 확인한 단서로 규칙이 정한 '의심'이며 확진이 아니에요. "
+    "약제는 농약 등록 정보를 그대로 보여 주며, 사용 전 제품 라벨을 꼭 확인하세요. "
+    "번지거나 헷갈리면 농업기술센터에 확인을 요청하세요."
 )
+JUDGED_NOTE = (
+    "확인한 단서가 이 병만 가리켜 규칙이 정한 의심 병명이에요. 확진이 아니에요. "
+    "며칠 뒤 같은 부위를 다시 보고, 번지면 농업기술센터에 확인하세요."
+)
+BLOCKING = {"conflicting_evidence", "confirm_photo_answer", "retake_photo"}
 GATE_TEXT = {
     "retake_photo": "사진을 다시 찍으면 더 확인할 수 있어요.",
     "ask_distinguishing_question": "구분 질문에 답하면 더 좁힐 수 있어요.",
@@ -181,6 +186,7 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
     context = tools.get_farm_context(session, farm_id)
     weather = tools.get_weather_summary(session, context["grid"])
     return {
+        "judgment": judge(ranking, knowledge, usable, labels, signs),
         "outcome": ranking.outcome,
         "gate_reason": ranking.gate_reason,
         "gate_text": GATE_TEXT.get(ranking.gate_reason or "", ""),
@@ -199,6 +205,30 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         "notice": NOTICE,
         "reviewed_relation_count": len(knowledge),
     }
+
+
+def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict) -> dict:
+    """Suspected disease name when the confirmed signs point to one candidate only (rules)."""
+    supported = [c for c in ranking.candidates if c.has_support]
+    if not supported:
+        return {"status": "held", "reason": "‘있음’으로 확인한 단서가 없어 병명을 정하지 않았어요."}
+    if len(supported) > 1:
+        names = ", ".join(labels.get(c.id, c.id) for c in supported)
+        return {"status": "held",
+                "reason": f"확인한 단서가 여러 병({names})에 함께 맞아 판정을 보류해요."}
+    if ranking.gate_reason in BLOCKING:
+        return {"status": "held", "reason": GATE_TEXT[ranking.gate_reason]}
+    top = supported[0]
+    present = {o["clue_id"] for o in usable if o["state"] == "support"}
+    basis = sorted({
+        signs[r.object_id]["label"] for r in knowledge
+        if r.candidate_id == top.id and r.relation == "has_clue"
+        and r.polarity == "support" and r.object_id in present
+    })
+    label = labels.get(top.id, top.id)
+    return {"status": "suspected", "id": top.id, "label": label, "title": f"{label} 의심",
+            "basis": basis, "note": JUDGED_NOTE,
+            "more": GATE_TEXT.get(ranking.gate_reason or "", "")}
 
 
 def linked_conditions(

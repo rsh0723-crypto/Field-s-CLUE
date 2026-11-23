@@ -40,7 +40,6 @@ NCPMS_URL = "https://ncpms.rda.go.kr/npmsAPI/service"
 # They are shown as text, never as links for people to open.
 API_ENDPOINTS = frozenset({NCPMS_URL})
 NCPMS_PUBLISHER = "농촌진흥청 국가농작물병해충관리시스템(NCPMS)"
-NCPMS_TITLE = "NCPMS 병 상세정보(SVC05) · 고추 탄저병 · sickKey D00000195"
 # Only descriptive fields are taken. Chemical-control fields are left for the official
 # pesticide registry and product label, so pesticide text is never copied in bulk.
 NCPMS_FIELDS = (
@@ -261,7 +260,8 @@ def paragraphs(text: str) -> list[str]:
 
 
 def ncpms_manifest(
-    texts: dict[str, str], acquisition: str, note: str, collected_at: datetime | None
+    texts: dict[str, str], acquisition: str, note: str, collected_at: datetime | None,
+    crop: str = "고추", topic: str = "탄저병", sick_key: str = "D00000195",
 ) -> Manifest:
     items = []
     for field, label in NCPMS_FIELDS:
@@ -269,7 +269,7 @@ def ncpms_manifest(
             continue
         for index, block in enumerate(paragraphs(texts[field]), start=1):
             items.append(
-                {"locator": f"SVC05 sickKey D00000195 · {label}({field}) · 문단 {index}",
+                {"locator": f"SVC05 sickKey {sick_key} · {label}({field}) · 문단 {index}",
                  "text": block}
             )
     if not items:
@@ -277,14 +277,14 @@ def ncpms_manifest(
     draft = {
         "format": FORMAT,
         "source": {
-            "id": "NCPMS-D00000195-PENDING",
-            "title": NCPMS_TITLE,
+            "id": f"NCPMS-{sick_key}-PENDING",
+            "title": f"NCPMS 병 상세정보(SVC05) · {crop} {topic} · sickKey {sick_key}",
             "url": NCPMS_URL,
             "publisher": NCPMS_PUBLISHER,
             "license": "이용 조건 미확인 · 운영자 확인 필요",
             "license_status": "unconfirmed",
-            "crop": "고추",
-            "topic": "탄저병",
+            "crop": crop,
+            "topic": topic,
             "acquisition": acquisition,
             "acquisition_note": note,
             "collected_at": collected_at.isoformat() if collected_at else None,
@@ -293,7 +293,7 @@ def ncpms_manifest(
         "passages": items,
     }
     manifest = Manifest.model_validate(draft)
-    manifest.source.id = f"NCPMS-D00000195-{content_digest(manifest)[:12]}"
+    manifest.source.id = f"NCPMS-{sick_key}-{content_digest(manifest)[:12]}"
     return checked(manifest)
 
 
@@ -322,6 +322,90 @@ def from_ncpms_file(path: Path) -> Manifest:
         "HTML 태그를 제거한 텍스트이며 원 수집 시각은 확인되지 않음. 최신 수집 아님."
     )
     return ncpms_manifest(texts, "saved_copy", note, None)
+
+
+NCPMS_LICENSE = "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조"
+SICK_KEY = re.compile(r"^[A-Z]\d{8}$")
+
+
+def _ncpms_get(params: dict[str, str], opener=None) -> dict:
+    from urllib.error import URLError
+    from urllib.parse import urlencode
+    from urllib.request import Request, build_opener
+
+    from app.forecast import NoRedirect
+
+    request = Request(NCPMS_URL + "?" + urlencode(params), headers={"Accept": "application/json"})
+    try:
+        # HTTPS only, no redirects or certificate bypass. Never print the request URL.
+        with (opener or build_opener(NoRedirect())).open(request, timeout=15) as response:
+            raw = response.read(MAX_FILE_BYTES + 1)
+        if len(raw) > MAX_FILE_BYTES:
+            raise ValueError
+        return json.loads(raw.decode("utf-8-sig"))
+    except (URLError, OSError, TimeoutError):
+        raise LoadError(
+            "NCPMS HTTPS 요청에 실패했습니다. HTTP로 바꾸지 않습니다. DB는 변경하지 않았습니다."
+        ) from None
+    except (UnicodeError, ValueError):
+        raise LoadError(
+            "NCPMS 응답을 JSON으로 읽지 못했습니다. DB는 변경하지 않았습니다."
+        ) from None
+
+
+def search_ncpms(key: str, crop: str, topic: str, opener=None) -> list[dict]:
+    """SVC01 disease search; returns crop, disease name and sickKey rows for a person to pick."""
+    data = _ncpms_get({"apiKey": key, "serviceCode": "SVC01", "serviceType": "AA003",
+                       "cropName": crop, "sickNameKor": topic, "displayCount": "50",
+                       "startPoint": "1"}, opener)
+    found = []
+
+    def walk(value):
+        if isinstance(value, dict):
+            if "sickKey" in value:
+                found.append({name: str(value.get(name, "")) for name in
+                              ("cropName", "sickNameKor", "sickNameEng", "sickKey")})
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(data)
+    return found
+
+
+def fetch_ncpms(key: str, crop: str, topic: str, sick_key: str, now: datetime,
+                opener=None) -> Manifest:
+    """SVC05 detail for a confirmed sickKey; the response must name the same crop and disease."""
+    if not SICK_KEY.match(sick_key):
+        raise LoadError("sickKey 형식을 확인하세요(예: D00000195).")
+    scope = find_scope(crop, topic)
+    if scope is None:
+        raise LoadError("scopes.py에 등록된 작물·병만 가져옵니다.")
+    data = _ncpms_get({"apiKey": key, "serviceCode": "SVC05", "sickKey": sick_key}, opener)
+    try:
+        service = data["service"]
+        if crop not in str(service["cropName"]) or str(service["sickNameKor"]) != topic:
+            raise ValueError
+        texts = {
+            field: plain(service[field])
+            for field, _ in NCPMS_FIELDS
+            if isinstance(service.get(field), str) and service[field].strip()
+        }
+        if key and any(key in text for text in texts.values()):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise LoadError(
+            f"NCPMS 응답이 {crop} {topic} 상세가 아닙니다. sickKey를 확인하세요. "
+            "DB는 변경하지 않았습니다."
+        ) from None
+    note = ("운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. "
+            "HTML 태그 제거.")
+    manifest = ncpms_manifest(texts, "api_response", note, now, scope.crop, scope.topic, sick_key)
+    manifest.source.license = NCPMS_LICENSE
+    manifest.source.license_status = "confirmed"
+    return manifest
 
 
 D4_HEADER = ["정렬번호", "병충해명", "특징", "발생시기 내용", "등록일자"]
@@ -610,6 +694,13 @@ def main(argv=None) -> int:
     extract_ncpms.add_argument("path", type=Path)
     extract_ncpms.add_argument("--out", type=Path)
     extract_ncpms.add_argument("--license", help="이용 조건 문구(확인한 경우)")
+    fetcher = commands.add_parser(
+        "fetch-ncpms", help="NCPMS 작물·병 상세를 HTTPS로 받아 원문 파일 만들기(DB 변경 없음)"
+    )
+    fetcher.add_argument("--crop", default="고추")
+    fetcher.add_argument("--topic", required=True)
+    fetcher.add_argument("--sick-key", help="없으면 SVC01로 검색해 sickKey 후보만 출력")
+    fetcher.add_argument("--out", type=Path)
     extract_d4 = commands.add_parser("extract-d4", help="D4 병해충 정보 CSV에서 작물·병 행만 변환")
     extract_d4.add_argument("path", type=Path)
     extract_d4.add_argument("--crop", default="고추")
@@ -630,6 +721,16 @@ def main(argv=None) -> int:
             if args.license:
                 manifest.source.license = args.license.strip()[:160]
                 manifest.source.license_status = "confirmed"
+            write_manifest(manifest, args.out)
+            return 0
+        if args.command == "fetch-ncpms":
+            key = Settings().ncpms_api_key.get_secret_value()
+            if not key:
+                raise LoadError("Render Environment에 NCPMS_OPENAPI_KEY를 등록하세요.")
+            if not args.sick_key:
+                print(json.dumps(search_ncpms(key, args.crop, args.topic), ensure_ascii=False))
+                return 0
+            manifest = fetch_ncpms(key, args.crop, args.topic, args.sick_key, datetime.now(UTC))
             write_manifest(manifest, args.out)
             return 0
         if args.command == "extract-d4":

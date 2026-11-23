@@ -13,7 +13,7 @@ R_ANT_ACT_HEALTHY_SEED,CAND_PEPPER_ANTHRACNOSE,탄저병,treated_by,ACT_HEALTHY_
 R_ANT_ACT_SEED_DISINFECT,CAND_PEPPER_ANTHRACNOSE,탄저병,treated_by,ACT_SEED_DISINFECTION,action,종자 소독 후 파종,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P010,방제방법 2
 R_ANT_ACT_RESISTANT,CAND_PEPPER_ANTHRACNOSE,탄저병,treated_by,ACT_RESISTANT_VARIETY,action,잘 걸리지 않는 품종 선택,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P011,방제방법 3
 R_PHY_APPLIES_PEPPER,CAND_PEPPER_PHYTOPHTHORA,역병,applies_to,CROP_PEPPER,crop,고추,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,고추역병 · D4 정렬번호 14
-R_PHY_APPLIES_STEM,CAND_PEPPER_PHYTOPHTHORA,역병,applies_to,PART_STEM,part,줄기,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,지면에 접촉하거나 가까운 줄기
+R_PHY_APPLIES_STEM,CAND_PEPPER_PHYTOPHTHORA,역병,applies_to,PART_STEM_BASE,part,땅 가까운 줄기(지제부),CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,지면에 접촉하거나 가까운 줄기
 R_PHY_CLUE_STEM_ROT,CAND_PEPPER_PHYTOPHTHORA,역병,has_clue,CLUE_STEM_BASE_DARK_ROT,clue,땅에 닿거나 가까운 줄기가 짙은 회갈색으로 썩음,CROP_PEPPER,고추,support,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,줄기 표면이 짙은 회갈색으로 변하여 썩어
 R_PHY_CLUE_WILT,CAND_PEPPER_PHYTOPHTHORA,역병,has_clue,CLUE_WHOLE_PLANT_WILT,clue,포기 전체가 시들어 죽음,CROP_PEPPER,고추,support,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,심하면 포기 전체가 시들어 죽는다
 R_PHY_Q_STEM_ROT,CAND_PEPPER_PHYTOPHTHORA,역병,distinguished_by,Q_STEM_BASE_ROT,question,땅에 가까운 줄기가 짙은 회갈색으로 썩었나요?,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,줄기 밑동 썩음 여부로 구분

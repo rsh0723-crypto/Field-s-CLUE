@@ -26,7 +26,7 @@ export function ClueAnswer({ data, farmId, onStartSymptoms }: { data: AskRespons
     {data.status === "guarded" && data.intent === "pesticide_request" &&
       <a className={styles.lookup} href={data.pesticide_lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 등록 정보 확인</a>}
     {data.status === "guarded" && data.intent === "pesticide_request" && farmId && data.scope &&
-      <PesticideRegistry farmId={farmId} disease={data.scope.topic} />}
+      <PesticideRegistry farmId={farmId} disease={data.scope.topic} grouped />}
     {onStartSymptoms && <button type="button" className={styles.secondary} onClick={onStartSymptoms}>증상 확인 시작</button>}
     {data.evidence.length > 0 && <details className={styles.evidence} open={data.status !== "guarded"}>
       <summary>근거 {data.evidence.length}개 보기</summary>
