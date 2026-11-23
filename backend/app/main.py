@@ -11,6 +11,7 @@ from app.agent.provider import OpenAIProvider
 from app.agent.routes import router as agent_router
 from app.agent.symptom_routes import router as symptom_router
 from app.agent.symptoms import OpenAISymptomProvider
+from app.charset import JsonCharsetMiddleware
 from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ask_router)
     app.include_router(symptom_router)
     app.add_middleware(DemoAccessMiddleware, service=app.state.demo_access)
+    app.add_middleware(JsonCharsetMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

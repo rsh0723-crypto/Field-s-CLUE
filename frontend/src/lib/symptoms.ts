@@ -13,7 +13,7 @@ export type Assessment = {
   weather: { issued_at: string | null; events: { start_at: string; end_at: string }[]; note: string };
   steps: { candidate: string; kind: "reviewed_action" | "official_passage"; text: string; locator?: string; url: string | null }[];
   pesticide_lookup_url: string; notice: string; reviewed_relation_count: number;
-  saved: { case_id: string; record_id: string | null; saved_observations: number } | null;
+  saved: { case_id: string; opened_at: string; record_id: string | null; saved_observations: number } | null;
 };
 
 export const STATE_LABEL: Record<SignState, string> = { support: "있음", counter: "없음", unknown: "모름" };

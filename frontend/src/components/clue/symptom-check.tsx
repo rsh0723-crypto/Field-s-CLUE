@@ -87,7 +87,8 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
     </div>}
     {result?.saved && photo && PHOTO_UPLOAD_ENABLED && <div className={styles.cond}>
       <span className={styles.label}>첨부한 사진도 사례에 저장할까요?</span>
-      <CasePhotoUpload farmId={farmId} bytes={photo} uploadId={uploadId} onUploading={setBusy} />
+      <CasePhotoUpload farmId={farmId} bytes={photo} uploadId={uploadId} onUploading={setBusy}
+        initialCase={{ id: result.saved.case_id, opened_at: result.saved.opened_at }} />
     </div>}
   </div>;
 }
@@ -101,7 +102,8 @@ function SymptomResult({ result, farmId }: { result: Assessment; farmId: string 
         ? <>검토된 관계로 보면 <b>{result.candidates.map((c) => c.label).join(", ")}</b> 가능성을 함께 살펴봐야 해요.</>
         : "고른 특징으로는 살펴볼 후보가 없어요."}
       {result.gate_text && <p className={styles.meta}>판단 보류: {result.gate_text}</p>}
-      {result.question && <p className={styles.meta}>구분 질문: <b>{result.question.label}</b></p>}
+      {result.question && <p className={styles.meta}>구분 질문: <b>{result.question.label}</b>
+        {!result.saved && " 확인했으면 위 목록에서 해당 특징을 고친 뒤 다시 보기를 누르세요."}</p>}
     </div>
     {result.conditions.length > 0 && <div className={styles.cond}>
       <span className={styles.label}>관련 조건 · 원문</span>

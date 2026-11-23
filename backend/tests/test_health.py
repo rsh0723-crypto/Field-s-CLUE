@@ -36,3 +36,13 @@ def test_unknown_origin_is_not_allowed():
     )
     assert response.status_code == 400
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_json_responses_declare_utf8(app_url):
+    from test_records import connect
+
+    with connect(app_url) as client:
+        ok = client.get("/health")
+        missing = client.get("/farms/00000000-0000-0000-0000-000000000000")
+    assert ok.headers["content-type"] == "application/json; charset=utf-8"
+    assert missing.headers["content-type"] == "application/json; charset=utf-8"

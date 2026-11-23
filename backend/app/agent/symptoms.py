@@ -284,7 +284,8 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
         session.flush()
         session.add(StatusChange(record_id=record.id, status="unknown", version=1, changed_at=now))
         record_id = record.id
-    return {"case_id": case_id, "record_id": record_id, "saved_observations": len(usable),
+    return {"case_id": case_id, "opened_at": now.isoformat(), "record_id": record_id,
+            "saved_observations": len(usable),
             "weather_saved": True, "crop": crop}
 
 
