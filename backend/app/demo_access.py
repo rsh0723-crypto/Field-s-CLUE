@@ -14,10 +14,12 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
+    ForeignKey,
     Integer,
     String,
     Table,
     delete,
+    func,
     insert,
     select,
     text,
@@ -28,7 +30,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-from app.models import Base
+from app.models import Base, Farm
 
 sessions = Table(
     "demo_sessions", Base.metadata,
@@ -36,7 +38,17 @@ sessions = Table(
     Column("role", String(12), nullable=False),
     Column("credential_version", String(64), nullable=False),
     Column("expires_at", DateTime(timezone=True), nullable=False, index=True),
-    CheckConstraint("role IN ('admin','reviewer')", name="ck_demo_session_role"),
+    Column("visitor_id", String(32)),
+    Column("nickname", String(24)),
+    CheckConstraint("role IN ('admin','reviewer','visitor')", name="ck_demo_session_role"),
+    CheckConstraint("role <> 'visitor' OR visitor_id IS NOT NULL", name="ck_demo_session_visitor"),
+)
+# A farm with a row here belongs to one visitor; farms without a row are shared demo farms.
+visitor_farms = Table(
+    "visitor_farms", Base.metadata,
+    Column("farm_id", ForeignKey("farms.id"), primary_key=True),
+    Column("visitor_id", String(32), nullable=False, index=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
 )
 counters = Table(
     "demo_usage_counters", Base.metadata,
@@ -122,6 +134,9 @@ class DemoAccess:
         version_secrets = {
             "admin": self.passwords["admin"],
             "reviewer": reviewer_secret + f":public={settings.demo_public_review_enabled}",
+            # Changing the admin password or turning visitors off ends every visitor session.
+            "visitor": "visitor:" + self.passwords["admin"]
+            + f":enabled={settings.demo_visitor_enabled}",
         }
         self.versions = {
             role: hashlib.pbkdf2_hmac(
@@ -146,7 +161,10 @@ class DemoAccess:
             or not hmac.compare_digest(row.credential_version, self.versions.get(row.role, ""))
         ):
             return None
-        return {"role": row.role, "expires_at": aware(row.expires_at).isoformat()}
+        return {
+            "role": row.role, "expires_at": aware(row.expires_at).isoformat(),
+            "visitor_id": row.visitor_id, "nickname": row.nickname,
+        }
 
     def login(self, role, password, now):
         self.require_configured()
@@ -163,7 +181,14 @@ class DemoAccess:
         take_limits(self.engine, [("review_login_minute", 60, 30)], now)
         return self.issue_session("reviewer", now)
 
-    def issue_session(self, role, now):
+    def visit(self, nickname, now):
+        if not self.settings.demo_visitor_enabled:
+            raise AccessError(404, "내 밭 체험이 활성화되어 있지 않아요.")
+        self.require_configured()
+        take_limits(self.engine, [("visit_login_minute", 60, 20)], now)
+        return self.issue_session("visitor", now, visitor_id=token_urlsafe(16), nickname=nickname)
+
+    def issue_session(self, role, now, visitor_id=None, nickname=None):
         token = token_urlsafe(32)
         expires = now + timedelta(minutes=self.settings.demo_session_minutes)
         with self.engine.begin() as connection:
@@ -171,8 +196,12 @@ class DemoAccess:
             connection.execute(insert(sessions).values(
                 token_hash=token_hash(token), role=role,
                 credential_version=self.versions[role], expires_at=expires,
+                visitor_id=visitor_id, nickname=nickname,
             ))
-        return {"access_token": token, "role": role, "expires_at": expires.isoformat()}
+        return {
+            "access_token": token, "role": role, "expires_at": expires.isoformat(),
+            "nickname": nickname,
+        }
 
     def logout(self, token):
         if token:
@@ -187,23 +216,73 @@ class DemoAccess:
         session = self.session(token, now)
         if session is None:
             raise AccessError(401, "로그인이 필요해요. 다시 로그인해 주세요.")
-        if method not in {"GET", "HEAD"}:
-            if session["role"] != "admin":
-                raise AccessError(
-                    403, "심사자 계정은 읽기 전용이에요. 변경은 관리자만 할 수 있어요."
-                )
-            limits = [("mutation_minute", 60, 120)]
-            if path.endswith("/location/address-search"):
-                limits += [("geocode_minute", 60, 10),
-                           ("geocode_day", 86400, self.settings.demo_geocode_daily_limit)]
-            elif path.endswith("/checklists/refresh"):
-                limits += [("forecast_minute", 60, 5),
-                           ("forecast_day", 86400, self.settings.demo_forecast_daily_limit)]
-            elif path.endswith("/assistant/preview") or path.endswith("/ask"):
-                limits += [("ai_minute", 60, 3),
-                           ("ai_day", 86400, self.settings.demo_ai_daily_limit)]
-            take_limits(self.engine, limits, now)
+        role, visitor = session["role"], session["visitor_id"]
+        farm_id = farm_in_path(path)
+        if farm_id is not None and role != "admin":
+            self.check_farm(farm_id, role, visitor, method)
+        if method in {"GET", "HEAD"}:
+            return session
+        if role == "reviewer" or (role == "visitor" and farm_id is None and path != "/farms"):
+            raise AccessError(
+                403, "읽기 전용이에요. 변경은 관리자나 ‘내 밭’에서만 할 수 있어요."
+            )
+        limits = [("mutation_minute", 60, 120)]
+        if role == "visitor":
+            limits += [(f"vmut:{visitor}", 60, 30)]
+            if path == "/farms" and method == "POST":
+                self.check_farm_quota(visitor)
+            if path.endswith("/photos") or "/photos?" in path:
+                limits += [(f"vph:{visitor}", 86400, self.settings.demo_visitor_photo_daily_limit)]
+        if path.endswith("/location/address-search"):
+            limits += [("geocode_minute", 60, 10),
+                       ("geocode_day", 86400, self.settings.demo_geocode_daily_limit)]
+        elif path.endswith("/checklists/refresh"):
+            limits += [("forecast_minute", 60, 5),
+                       ("forecast_day", 86400, self.settings.demo_forecast_daily_limit)]
+        elif path.endswith("/assistant/preview") or path.endswith("/ask"):
+            limits += [("ai_minute", 60, 3),
+                       ("ai_day", 86400, self.settings.demo_ai_daily_limit)]
+            if role == "visitor":
+                limits += [(f"vai:{visitor}", 86400, self.settings.demo_visitor_ai_daily_limit)]
+        take_limits(self.engine, limits, now)
         return session
+
+    def check_farm(self, farm_id, role, visitor, method):
+        with self.engine.connect() as connection:
+            row = connection.execute(
+                select(Farm.id, visitor_farms.c.visitor_id)
+                .outerjoin(visitor_farms, visitor_farms.c.farm_id == Farm.id)
+                .where(Farm.id == farm_id)
+            ).first()
+        if row is None:
+            return  # the route answers 404 for a missing farm
+        owner = row.visitor_id
+        # Other visitors' farms are hidden, not merely locked.
+        if owner is not None and (role != "visitor" or owner != visitor):
+            raise AccessError(404, "밭을 찾을 수 없습니다.")
+        if owner is None and role == "visitor" and method not in {"GET", "HEAD"}:
+            raise AccessError(
+                403, "공용 데모 밭은 읽기 전용이에요. ‘내 밭’을 만들어 기록해 보세요."
+            )
+
+    def check_farm_quota(self, visitor):
+        with self.engine.connect() as connection:
+            owned = connection.scalar(
+                select(func.count()).select_from(visitor_farms)
+                .where(visitor_farms.c.visitor_id == visitor)
+            )
+        if owned >= self.settings.demo_visitor_farm_limit:
+            raise AccessError(
+                429, f"내 밭은 {self.settings.demo_visitor_farm_limit}개까지 만들 수 있어요."
+            )
+
+
+FARM_PATH = re.compile(r"^/farms/([0-9a-fA-F-]{36})(?:/|$)")
+
+
+def farm_in_path(path):
+    match = FARM_PATH.match(path)
+    return match.group(1).lower() if match else None
 
 
 class DemoAccessMiddleware(BaseHTTPMiddleware):
@@ -213,10 +292,13 @@ class DemoAccessMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request, call_next):
         path = request.url.path
-        public = path in {"/health", "/auth/session", "/auth/login", "/auth/logout", "/auth/review"}
+        public = path in {
+            "/health", "/auth/session", "/auth/login", "/auth/logout",
+            "/auth/review", "/auth/visit",
+        }
         if self.service.settings.demo_auth_enabled and not public and request.method != "OPTIONS":
             try:
-                await run_in_threadpool(
+                request.state.demo_session = await run_in_threadpool(
                     self.service.authorize, request.method, path,
                     bearer(request.headers.get("Authorization", "")),
                 )
@@ -263,6 +345,7 @@ def session_status(request: Request):
     return {
         "enabled": True, "configured": True, "role": None, "expires_at": None,
         "public_review_enabled": access.settings.demo_public_review_enabled,
+        "visitor_enabled": access.settings.demo_visitor_enabled,
         "reviewer_login_enabled": access.reviewer_login_enabled,
     } | (session or {})
 
@@ -311,3 +394,23 @@ def review(request: Request):
         return error_response(error)
     except SQLAlchemyError:
         raise HTTPException(503, "인증 DB를 준비 중이에요. 관리자에게 문의해 주세요.") from None
+
+
+class VisitInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    nickname: str = Field(min_length=1, max_length=24, pattern=r"^[0-9A-Za-z가-힣 _.-]+$")
+
+
+@router.post("/visit")
+def visit(body: VisitInput, request: Request):
+    """Enter as a visitor with a nickname: own farms to write, shared demo farms to read."""
+    access = request.app.state.demo_access
+    if not access.settings.demo_auth_enabled:
+        raise HTTPException(409, "로컬 개발 모드에서는 체험 로그인이 필요하지 않아요.")
+    try:
+        return access.visit(body.nickname, utc_now())
+    except AccessError as error:
+        return error_response(error)
+    except SQLAlchemyError:
+        raise HTTPException(503, "인증 DB를 준비 중이에요. 관리자에게 문의해 주세요.") from None
+

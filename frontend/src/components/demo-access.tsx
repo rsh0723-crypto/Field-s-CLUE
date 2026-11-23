@@ -4,24 +4,37 @@ import { createContext, type FormEvent, type ReactNode, useContext, useEffect, u
 import { Wordmark } from "@/components/brand/logo";
 import { api, apiRequest, setDemoToken } from "@/lib/api";
 
+type Role = "admin" | "reviewer" | "visitor";
 type Session = {
-  enabled: boolean; configured: boolean; role: "admin" | "reviewer" | null; expires_at: string | null;
-  public_review_enabled?: boolean; reviewer_login_enabled?: boolean;
+  enabled: boolean; configured: boolean; role: Role | null; expires_at: string | null;
+  nickname?: string | null;
+  public_review_enabled?: boolean; reviewer_login_enabled?: boolean; visitor_enabled?: boolean;
 };
-type Login = { access_token: string; role: "admin" | "reviewer"; expires_at: string };
+type Login = { access_token: string; role: Role; expires_at: string; nickname?: string | null };
+/** Whether the selected farm may be changed. FarmProvider narrows it per farm. */
 const WriteContext = createContext(true);
-type Account = { enabled: boolean; role: Session["role"]; busy: boolean; logout: () => void };
-const AccountContext = createContext<Account>({ enabled: false, role: null, busy: false, logout: () => {} });
+/** Whether this account may create its own farms (admin, visitor, local development). */
+const CreateContext = createContext(true);
+type Account = { enabled: boolean; role: Session["role"]; nickname: string | null; busy: boolean; logout: () => void };
+const AccountContext = createContext<Account>({ enabled: false, role: null, nickname: null, busy: false, logout: () => {} });
 export function useCanWrite() { return useContext(WriteContext); }
+export function useCanCreateFarm() { return useContext(CreateContext); }
 export function useDemoAccount() { return useContext(AccountContext); }
+
+/** Narrows writing to the selected farm: a visitor writes only in farms it created. */
+export function FarmWriteScope({ editable, children }: { editable: boolean; children: ReactNode }) {
+  const base = useContext(WriteContext);
+  return <WriteContext.Provider value={base && editable}>{children}</WriteContext.Provider>;
+}
 
 /** Role and logout, shown on My Farm instead of above every tab. */
 export function DemoAccountPanel() {
   const account = useDemoAccount();
   if (!account.enabled || !account.role) return null;
   return <div className="demo-account">
-    <p><strong>{account.role === "admin" ? "관리자" : "심사자 · 읽기 전용"}</strong>으로 접속했어요.</p>
+    <p><strong>{account.role === "admin" ? "관리자" : account.role === "visitor" ? `방문자 · ${account.nickname ?? ""}` : "심사자 · 읽기 전용"}</strong>으로 접속했어요.</p>
     {account.role === "reviewer" && <p className="hint">공용 데모의 기록·점검·근거를 둘러볼 수 있어요. 수정과 외부 API 호출은 관리자만 할 수 있어요.</p>}
+    {account.role === "visitor" && <p className="hint">내가 만든 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 데모 밭은 읽기 전용이에요. 로그아웃하거나 시간이 지나면 이 체험 밭에 다시 들어올 수 없어요.</p>}
     <button type="button" disabled={account.busy} onClick={account.logout}>로그아웃</button>
   </div>;
 }
@@ -89,6 +102,18 @@ export function DemoAccess({ children }: { children: ReactNode }) {
     finally { setBusy(false); }
   }
 
+  async function visit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nickname = String(new FormData(event.currentTarget).get("nickname") || "").trim();
+    setBusy(true); setError("");
+    try {
+      const result = await api<Login>("/auth/visit", { method: "POST", body: JSON.stringify({ nickname }) });
+      setDemoToken(result.access_token);
+      setSession((value) => value ? { ...value, role: result.role, expires_at: result.expires_at, nickname: result.nickname } : null);
+    } catch (error) { setError((error as Error).message); }
+    finally { setBusy(false); }
+  }
+
   async function review() {
     setBusy(true); setError("");
     try {
@@ -126,21 +151,35 @@ export function DemoAccess({ children }: { children: ReactNode }) {
     }}>로그인 연결 다시 확인</button></> : <p role="status">로그인 상태를 확인하는 중이에요.</p>}
   </section></Welcome>;
 
-  const account: Account = { enabled: session.enabled, role: session.role, busy, logout: () => void logout() };
+  const account: Account = {
+    enabled: session.enabled, role: session.role, nickname: session.nickname ?? null, busy, logout: () => void logout(),
+  };
   if (!session.enabled) return <AccountContext.Provider value={account}>
     <WriteContext.Provider value={true}>{children}</WriteContext.Provider>
   </AccountContext.Provider>;
 
-  if (session.role) return <AccountContext.Provider value={account}>
-    {error && <p role="alert">{error}</p>}
-    <WriteContext.Provider value={session.role === "admin"}>{children}</WriteContext.Provider>
-  </AccountContext.Provider>;
+  if (session.role) {
+    const writer = session.role === "admin" || session.role === "visitor";
+    return <AccountContext.Provider value={account}>
+      {error && <p role="alert">{error}</p>}
+      <CreateContext.Provider value={writer}>
+        <WriteContext.Provider value={writer}>{children}</WriteContext.Provider>
+      </CreateContext.Provider>
+    </AccountContext.Provider>;
+  }
 
   return <Welcome>
     <section id="demo-access" aria-label="데모 로그인" className="demo-access">
       {error && <p role="alert">{error}</p>}
       {!session.configured ? <p>제출용 로그인을 준비 중이에요. 관리자 설정이 완료되면 이용할 수 있어요.</p> : <>
         <h2>밭의단서 데모 로그인</h2>
+        {session.visitor_enabled && <form onSubmit={visit} className="visit-form">
+          <fieldset disabled={busy}><legend>내 밭 만들어 체험하기</legend>
+            <p className="hint">별명만 정하면 나만의 체험 밭에 기록·사진·질문을 저장할 수 있어요. 실제 이름이나 연락처는 쓰지 마세요.</p>
+            <label>별명<input name="nickname" required maxLength={24} pattern="[0-9A-Za-z가-힣 _.\-]+" placeholder="예: 고추농부" /></label>
+            <button type="submit">{busy ? "접속 중" : "내 밭 만들어 시작하기"}</button>
+          </fieldset>
+        </form>}
         {session.public_review_enabled ? <>
           <p>로그인 비밀번호 없이 합성 데모의 기록과 점검 근거를 둘러보세요. 자료 수정과 외부 API 호출은 제한돼요.</p>
           <button type="button" disabled={busy} onClick={() => void review()}>

@@ -1,11 +1,17 @@
 "use client";
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { useCanWrite } from "@/components/demo-access";
+import { FarmWriteScope, useCanWrite, useDemoAccount } from "@/components/demo-access";
 import type { DemoFixture } from "@/components/demo-cases";
 import { api } from "@/lib/api";
 
-export type Farm = { id: string; name: string; crop: string; planted_on: string; repeat_cropping: boolean };
+export type Farm = {
+  id: string; name: string; crop: string; planted_on: string; repeat_cropping: boolean;
+  /** Shared demo farm (no visitor owner). Absent on older servers. */
+  shared?: boolean;
+  /** The current account may change this farm. Absent on older servers. */
+  editable?: boolean;
+};
 export type NewFarm = { name: string; planted_on: string; repeat_cropping: boolean };
 
 type FarmState = {
@@ -44,6 +50,7 @@ function remember(id: string) {
 /** Farms, the selected farm and the synthetic demo fixture, shared by every tab. */
 export function FarmProvider({ children }: { children: ReactNode }) {
   const canWrite = useCanWrite();
+  const { role } = useDemoAccount();
   const [farms, setFarms] = useState<Farm[]>([]);
   const [selected, setSelected] = useState("");
   const [fixture, setFixture] = useState<DemoFixture | null>(null);
@@ -67,14 +74,16 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       setFarms(next); setFixture(demo.value); setFixtureError(demo.error); setError("");
       const previous = remembered();
       const pinned = demo.value && next.some((farm) => farm.id === demo.value?.farm_id) ? demo.value.farm_id : "";
+      const own = next.find((farm) => farm.shared === false && farm.editable);
       const initial = next.some((farm) => farm.id === previous) ? previous
-        : !canWrite && pinned ? pinned
-          : next.length === 1 ? next[0].id : "";
+        : role === "visitor" && own ? own.id
+          : (!canWrite || role === "visitor") && pinned ? pinned
+            : next.length === 1 ? next[0].id : "";
       setSelected(initial); remember(initial);
     }, (failure: Error) => {
       if (request === generation.current) setError(failure.message);
     }).finally(() => { if (request === generation.current) setLoading(false); });
-  }, [canWrite]);
+  }, [canWrite, role]);
 
   useEffect(() => { void fetchFarms(); }, [fetchFarms]);
   const reload = useCallback(() => { setLoading(true); void fetchFarms(); }, [fetchFarms]);
@@ -86,9 +95,12 @@ export function FarmProvider({ children }: { children: ReactNode }) {
     return farm;
   }, [selectFarm]);
 
+  const current = farms.find((item) => item.id === selected);
   const value: FarmState = {
-    farms, selected, farm: farms.find((item) => item.id === selected), fixture, fixtureError,
+    farms, selected, farm: current, fixture, fixtureError,
     loading, error, selectFarm, addFarm, reload,
   };
-  return <FarmContext.Provider value={value}>{children}</FarmContext.Provider>;
+  return <FarmContext.Provider value={value}>
+    <FarmWriteScope editable={current ? current.editable !== false : true}>{children}</FarmWriteScope>
+  </FarmContext.Provider>;
 }

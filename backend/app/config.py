@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     demo_geocode_daily_limit: int = Field(default=100, ge=0, le=10000)
     demo_forecast_daily_limit: int = Field(default=100, ge=0, le=10000)
     demo_ai_daily_limit: int = Field(default=20, ge=0, le=1000)
+    # Visitors enter with a nickname, get their own farms, and read the shared demo farms.
+    demo_visitor_enabled: bool = True
+    demo_visitor_farm_limit: int = Field(default=3, ge=0, le=20)
+    demo_visitor_ai_daily_limit: int = Field(default=5, ge=0, le=100)
+    demo_visitor_photo_daily_limit: int = Field(default=20, ge=0, le=500)
 
     database_url: str = "sqlite:///data/local/fields-clue.sqlite3"
 

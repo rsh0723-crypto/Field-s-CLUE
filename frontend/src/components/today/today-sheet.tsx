@@ -6,6 +6,9 @@ import { NeedFarm } from "@/components/app/app-shell";
 import { MicButton } from "@/components/clue/mic-button";
 import { PhotoButton } from "@/components/clue/photo-button";
 import { setPendingPhoto } from "@/lib/pending-photo";
+import Link from "next/link";
+import { useFarms } from "@/components/app/farm-context";
+import { useDemoAccount } from "@/components/demo-access";
 import { FarmAlertInbox } from "@/components/farm-alert-inbox";
 import styles from "./today-sheet.module.css";
 
@@ -55,9 +58,17 @@ export function TodaySheet({ scene }: { scene?: ReactNode }) {
         </button>
       </div>
       <AskBox />
+      <VisitorHint />
       <div id="today-alerts" tabIndex={-1} className={styles.checks}>
         <NeedFarm>{(farmId) => <FarmAlertInbox key={farmId} farmId={farmId} limit={3} />}</NeedFarm>
       </div>
     </section> : <button type="button" className={styles.peek} onClick={() => setOpen(true)}>무엇이 궁금하세요?</button>}
   </div>;
+}
+
+function VisitorHint() {
+  const { role } = useDemoAccount();
+  const { farms, loading } = useFarms();
+  if (role !== "visitor" || loading || farms.some((farm) => farm.shared === false && farm.editable)) return null;
+  return <p className="notice">지금은 공용 데모 밭을 보고 있어요. <Link href="/farm">My Farm에서 내 밭 만들기</Link></p>;
 }

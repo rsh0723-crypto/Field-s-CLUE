@@ -31,6 +31,8 @@ class FarmInput(Input):
 class FarmOutput(FarmInput):
     model_config = ConfigDict(from_attributes=True)
     id: str
+    shared: bool = True  # shared demo farm (no visitor owner)
+    editable: bool = True  # the current account may change this farm
 
 
 class RecordInput(Input):
