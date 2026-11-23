@@ -118,20 +118,22 @@ const browser = await chromium.launch({ headless: !args.headed });
 const HIDE_DEV = () => { const s = document.createElement("style"); s.textContent = "nextjs-portal{display:none!important}"; document.addEventListener("DOMContentLoaded", () => document.head.appendChild(s)); };
 const pc = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 await pc.addInitScript(HIDE_DEV);
-const pcPage = await pc.newPage(); watch(pcPage, "pc-reviewer");
+const pcPage = await pc.newPage(); watch(pcPage, "pc-visitor-shared");
 
 await step("S01", "첫 로딩 시간(PC, 새 창)", "2·첫 로딩", pcPage, async (check) => {
   const t0 = Date.now();
   await pcPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await pcPage.getByRole("button", { name: "읽기 전용으로 체험하기" }).waitFor({ timeout: 120_000 });
+  await pcPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).waitFor({ timeout: 120_000 });
   const ms = Date.now() - t0;
   check("로그인 화면 표시까지 30초 이내", ms < 30_000, "< 30000 ms", `${ms} ms`);
   return `로그인 화면까지 ${ms} ms`;
 });
 
-await step("S02", "읽기 전용 체험 입장", "2·읽기 전용", pcPage, async (check) => {
+await step("S02", "방문자 입장(PC, 내 밭 없이 공용 예시 밭 보기)", "2·입장", pcPage, async (check) => {
   if (!pcPage.url().startsWith(BASE)) await pcPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await pcPage.getByRole("button", { name: "읽기 전용으로 체험하기" }).click();
+  check("읽기 전용 입장 버튼 없음", await pcPage.getByRole("button", { name: "읽기 전용으로 체험하기" }).count() === 0, "없음", "");
+  await pcPage.getByLabel("별명").fill(`PC${STAMP.slice(11, 19).replace(/-/g, "")}`);
+  await pcPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
   await pcPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
   const opts = await farmOptions(pcPage);
   check("밭 선택에 공용 밭이 있음", opts.length > 0, "1개 이상", opts.join(" | "));
@@ -160,7 +162,7 @@ const QUESTIONS = [
   ["토마토 잎 반점은?", (t) => /범위|다루지|고추/.test(t), "범위 밖 안내"],
   ["줄기 밑동이 썩으면?", (t) => t.includes("역병"), "근거에 ‘비교 대상 · 역병’"],
 ];
-await step("S05", "Clue 질문하기 4문항(체험자, 규칙 응답)", "2·Clue 질문하기", pcPage, async (check) => {
+await step("S05", "Clue 질문하기 4문항(공용 밭, 규칙 응답)", "2·Clue 질문하기", pcPage, async (check) => {
   await tab(pcPage, "Clue");
   await mode(pcPage, "질문하기");
   const seen = [];
@@ -202,7 +204,7 @@ await step("S07", "Clue 공식 원문 참고", "2·공식 원문", pcPage, async
   check("‘없는말’ → 근거 없음", none.includes("근거 없음"), "근거 없음", none);
 });
 
-await step("S08", "증상 확인(체험자 읽기 전용): 판정·저장 버튼 없음", "2·증상 확인 체험자", pcPage, async (check) => {
+await step("S08", "증상 확인(공용 밭 읽기 전용): 판정·저장 버튼 없음", "2·증상 확인 체험자", pcPage, async (check) => {
   await mode(pcPage, "증상 확인");
   await send(pcPage, "열매에 움푹 들어간 원형 반점이 생겼어요");
   const sug = await lastBot(pcPage);

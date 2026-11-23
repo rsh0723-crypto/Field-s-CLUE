@@ -44,7 +44,6 @@ function Welcome({ children }: { children: ReactNode }) {
     <Wordmark size={44} />
     <h1>내 밭을 걸으며,<br />궁금한 걸 단서로 남겨요.</h1>
     <p className="description">기록과 날씨를 함께 돌아보고, 다음에 확인할 일을 챙깁니다.</p>
-    <p className="notice">기상 기반 자체 점검이며, 병의 확정 진단이나 농약 처방을 제공하지 않아요.</p>
     {children}
   </div>;
 }
@@ -169,25 +168,21 @@ export function DemoAccess({ children }: { children: ReactNode }) {
   }
 
   return <Welcome>
-    <section id="demo-access" aria-label="데모 로그인" className="demo-access">
+    <section id="demo-access" aria-label="시작하기" className="demo-access start">
       {error && <p role="alert">{error}</p>}
-      {!session.configured ? <p>제출용 로그인을 준비 중이에요. 관리자 설정이 완료되면 이용할 수 있어요.</p> : <>
-        <h2>밭의단서 데모 로그인</h2>
-        {session.visitor_enabled && <form onSubmit={visit} className="visit-form">
+      {!session.configured ? <p>로그인을 준비 중이에요. 잠시 후 다시 열어 주세요.</p> : <>
+        {session.visitor_enabled ? <form onSubmit={visit} className="visit-form">
           <fieldset disabled={busy}><legend>내 밭 만들어 체험하기</legend>
-            <p className="hint">별명만 정하면 나만의 체험 밭에 기록·사진·질문을 저장할 수 있어요. 실제 이름이나 연락처는 쓰지 마세요.</p>
+            <p className="hint">별명만 정하면 바로 시작해요. 실제 이름이나 연락처는 쓰지 마세요.</p>
             <label>별명<input name="nickname" required maxLength={24} pattern="[0-9A-Za-z가-힣 _.\-]+" placeholder="예: 고추농부" /></label>
             <button type="submit">{busy ? "접속 중" : "내 밭 만들어 시작하기"}</button>
           </fieldset>
-        </form>}
-        {session.public_review_enabled ? <>
-          <p>로그인 비밀번호 없이 합성 데모의 기록과 점검 근거를 둘러보세요. 자료 수정과 외부 API 호출은 제한돼요.</p>
-          <button type="button" disabled={busy} onClick={() => void review()}>
-            {busy ? "접속 중" : "읽기 전용으로 체험하기"}
-          </button>
-        </> : <p>전달받은 심사용 비밀번호로 로그인하세요. 심사자 계정은 읽기 전용입니다.</p>}
-        {session.public_review_enabled ? <details className="demo-extra"><summary>관리자 로그인</summary>{loginForm}</details> : loginForm}
+        </form> : session.public_review_enabled ? <button type="button" disabled={busy} onClick={() => void review()}>
+          {busy ? "접속 중" : "둘러보기"}
+        </button> : loginForm}
       </>}
     </section>
+    {session.configured && (session.visitor_enabled || session.public_review_enabled) &&
+      <details className="admin-login"><summary>관리자 로그인</summary>{loginForm}</details>}
   </Welcome>;
 }
