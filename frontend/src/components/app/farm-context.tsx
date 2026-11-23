@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { FarmWriteScope, useCanWrite, useDemoAccount } from "@/components/demo-access";
+import { FarmWriteScope, useDemoAccount } from "@/components/demo-access";
 import type { DemoFixture } from "@/components/demo-cases";
 import { api } from "@/lib/api";
 
@@ -49,7 +49,6 @@ function remember(id: string) {
 
 /** Farms, the selected farm and the synthetic demo fixture, shared by every tab. */
 export function FarmProvider({ children }: { children: ReactNode }) {
-  const canWrite = useCanWrite();
   const { role } = useDemoAccount();
   const [farms, setFarms] = useState<Farm[]>([]);
   const [selected, setSelected] = useState("");
@@ -77,13 +76,13 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       const own = next.find((farm) => farm.shared === false && farm.editable);
       const initial = next.some((farm) => farm.id === previous) ? previous
         : role === "visitor" && own ? own.id
-          : (!canWrite || role === "visitor") && pinned ? pinned
+          : pinned ? pinned
             : next.length === 1 ? next[0].id : "";
       setSelected(initial); remember(initial);
     }, (failure: Error) => {
       if (request === generation.current) setError(failure.message);
     }).finally(() => { if (request === generation.current) setLoading(false); });
-  }, [canWrite, role]);
+  }, [role]);
 
   useEffect(() => { void fetchFarms(); }, [fetchFarms]);
   const reload = useCallback(() => { setLoading(true); void fetchFarms(); }, [fetchFarms]);

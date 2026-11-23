@@ -30,7 +30,7 @@ function TopBar() {
     <label className={styles.farmPicker}>
       <span className="visually-hidden">볼 밭</span>
       <select value={selected} disabled={loading} onChange={(event) => selectFarm(event.target.value)}>
-        <option value="">{farms.length ? "밭을 선택해 주세요" : "등록한 밭이 없어요"}</option>
+        <option value="">{loading ? "밭 목록을 불러오는 중이에요" : farms.length ? "밭을 선택해 주세요" : "등록한 밭이 없어요"}</option>
         {farms.map((farm) => <option key={farm.id} value={farm.id}>
           {farm.name}{role === "visitor" ? (farm.editable ? " · 내 밭" : " · 공용") : ""}
         </option>)}
