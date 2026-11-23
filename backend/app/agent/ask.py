@@ -306,7 +306,25 @@ def extractive(evidence: list[Evidence]) -> list[dict]:
     return answer
 
 
-def validate_explanation(raw: object, evidence_count: int) -> list[dict] | None:
+# Share of a sentence's character pairs that must appear in the evidence it cites. A sentence
+# that paraphrases one passage but cites another (seen in production on 2026-11-23) fails this.
+MIN_SUPPORT = 0.4
+
+
+def _pairs(text: str) -> set[str]:
+    letters = re.sub(r"[^0-9A-Za-z가-힣]", "", text)
+    return {letters[i:i + 2] for i in range(len(letters) - 1)}
+
+
+def supported(sentence: str, cited_texts: list[str]) -> bool:
+    pairs = _pairs(sentence)
+    if not pairs:
+        return False
+    evidence = set().union(*(_pairs(text) for text in cited_texts))
+    return len(pairs & evidence) / len(pairs) >= MIN_SUPPORT
+
+
+def validate_explanation(raw: object, evidence_texts: list[str]) -> list[dict] | None:
     try:
         parsed = Explanation.model_validate(raw)
     except ValidationError:
@@ -320,7 +338,8 @@ def validate_explanation(raw: object, evidence_count: int) -> list[dict] | None:
         cites = list(dict.fromkeys(sentence.cites))
         if (
             not text or len(text) > MAX_SENTENCE_CHARS or not cites
-            or not all(0 <= c < evidence_count for c in cites) or FORBIDDEN.search(text)
+            or not all(0 <= c < len(evidence_texts) for c in cites) or FORBIDDEN.search(text)
+            or not supported(text, [evidence_texts[c] for c in cites])
         ):
             return None
         answer.append({"text": text, "cites": cites})
@@ -382,7 +401,9 @@ def answer_question(
                          for i, item in enumerate(evidence)],
         }
         try:
-            answer = validate_explanation(provider.explain(packet), len(evidence))
+            answer = validate_explanation(
+                provider.explain(packet), [item.text for item in evidence]
+            )
         except (ProviderError, ValueError, TypeError):
             answer = None
         if answer is None:

@@ -124,14 +124,14 @@ def test_model_route_and_cited_explanation(ready):
     client, fid = ready
     fake = FakeAsk(
         {"intent": "disease_info", "tools": ["official_passages"], "search_terms": ["과실"]},
-        {"sentences": [{"text": "공식 원문은 과실 표면을 관찰하라고 설명해요.", "cites": [0]}]},
+        {"sentences": [{"text": "공식 원문에 합성 과실 표면 관찰 문단이 있어요.", "cites": [0]}]},
     )
     client.app.state.ask_provider = fake
     response = client.post(f"/farms/{fid}/ask",
                            json={"question": "과실 표면이 궁금해요 010-1234-5678"})
     body = response.json()
     assert body["mode"] == "model" and body["status"] == "answered"
-    expected = "공식 원문은 과실 표면을 관찰하라고 설명해요."
+    expected = "공식 원문에 합성 과실 표면 관찰 문단이 있어요."
     assert body["answer"] == [{"text": expected, "cites": [0]}]
     route_payload = fake.payloads[0][1]
     assert "010-1234-5678" not in route_payload["question"]
@@ -255,7 +255,15 @@ def test_helpers():
     assert "[생략]" in redact("연락처 010-1234-5678 좌표 36.56789")
     assert rule_route("비 오면 어떻게 돼?", PEPPER).intent == "weather"
     assert rule_route("예방하려면 어떻게 관리해요?", PEPPER).intent == "prevention"
-    assert validate_explanation({"sentences": [{"text": "문장", "cites": [0]}]}, 1) == [
-        {"text": "문장", "cites": [0]}
+    evidence = [
+        "건전종자를 파종하고, 건전묘를 이식한다.",
+        "고추역병은 고추밭이 습해서 발생하는 병이다.",
     ]
-    assert validate_explanation({"sentences": [{"text": "문장", "cites": [1]}]}, 1) is None
+    good = {"sentences": [{"text": "건전종자를 파종하고 건전묘를 이식해요.", "cites": [0]}]}
+    assert validate_explanation(good, evidence) == [
+        {"text": "건전종자를 파종하고 건전묘를 이식해요.", "cites": [0]}
+    ]
+    assert validate_explanation({"sentences": [{"text": "문장", "cites": [2]}]}, evidence) is None
+    # Right content, wrong citation: the sentence paraphrases [0] but cites the blight text [1].
+    wrong = {"sentences": [{"text": "건전종자를 파종하고 건전묘를 이식해요.", "cites": [1]}]}
+    assert validate_explanation(wrong, evidence) is None
