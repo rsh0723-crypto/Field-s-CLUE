@@ -143,12 +143,13 @@ def test_curated_files_are_valid_scoped_and_licensed(path, app_url):
     assert load(database_engine(app_url), curated, now=NOW)["status"] == "loaded"
 
 
-def test_curated_set_is_the_expected_three_sources():
+def test_curated_set_is_the_expected_four_sources():
     names = sorted(path.name for path in OFFICIAL.glob("*.json"))
     assert names == [
         "d4-pepper-anthracnose.json",
         "d4-pepper-phytophthora-blight.json",
         "ncpms-pepper-anthracnose.json",
+        "ncpms-pepper-phytophthora-blight.json",
     ]
     ncpms = json.loads((OFFICIAL / "ncpms-pepper-anthracnose.json").read_text(encoding="utf-8"))
     assert len(ncpms["passages"]) == 12
