@@ -88,7 +88,11 @@ def test_rule_suggestions_and_assessment_without_saving(app_url):
     texts = [step["text"] for step in result["steps"]]
     assert any("건전종자" in text for text in texts)  # official prevention passage
     assert all("약제" not in text or "등록약제" in text for text in texts)
-    assert "병명을 확정하지 않아요" in result["notice"]
+    assert "확진이 아니에요" in result["notice"]
+    judged = result["judgment"]
+    assert judged["status"] == "suspected" and judged["title"] == "탄저병 의심"
+    assert judged["basis"] == ["과실에 약간 움푹 들어간 원형 반점"]
+    assert "확진이 아니에요" in judged["note"]
     assert result["weather"]["official_prediction"] is False
 
 
@@ -173,3 +177,13 @@ def test_assessment_holds_without_support(app_url, obs):
         fid = farm(client)
         result = client.get(f"/farms/{fid}/symptoms/assess", params={"obs": obs}).json()
     assert result["outcome"] == "held" and result["gate_text"]
+    assert result["judgment"]["status"] == "held"
+
+
+def test_signs_of_both_candidates_hold_the_name(app_url):
+    prepare(app_url)
+    with connect(app_url) as client:
+        fid = farm(client)
+        obs = f"{SPOT}:support,CLUE_STEM_BASE_DARK_ROT:support"
+        result = client.get(f"/farms/{fid}/symptoms/assess", params={"obs": obs}).json()
+    assert result["judgment"]["status"] == "held" and "여러 병" in result["judgment"]["reason"]

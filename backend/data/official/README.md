@@ -44,3 +44,15 @@ uv run --no-sync python -m app.knowledge.official_passages retire <예전 출처
 `relations-pepper-anthracnose.csv`(20개, 모두 위 문단 ID 인용)는 [관계 검토 절차](../../../docs/relation-review.md)에 따라
 `relation_drafts load` → `show` → 사용자 `review`로 적용한다. 적재만으로는 판단에 쓰이지 않는다.
 
+
+## NCPMS에서 다른 병 원문 받기 (Render Shell, DB 변경 없음)
+
+`scopes.py`에 등록된 작물·병만 받는다. 먼저 sickKey 후보를 검색하고, 맞는 키로 상세를 파일로 만든다.
+
+```bash
+uv run --no-sync python -m app.knowledge.official_passages fetch-ncpms --crop 고추 --topic 역병
+uv run --no-sync python -m app.knowledge.official_passages fetch-ncpms --crop 고추 --topic 역병 --sick-key <위 결과의 sickKey> --out /tmp/ncpms-pepper-blight.json
+cat /tmp/ncpms-pepper-blight.json
+```
+
+응답의 작물·병명이 다르면 파일을 만들지 않는다. 파일 내용을 공유하면 저장소의 적재 파일·관계표에 추가한다.

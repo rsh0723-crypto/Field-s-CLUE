@@ -4,7 +4,11 @@ export type SignState = "support" | "counter" | "unknown";
 export type Sign = { id: string; label: string; locator: string; quote: string };
 export type Suggestion = { clue_id: string; state: SignState; why: string };
 export type SuggestResponse = { mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[] };
+export type Judgment =
+  | { status: "suspected"; id: string; label: string; title: string; basis: string[]; note: string; more: string }
+  | { status: "held"; reason: string };
 export type Assessment = {
+  judgment: Judgment;
   outcome: string; gate_reason: string | null; gate_text: string;
   candidates: { id: string; label: string; has_support: boolean }[];
   question: { id: string; label: string } | null;
@@ -13,7 +17,7 @@ export type Assessment = {
   weather: { issued_at: string | null; events: { start_at: string; end_at: string }[]; note: string };
   steps: { candidate: string; kind: "reviewed_action" | "official_passage"; text: string; locator?: string; url: string | null }[];
   pesticide_lookup_url: string; notice: string; reviewed_relation_count: number;
-  saved: { case_id: string; record_id: string | null; saved_observations: number } | null;
+  saved: { case_id: string; opened_at: string; record_id: string | null; saved_observations: number } | null;
 };
 
 export const STATE_LABEL: Record<SignState, string> = { support: "있음", counter: "없음", unknown: "모름" };

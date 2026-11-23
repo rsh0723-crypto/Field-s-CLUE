@@ -61,3 +61,10 @@
 .registryList dl div { display: grid; grid-template-columns: 9.5em 1fr; gap: 6px; }
 .registryList dt { color: var(--muted); }
 .registryList dd { margin: 0; }
+
+.judged { padding: 12px 14px; border-radius: 12px; border: 2px solid var(--leaf); display: grid; gap: 4px; }
+.judged .label { color: var(--leaf); }
+.judgedTitle { font-size: 20px; }
+.group { border-top: 1px solid var(--line); padding-top: 6px; }
+.group summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.code { font-family: ui-monospace, monospace; background: var(--unsure-pale); border-radius: 6px; padding: 0 6px; }

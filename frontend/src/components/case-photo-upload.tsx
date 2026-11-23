@@ -39,8 +39,10 @@ const openedDate = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Seoul",
 });
 
-export function CasePhotoUpload({ bytes, uploadId, onUploading, farmId: fixedFarm }: {
+export function CasePhotoUpload({ bytes, uploadId, onUploading, farmId: fixedFarm, initialCase }: {
   bytes: Blob; uploadId: string; onUploading: (value: boolean) => void;
+  /** A case just created on this screen (symptom check), selected first. */
+  initialCase?: CaseOption;
   /** When the screen already has a selected farm (Clue, Today), skip the farm picker. */
   farmId?: string;
 }) {
@@ -72,24 +74,25 @@ export function CasePhotoUpload({ bytes, uploadId, onUploading, farmId: fixedFar
       )}
       {farmId && (
         <UploadForm key={farmId} farmId={farmId} bytes={bytes} uploadId={uploadId}
+          initialCase={farmId === fixedFarm ? initialCase : undefined}
           saving={saving} saved={saved} onSaving={updateSaving} onSaved={() => setSaved(true)} />
       )}
     </div>
   );
 }
 
-function UploadForm({ farmId, bytes, uploadId, saving, saved, onSaving, onSaved }: {
-  farmId: string; bytes: Blob; uploadId: string; saving: boolean; saved: boolean;
+function UploadForm({ farmId, bytes, uploadId, initialCase, saving, saved, onSaving, onSaved }: {
+  farmId: string; bytes: Blob; uploadId: string; initialCase?: CaseOption; saving: boolean; saved: boolean;
   onSaving: (value: boolean) => void; onSaved: () => void;
 }) {
   const [caseOffset, setCaseOffset] = useState(0);
   const [partOffset, setPartOffset] = useState(0);
-  const [caseId, setCaseId] = useState("");
+  const [caseId, setCaseId] = useState(initialCase?.id ?? "");
   const [partId, setPartId] = useState("");
   const [quality, setQuality] = useState("");
   const [message, setMessage] = useState("");
   const [registering, setRegistering] = useState(false);
-  const [registeredCase, setRegisteredCase] = useState<CaseOption>();
+  const [registeredCase, setRegisteredCase] = useState<CaseOption | undefined>(initialCase);
   const inFlight = useRef(false);
   const base = `/farms/${encodeURIComponent(farmId)}/cases`;
   const options = useOptions<Options>(`${base}/photo-options?case_offset=${caseOffset}&part_offset=${partOffset}`);
