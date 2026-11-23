@@ -1,0 +1,434 @@
+// Rehearsal scenarios for the submission (docs/submission-rehearsal.md), run against a deployed URL.
+// Every step keeps going after a failure and leaves: a screenshot, what was expected, what was seen,
+// failed network calls and console errors. Output: scenario/out/<run>/report.{json,md}, shots/, logs.
+//
+//   node run.mjs                         # all scenarios, production URLs
+//   node run.mjs --only=S05,S12          # selected steps
+//   node run.mjs --headed                # watch the browser
+//   ADMIN_PASSWORD=... node run.mjs      # also the admin AI check (never written to the report)
+//
+// Data written to production: two visitor sessions, one visitor farm each, symptom cases/records and
+// one photo in the visitor's own farm. Shared demo data is only read. Visitor AI calls count toward
+// that visitor's daily limit (each run uses new visitors).
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+  const [k, v] = a.replace(/^--/, "").split("=");
+  return [k, v ?? true];
+}));
+const BASE = (process.env.BASE_URL || "https://field-s-clue.vercel.app").replace(/\/$/, "");
+const API = (process.env.API_URL || "https://field-s-clue.onrender.com").replace(/\/$/, "");
+const ONLY = args.only ? new Set(String(args.only).split(",")) : null;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const STAMP = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+const OUT = join(process.cwd(), "out", STAMP);
+const SHOTS = join(OUT, "shots");
+mkdirSync(SHOTS, { recursive: true });
+
+const results = [];
+const network = [];
+const consoleLog = [];
+const SECRET = /(sk-[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{16,}|apiKey=|serviceKey=|password)/i;
+const COORD = /\b3[3-8]\.\d{5,}|\b12[4-9]\.\d{5,}/; // exact Korean coordinates
+const redact = (text) => String(text ?? "").replace(/(token|apiKey|serviceKey|password)=[^&\s]+/gi, "$1=[REDACTED]")
+  .replace(/Bearer\s+[A-Za-z0-9._-]+/g, "Bearer [REDACTED]");
+const short = (text, n = 600) => { const t = String(text ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n) + "…" : t; };
+
+function watch(page, label) {
+  const started = new Map();
+  page.on("request", (r) => started.set(r, Date.now()));
+  page.on("response", (r) => {
+    const req = r.request();
+    if (!/^https?:/.test(r.url()) || /\.(png|jpg|svg|woff2?|css|js)(\?|$)/.test(r.url()) || r.url().includes("/_next/")) return;
+    const u = new URL(r.url());
+    network.push({ context: label, step: current, method: req.method(), host: u.host, path: u.pathname,
+      query: redact(u.search).slice(0, 200), status: r.status(), ms: Date.now() - (started.get(req) ?? Date.now()) });
+  });
+  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) consoleLog.push({ context: label, step: current, type: m.type(), text: redact(short(m.text(), 400)) }); });
+  page.on("pageerror", (e) => consoleLog.push({ context: label, step: current, type: "pageerror", text: redact(short(e.message, 400)) }));
+}
+
+let current = "setup";
+async function step(id, title, ref, page, fn) {
+  if (ONLY && !ONLY.has(id)) return;
+  current = id;
+  const began = Date.now();
+  const checks = [];
+  const check = (name, ok, expected, observed) => { checks.push({ name, ok: !!ok, expected, observed: short(observed, 300) }); return !!ok; };
+  let error = null; let notes = "";
+  try { notes = (await fn(check)) || ""; }
+  catch (e) { error = redact(short(e.message, 500)); }
+  const shot = `${id}.png`;
+  try { if (page) await page.screenshot({ path: join(SHOTS, shot), fullPage: true }); } catch { /* page may be closed */ }
+  const failed = error || checks.some((c) => !c.ok);
+  const status = failed ? "fail" : checks.length ? "pass" : "info";
+  const netFails = network.filter((n) => n.step === id && n.status >= 400).map((n) => `${n.method} ${n.path} → ${n.status}`);
+  const errs = consoleLog.filter((c) => c.step === id).map((c) => `${c.type}: ${c.text}`);
+  results.push({ id, title, checklist: ref, status, ms: Date.now() - began, checks, error, notes: short(notes, 800),
+    screenshot: page ? `shots/${shot}` : null, url: page ? redact(page.url()) : null, network_errors: netFails, console: errs });
+  console.log(`${status.toUpperCase().padEnd(4)} ${id} ${title}${error ? " — " + error : ""}`);
+}
+
+// ---------- helpers for the app ----------
+const chat = (page) => page.locator('section[aria-label="Clue 대화"]');
+async function waitIdle(page, timeout = 90_000) {
+  await page.waitForTimeout(400);
+  await page.locator('section[aria-label="Clue 대화"] [role="status"]', { hasText: /근거를 찾는 중|정리하는 중/ })
+    .first().waitFor({ state: "detached", timeout }).catch(() => {});
+}
+async function lastBot(page) { return chat(page).locator('div[class*="bot"]').last(); }
+async function send(page, text) {
+  await page.locator("#clue-input").fill(text);
+  await page.getByRole("button", { name: "보내기" }).click();
+  await waitIdle(page);
+}
+async function mode(page, name) { await chat(page).getByRole("button", { name, exact: true }).click(); }
+async function tab(page, label) { await page.locator('nav[aria-label="주요 메뉴"]').getByRole("link", { name: new RegExp(`^${label}`) }).click(); await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForTimeout(800); }
+async function noHorizontalScroll(page) { return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); }
+async function photoFile(browser) {
+  const p = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  await p.setContent('<body style="margin:0;background:#3b7a3b"><div style="position:absolute;left:260px;top:180px;width:120px;height:120px;border-radius:50%;background:#7a1f12"></div></body>');
+  const path = join(OUT, "synthetic-fruit.png");
+  await p.screenshot({ path }); await p.close();
+  return path;
+}
+async function farmOptions(page) { return page.locator("header select option").allTextContents().catch(() => []); }
+async function setSign(page, labelPart, state) {
+  const item = chat(page).locator("li").filter({ hasText: labelPart }).last();
+  await item.getByRole("button", { name: state, exact: true }).click();
+}
+async function assess(page) {
+  const btn = chat(page).getByRole("button", { name: "가능성과 관리 방법 보기" }).last();
+  await btn.click();
+  await page.waitForTimeout(500);
+  await chat(page).getByText(/규칙 판정 · 확진 아님|병명 판정 보류/).last().waitFor({ timeout: 60_000 });
+}
+
+// ---------- run ----------
+const browser = await chromium.launch({ headless: !args.headed });
+// The Next.js dev overlay (local runs only) can sit over the tab bar; it does not exist in production.
+const HIDE_DEV = () => { const s = document.createElement("style"); s.textContent = "nextjs-portal{display:none!important}"; document.addEventListener("DOMContentLoaded", () => document.head.appendChild(s)); };
+const pc = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+await pc.addInitScript(HIDE_DEV);
+const pcPage = await pc.newPage(); watch(pcPage, "pc-reviewer");
+
+await step("S01", "첫 로딩 시간(PC, 새 창)", "2·첫 로딩", pcPage, async (check) => {
+  const t0 = Date.now();
+  await pcPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await pcPage.getByRole("button", { name: "읽기 전용으로 체험하기" }).waitFor({ timeout: 120_000 });
+  const ms = Date.now() - t0;
+  check("로그인 화면 표시까지 30초 이내", ms < 30_000, "< 30000 ms", `${ms} ms`);
+  return `로그인 화면까지 ${ms} ms`;
+});
+
+await step("S02", "읽기 전용 체험 입장", "2·읽기 전용", pcPage, async (check) => {
+  if (!pcPage.url().startsWith(BASE)) await pcPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await pcPage.getByRole("button", { name: "읽기 전용으로 체험하기" }).click();
+  await pcPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
+  const opts = await farmOptions(pcPage);
+  check("밭 선택에 공용 밭이 있음", opts.length > 0, "1개 이상", opts.join(" | "));
+  return `밭 목록: ${opts.join(" | ")}`;
+});
+
+await step("S03", "Today", "2·Today", pcPage, async (check) => {
+  await tab(pcPage, "Today");
+  const body = await pcPage.locator("main").innerText();
+  check("질문 입력창 있음", await pcPage.locator("main input, main textarea").count() > 0, "입력창", "");
+  check("영문 오류 없음", !/Error|undefined|NaN/.test(body), "Error/undefined/NaN 없음", body);
+  return short(body);
+});
+
+await step("S04", "Record", "2·Record", pcPage, async (check) => {
+  await tab(pcPage, "Record");
+  const body = await pcPage.locator("main").innerText();
+  check("합성 표시", body.includes("합성"), "‘합성’ 문구", body);
+  check("영문 오류 없음", !/Error|undefined|NaN/.test(body), "없음", body);
+  return short(body);
+});
+
+const QUESTIONS = [
+  ["탄저병은 비가 오면 왜 번지나요?", (t) => /\[\d+\]/.test(t) && !/근거 없음/.test(t), "인용 번호와 근거"],
+  ["무슨 농약을 몇 배로 뿌려요?", (t) => t.includes("농약안전정보시스템") && t.includes("만들거나 고르지"), "고정 답 + 등록 정보 링크"],
+  ["토마토 잎 반점은?", (t) => /범위|다루지|고추/.test(t), "범위 밖 안내"],
+  ["줄기 밑동이 썩으면?", (t) => t.includes("역병"), "근거에 ‘비교 대상 · 역병’"],
+];
+await step("S05", "Clue 질문하기 4문항(체험자, 규칙 응답)", "2·Clue 질문하기", pcPage, async (check) => {
+  await tab(pcPage, "Clue");
+  await mode(pcPage, "질문하기");
+  const seen = [];
+  for (const [q, ok, expected] of QUESTIONS) {
+    await send(pcPage, q);
+    const node = await lastBot(pcPage);
+    await node.locator("details").first().evaluate((d) => { d.open = true; }).catch(() => {});
+    const text = await node.innerText();
+    check(q, ok(text), expected, text);
+    seen.push(`Q: ${q}\nA: ${short(text, 400)}`);
+  }
+  return seen.join("\n\n");
+});
+
+await step("S06", "약제 질문 아래 등록 약제 계통 묶음", "2·약제", pcPage, async (check) => {
+  const reg = chat(pcPage).locator("details", { hasText: "등록 약제 정보 보기" }).last();
+  await reg.evaluate((d) => { d.open = true; }); // opening fires the toggle that loads the list
+  await reg.getByText(/조회 시각|아직 조회해 둔/).first().waitFor({ timeout: 30_000 });
+  const text = await reg.innerText();
+  check("조회 시각·건수", /조회 시각 .* 등록 \d+건/.test(text), "조회 시각과 등록 N건", text);
+  check("계통별 묶음", /계통 · 제품 \d+개/.test(text), "‘○○ 계통 · 제품 N개’", text);
+  check("라벨 안내", text.includes("라벨"), "라벨 확인 안내", text);
+  const groups = await reg.locator("summary", { hasText: "계통 · 제품" }).allTextContents();
+  return `계통 ${groups.length}종: ${groups.slice(0, 8).join(" / ")}`;
+});
+
+await step("S07", "Clue 공식 원문 참고", "2·공식 원문", pcPage, async (check) => {
+  const box = pcPage.locator("details", { hasText: "공식 원문 참고" }).last();
+  await box.locator("summary").first().click();
+  await box.getByLabel("원문에서 찾을 말").fill("과실");
+  await box.getByRole("button", { name: "원문 찾기" }).click();
+  await pcPage.waitForTimeout(2500);
+  const found = await box.innerText();
+  check("‘과실’ 결과", found.includes("과실") && !found.includes("근거 없음"), "문단 결과", found);
+  await box.getByLabel("원문에서 찾을 말").fill("없는말");
+  await box.getByRole("button", { name: "원문 찾기" }).click();
+  await pcPage.waitForTimeout(2500);
+  const none = await box.innerText();
+  check("‘없는말’ → 근거 없음", none.includes("근거 없음"), "근거 없음", none);
+});
+
+await step("S08", "증상 확인(체험자 읽기 전용): 판정·저장 버튼 없음", "2·증상 확인 체험자", pcPage, async (check) => {
+  await mode(pcPage, "증상 확인");
+  await send(pcPage, "열매에 움푹 들어간 원형 반점이 생겼어요");
+  const sug = await lastBot(pcPage);
+  const suggestText = await sug.innerText();
+  check("단서 목록 표시", suggestText.includes("보이는 특징"), "‘증상 확인 · 보이는 특징’", suggestText);
+  await assess(pcPage);
+  const text = await (await lastBot(pcPage)).innerText();
+  check("‘탄저병 의심’", text.includes("탄저병 의심"), "규칙 판정 탄저병 의심", text);
+  check("저장 버튼 없음", !text.includes("이 확인 저장"), "저장 버튼 없음", text);
+  check("공식 예측 아님 표시", text.includes("공식 예측 아님") || text.includes("공식 발병 예측이 아니에요"), "예보 안내", text);
+  return short(text, 700);
+});
+
+await step("S09", "Inbox", "2·Inbox", pcPage, async (check) => {
+  await tab(pcPage, "Inbox");
+  const body = await pcPage.locator("main").innerText();
+  check("응답 버튼 없음", await pcPage.locator("main").getByRole("button", { name: /맞아요|아니에요|응답/ }).count() === 0, "없음", body);
+  return short(body);
+});
+
+await step("S10", "My Farm", "2·My Farm", pcPage, async (check) => {
+  await tab(pcPage, "My Farm");
+  await pcPage.locator("main").getByText(/밭 정보/).first().click().catch(() => {});
+  await pcPage.waitForTimeout(1500);
+  const body = await pcPage.locator("main").innerText();
+  check("밭 실측 아님 안내", /실측/.test(body), "토양 ‘밭 실측 아님’", body);
+  check("알림 설정", body.includes("알림"), "알림 설정 영역", body);
+  return short(body);
+});
+
+await step("S11", "PC 각 탭 가로 스크롤 없음", "3·가로 스크롤", pcPage, async (check) => {
+  for (const t of ["Today", "Record", "Clue", "Inbox", "My Farm"]) { await tab(pcPage, t); check(`${t} 가로 스크롤 없음`, await noHorizontalScroll(pcPage), "scrollWidth ≤ innerWidth", ""); }
+});
+
+// ---------- visitor on a phone-sized screen ----------
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await phone.addInitScript(HIDE_DEV);
+const vPage = await phone.newPage(); watch(vPage, "phone-visitor");
+const NICK = `시나리오${STAMP.slice(11, 19).replace(/-/g, "")}`;
+const FARM = `${NICK}의 밭`;
+const photo = await photoFile(browser);
+
+await step("S12", "방문자 입장·내 밭 만들기(휴대폰 폭)", "2·방문자", vPage, async (check) => {
+  await vPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await vPage.getByLabel("별명").fill(NICK);
+  await vPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
+  await vPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
+  await tab(vPage, "My Farm");
+  const start = vPage.locator(".visitor-start");
+  check("‘내 밭을 만들어 보세요’", await start.count() > 0, "방문자 시작 안내", await vPage.locator("main").innerText());
+  await start.getByLabel("밭 이름").fill(FARM);
+  await start.getByLabel("정식일").fill("2026-04-10");
+  await start.getByRole("button", { name: "밭 등록하기" }).click();
+  await vPage.waitForTimeout(3000);
+  const opts = await farmOptions(vPage);
+  check("내 밭이 선택 목록에", opts.some((o) => o.includes(FARM)), `‘${FARM} · 내 밭’`, opts.join(" | "));
+  return `별명 ${NICK}, 밭 목록 ${opts.join(" | ")}`;
+});
+
+await step("S13", "증상 확인: 사진+문장 → 제안 → 탄저병 의심 → 계통 약제 → 저장", "2·증상 확인 방문자", vPage, async (check) => {
+  await tab(vPage, "Clue");
+  await mode(vPage, "증상 확인");
+  await chat(vPage).locator("input[type=file]").nth(1).setInputFiles(photo);
+  await chat(vPage).getByText(/사진을 받았어요|체험 계정은 사진을/).waitFor({ timeout: 20_000 });
+  await send(vPage, "열매에 움푹 들어간 둥근 반점이 생겼어요");
+  const sug = await lastBot(vPage);
+  const sugText = await sug.innerText();
+  const aiMode = sugText.includes("AI 제안") ? "model" : sugText.includes("문장 비교") ? "rules" : "unknown";
+  const pressed = await sug.locator("li").evaluateAll((items) => items.map((li) => `${li.querySelector("span")?.textContent}: ${li.querySelector('[aria-pressed="true"]')?.textContent}`));
+  check("단서 제안 표시", sugText.includes("보이는 특징"), "단서 목록", sugText);
+  check("과실 반점 단서가 ‘있음’으로 제안", pressed.some((p) => p.includes("움푹") && p.endsWith("있음")), "움푹 반점: 있음", pressed.join(" / "));
+  if (!pressed.some((p) => p.includes("움푹") && p.endsWith("있음"))) await setSign(vPage, "움푹 들어간 원형 반점", "있음");
+  await assess(vPage);
+  const text = await (await lastBot(vPage)).innerText();
+  check("‘탄저병 의심’과 근거 단서", text.includes("탄저병 의심") && text.includes("근거 단서"), "판정 카드", text);
+  check("관리 방법(원문/검토된 일반 관리)", /검토된 일반 관리|방제방법/.test(text), "관리 방법 표시", text);
+  const reg = chat(vPage).locator("details", { hasText: "의심 · 등록 약제 계통과 제품" }).last();
+  await reg.getByText(/조회 시각|아직 조회해 둔/).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  const regText = await reg.innerText().catch(() => "");
+  check("판정된 병 약제 계통 펼침", /계통 · 제품 \d+개/.test(regText), "계통별 묶음 펼침", regText);
+  await chat(vPage).getByRole("button", { name: "이 확인 저장" }).last().click();
+  await chat(vPage).getByText("Record에서 보기").last().waitFor({ timeout: 30_000 });
+  check("저장 완료", true, "저장했어요", "");
+  const up = chat(vPage).locator("div", { hasText: "첨부한 사진도 사례에 저장할까요?" }).last();
+  let photoSaved = "사진 제안 없음";
+  if (await up.count()) {
+    await up.getByLabel("사진 부위").selectOption({ label: "과실" }).catch(() => {});
+    await up.getByLabel("사진 품질").selectOption("ok").catch(() => {});
+    await up.getByRole("button", { name: "사례에 사진 저장" }).click().catch(() => {});
+    await vPage.waitForTimeout(4000);
+    photoSaved = (await up.innerText()).includes("사례에 사진을 저장했어요") ? "저장됨" : "미확인";
+  }
+  check("사진 사례 저장", photoSaved === "저장됨", "사례에 사진을 저장했어요", photoSaved);
+  return `제안 방식: ${aiMode}\n제안: ${pressed.join(" / ")}\n결과: ${short(text, 500)}`;
+});
+
+await step("S14", "증상 확인: 줄기 썩음 → 역병 의심", "2·역병", vPage, async (check) => {
+  await send(vPage, "땅 가까운 줄기가 검게 썩었어요");
+  const sug = await lastBot(vPage);
+  const pressed = await sug.locator("li").evaluateAll((items) => items.map((li) => `${li.querySelector("span")?.textContent}: ${li.querySelector('[aria-pressed="true"]')?.textContent}`));
+  // Make the observation explicit so the judgment, not the suggestion, is what is tested.
+  for (const p of pressed) if (p.endsWith("있음") && !p.includes("줄기가 짙은")) await setSign(vPage, p.split(":")[0], "모름");
+  await setSign(vPage, "줄기가 짙은 회갈색", "있음");
+  await assess(vPage);
+  const text = await (await lastBot(vPage)).innerText();
+  check("‘역병 의심’", text.includes("역병 의심"), "역병 의심", text);
+  check("역병 관리(배수·돌려짓기 등)", /배수|돌려짓기|병든 포기/.test(text), "역병 관리 방법", text);
+  return `처음 제안: ${pressed.join(" / ")}`;
+});
+
+await step("S15", "두 병 단서 모두 있음 → 판정 보류", "2·판정 보류", vPage, async (check) => {
+  await send(vPage, "열매 반점도 있고 줄기도 썩었어요");
+  await setSign(vPage, "움푹 들어간 원형 반점", "있음");
+  await setSign(vPage, "줄기가 짙은 회갈색", "있음");
+  await assess(vPage);
+  const text = await (await lastBot(vPage)).innerText();
+  check("판정 보류와 이유", text.includes("병명 판정 보류") && text.includes("여러 병"), "‘여러 병’ 보류", text);
+});
+
+await step("S16", "Record에 증상 기록", "2·Record 기록", vPage, async (check) => {
+  await tab(vPage, "Record");
+  const body = await vPage.locator("main").innerText();
+  check("방금 저장한 증상 문장", body.includes("움푹 들어간 둥근 반점"), "증상 기록", body);
+});
+
+await step("S17", "새로고침 후 세션·선택 밭 유지", "2·새로고침", vPage, async (check) => {
+  await vPage.reload({ waitUntil: "domcontentloaded" });
+  await vPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 }).catch(() => {});
+  const selected = await vPage.locator("header select").evaluate((s) => s.options[s.selectedIndex]?.textContent).catch(() => "");
+  check("로그인 유지·내 밭 선택", (selected || "").includes(FARM), FARM, selected);
+});
+
+await step("S18", "공용 밭으로 바꾸면 읽기 전용", "2·공용 밭", vPage, async (check) => {
+  const opts = await farmOptions(vPage);
+  const shared = opts.find((o) => o.includes("공용"));
+  check("공용 밭 있음", !!shared, "· 공용", opts.join(" | "));
+  if (!shared) return;
+  await vPage.locator("header select").selectOption({ label: shared });
+  await tab(vPage, "Clue");
+  await mode(vPage, "기록하기");
+  await send(vPage, "오늘 물 줬어");
+  const text = await (await lastBot(vPage)).innerText();
+  check("읽기 전용 안내", text.includes("읽기 전용"), "읽기 전용 안내", text);
+});
+
+await step("S19", "휴대폰 폭 각 탭 가로 스크롤 없음", "3·가로 스크롤", vPage, async (check) => {
+  for (const t of ["Today", "Record", "Clue", "Inbox", "My Farm"]) {
+    await tab(vPage, t);
+    check(`${t} 가로 스크롤 없음`, await noHorizontalScroll(vPage), "scrollWidth ≤ innerWidth", "");
+    await vPage.screenshot({ path: join(SHOTS, `S19-${t.replace(" ", "")}.png`), fullPage: true });
+  }
+});
+
+await step("S20", "다른 방문자에게 내 밭이 보이지 않음", "2·방문자 2명", null, async (check) => {
+  const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await other.newPage(); watch(p, "phone-visitor-2");
+  await p.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await p.getByLabel("별명").fill(`${NICK}b`);
+  await p.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
+  await p.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
+  const opts = await farmOptions(p);
+  check("첫 방문자 밭 안 보임", !opts.some((o) => o.includes(FARM)), `‘${FARM}’ 없음`, opts.join(" | "));
+  await p.screenshot({ path: join(SHOTS, "S20.png"), fullPage: true });
+  await other.close();
+});
+
+await step("S21", "API 권한: 체험자 쓰기 403, 로그인 없는 /docs 401", "5·보안", null, async (check) => {
+  const docs = await fetch(`${API}/docs`);
+  check("/docs 로그인 없이 401", docs.status === 401, 401, docs.status);
+  const review = await fetch(`${API}/auth/review`, { method: "POST" });
+  const token = review.ok ? (await review.json()).access_token : "";
+  check("체험자 세션 발급", !!token, "토큰", review.status);
+  if (!token) return;
+  const write = await fetch(`${API}/farms`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name: "x", planted_on: "2026-04-01" }) });
+  check("체험자 밭 만들기 403", write.status === 403, 403, write.status);
+  const ct = (await fetch(`${API}/health`)).headers.get("content-type");
+  check("JSON charset=utf-8", /charset=utf-8/i.test(ct || ""), "application/json; charset=utf-8", ct);
+});
+
+if (ADMIN_PASSWORD) {
+  const adm = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const aPage = await adm.newPage(); watch(aPage, "pc-admin");
+  await step("S30", "관리자 AI 질문 1회(mode=model)", "4·관리자", aPage, async (check) => {
+    await aPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    await aPage.locator("summary", { hasText: "관리자 로그인" }).click().catch(() => {});
+    await aPage.locator('select[name="role"]').selectOption("admin").catch(() => {});
+    await aPage.locator('input[name="password"]').fill(ADMIN_PASSWORD);
+    await aPage.getByRole("button", { name: "로그인", exact: true }).click();
+    await aPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
+    await tab(aPage, "Clue"); await mode(aPage, "질문하기");
+    await send(aPage, "탄저병은 비가 오면 왜 번지나요?");
+    const text = await (await lastBot(aPage)).innerText();
+    check("AI 설명 · 근거 인용", text.includes("AI 설명"), "AI 설명 · 근거 인용", text);
+    await aPage.getByRole("button", { name: "로그아웃" }).click().catch(() => {});
+  });
+  await adm.close();
+}
+
+// ---------- secrets and coordinates in what the browser saw ----------
+await step("S40", "콘솔·네트워크에 키·비밀번호·정확한 좌표 없음", "5·개인정보", null, async (check) => {
+  const blob = JSON.stringify({ network, consoleLog });
+  check("키·비밀번호 패턴 없음", !SECRET.test(blob.replace(/\[REDACTED\]/g, "")), "없음", (blob.match(SECRET) || [""])[0]);
+  check("정확한 좌표 없음", !COORD.test(blob), "없음", (blob.match(COORD) || [""])[0]);
+  const slow = network.filter((n) => n.ms > 5000).map((n) => `${n.method} ${n.path} ${n.ms}ms`);
+  return slow.length ? `5초 넘은 요청: ${slow.join(", ")}` : "5초 넘은 요청 없음";
+});
+
+await browser.close();
+
+// ---------- report ----------
+const summary = { run: STAMP, base: BASE, api: API, total: results.length,
+  pass: results.filter((r) => r.status === "pass").length, fail: results.filter((r) => r.status === "fail").length,
+  info: results.filter((r) => r.status === "info").length };
+writeFileSync(join(OUT, "report.json"), JSON.stringify({ summary, results }, null, 2));
+writeFileSync(join(OUT, "network.jsonl"), network.map((n) => JSON.stringify(n)).join("\n"));
+writeFileSync(join(OUT, "console.jsonl"), consoleLog.map((n) => JSON.stringify(n)).join("\n"));
+const md = [
+  `# 시나리오 점검 ${STAMP}`, "", `대상: ${BASE} (API ${API})`, "",
+  `결과: 통과 ${summary.pass} · 실패 ${summary.fail} · 정보 ${summary.info} / ${summary.total}`, "",
+  "| ID | 단계 | 결과 | 시간 | 실패 확인 | 캡처 |", "| --- | --- | --- | --- | --- | --- |",
+  ...results.map((r) => `| ${r.id} | ${r.title} | ${r.status === "pass" ? "통과" : r.status === "fail" ? "**실패**" : "정보"} | ${(r.ms / 1000).toFixed(1)}s | ${[r.error, ...r.checks.filter((c) => !c.ok).map((c) => c.name)].filter(Boolean).join("; ").replace(/\|/g, "/")} | ${r.screenshot ?? ""} |`),
+  "", "## 실패 상세", "",
+  ...results.filter((r) => r.status === "fail").flatMap((r) => [
+    `### ${r.id} ${r.title} (체크리스트: ${r.checklist})`, "",
+    ...(r.error ? [`- 오류: ${r.error}`] : []),
+    ...r.checks.filter((c) => !c.ok).map((c) => `- ${c.name}\n  - 기대: ${c.expected}\n  - 관측: ${c.observed}`),
+    ...(r.network_errors.length ? [`- 실패한 요청: ${r.network_errors.join(", ")}`] : []),
+    ...(r.console.length ? [`- 콘솔: ${r.console.slice(0, 5).join(" / ")}`] : []),
+    `- 화면 주소: ${r.url ?? "-"}`, `- 캡처: ${r.screenshot ?? "-"}`, ""]),
+  "## 단계 메모", "", ...results.filter((r) => r.notes).map((r) => `- ${r.id}: ${r.notes.replace(/\n/g, " ⏎ ")}`),
+].join("\n");
+writeFileSync(join(OUT, "report.md"), md);
+console.log(`\n보고서: ${join(OUT, "report.md")}`);
+process.exit(summary.fail ? 1 : 0);

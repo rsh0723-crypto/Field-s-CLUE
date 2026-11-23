@@ -1,0 +1,12 @@
+{
+  "name": "fields-clue-scenario",
+  "private": true,
+  "type": "module",
+  "description": "Rehearsal scenarios against a deployed Field's CLUE URL; writes screenshots and a report.",
+  "scripts": {
+    "rehearsal": "node run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
