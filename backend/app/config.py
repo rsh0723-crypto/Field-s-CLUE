@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     ncpms_api_key: SecretStr = Field(
         default=SecretStr(""), validation_alias="NCPMS_OPENAPI_KEY"
     )
+    pesticide_api_key: SecretStr = Field(
+        default=SecretStr(""), validation_alias="Pesticide_Registration_OPENAPI_KEY"
+    )
     kakao_rest_api_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = ""
