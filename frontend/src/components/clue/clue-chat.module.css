@@ -38,4 +38,5 @@
 .evidence li { border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
 .evidence blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line); white-space: pre-wrap; }
 .photo { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 12px; }
-label.send { cursor: pointer; }
+/* globals.css gives every label margin-bottom: 18px, which lifted the photo button out of the row. */
+label.send { cursor: pointer; margin: 0; }
