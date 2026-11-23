@@ -6,6 +6,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from typing import Literal
+from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
@@ -43,6 +44,16 @@ sessions = Table(
     CheckConstraint("role IN ('admin','reviewer','visitor')", name="ck_demo_session_role"),
     CheckConstraint("role <> 'visitor' OR visitor_id IS NOT NULL", name="ck_demo_session_visitor"),
 )
+# The fixed synthetic demo farm (same derivation as app.demo_fixture.FARM_ID; a test keeps
+# them equal). When it exists, reviewers and visitors see only this shared farm; other shared
+# farms stay admin-only.
+FIXED_DEMO_FARM_ID = str(uuid5(NAMESPACE_URL, "fields-clue:submission-v1:farm"))
+
+
+def fixed_demo_present(connection) -> bool:
+    return connection.scalar(select(Farm.id).where(Farm.id == FIXED_DEMO_FARM_ID)) is not None
+
+
 # A farm with a row here belongs to one visitor; farms without a row are shared demo farms.
 visitor_farms = Table(
     "visitor_farms", Base.metadata,
@@ -261,6 +272,10 @@ class DemoAccess:
         # Other visitors' farms are hidden, not merely locked.
         if owner is not None and (role != "visitor" or owner != visitor):
             raise AccessError(404, "밭을 찾을 수 없습니다.")
+        if owner is None and farm_id != FIXED_DEMO_FARM_ID:
+            with self.engine.connect() as connection:
+                if fixed_demo_present(connection):
+                    raise AccessError(404, "밭을 찾을 수 없습니다.")
         if owner is None and role == "visitor" and method not in {"GET", "HEAD"}:
             raise AccessError(
                 403, "공용 데모 밭은 읽기 전용이에요. ‘내 밭’을 만들어 기록해 보세요."

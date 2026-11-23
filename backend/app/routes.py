@@ -2,10 +2,10 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import insert, or_, select, update
+from sqlalchemy import and_, insert, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.demo_access import visitor_farms
+from app.demo_access import FIXED_DEMO_FARM_ID, fixed_demo_present, visitor_farms
 from app.models import Farm, Record, StatusChange
 from app.schemas import (
     ChangeOutput,
@@ -54,15 +54,18 @@ def list_farms(request: Request):
         .outerjoin(visitor_farms, visitor_farms.c.farm_id == Farm.id)
         .order_by(Farm.name, Farm.id)
     )
-    if account and account["role"] == "reviewer":
-        statement = statement.where(visitor_farms.c.visitor_id.is_(None))
-    elif account and account["role"] == "visitor":
-        # Shared demo farms and this visitor's own farms; other visitors stay hidden.
-        statement = statement.where(or_(
-            visitor_farms.c.visitor_id.is_(None),
-            visitor_farms.c.visitor_id == account["visitor_id"],
-        ))
     with Session(request.app.state.engine) as session:
+        # With the fixed demo in place, it is the only shared farm reviewers and visitors see.
+        shared = visitor_farms.c.visitor_id.is_(None)
+        if account and account["role"] != "admin" and fixed_demo_present(session.connection()):
+            shared = and_(shared, Farm.id == FIXED_DEMO_FARM_ID)
+        if account and account["role"] == "reviewer":
+            statement = statement.where(shared)
+        elif account and account["role"] == "visitor":
+            # The shared demo farm and this visitor's own farms; other visitors stay hidden.
+            statement = statement.where(or_(
+                shared, visitor_farms.c.visitor_id == account["visitor_id"],
+            ))
         return [farm_view(farm, owner, account) for farm, owner in session.execute(statement)]
 
 

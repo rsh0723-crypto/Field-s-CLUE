@@ -98,3 +98,27 @@ def test_visitor_sessions_end_when_the_admin_password_changes(app_url):
                        demo_admin_password="another-synthetic-admin-password")
     with TestClient(create_app(changed)) as client:
         assert client.get("/farms", headers=me).status_code == 401
+
+
+def test_only_the_fixed_demo_is_shared_once_it_exists(demo, app_url):
+    from app.database import database_engine
+    from app.demo_access import FIXED_DEMO_FARM_ID
+    from app.demo_fixture import FARM_ID, create_fixture
+
+    assert FIXED_DEMO_FARM_ID == FARM_ID
+    client, admin, extra = demo
+    create_fixture(database_engine(app_url))
+    reviewer = {"Authorization": "Bearer " + client.post("/auth/review").json()["access_token"]}
+    me = visit(client)
+    mine = client.post("/farms", headers=me, json={**FARM, "name": "내 합성 밭"}).json()["id"]
+
+    def ids(headers):
+        return {farm["id"] for farm in client.get("/farms", headers=headers).json()}
+
+    assert ids(reviewer) == {FARM_ID}
+    assert ids(me) == {FARM_ID, mine}
+    assert {FARM_ID, extra} <= ids(admin)
+    for who in (reviewer, me):
+        assert client.get(f"/farms/{extra}/records", headers=who).status_code == 404
+        assert client.get(f"/farms/{FARM_ID}/records", headers=who).status_code == 200
+    assert client.get(f"/farms/{extra}/records", headers=admin).status_code == 200
