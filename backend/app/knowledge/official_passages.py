@@ -6,7 +6,10 @@ the existing knowledge review path.
 """
 
 import argparse
+import csv
 import hashlib
+import html
+import io
 import json
 import re
 import sys
@@ -321,6 +324,87 @@ def from_ncpms_file(path: Path) -> Manifest:
     return ncpms_manifest(texts, "saved_copy", note, None)
 
 
+D4_HEADER = ["정렬번호", "병충해명", "특징", "발생시기 내용", "등록일자"]
+D4_URL = "https://www.data.go.kr/data/15122567/fileData.do"
+D4_LICENSE = "공공누리 제1유형(출처표시) · CC BY (공공데이터포털 이용허락범위)"
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(text).replace("\xa0", " ")).strip()
+
+
+def from_d4_file(path: Path, crop: str, topic: str) -> tuple[Manifest, int]:
+    """Rows of the D4 pest file that name the crop in their text and the topic in their title.
+
+    The file has no crop column; rows for other crops share disease names (e.g. spinach
+    anthracnose), so a row is used only when its text names the crop. Returns the manifest
+    and how many topic rows were left out for not naming the crop.
+    """
+    scope = find_scope(crop, topic)
+    if scope is None:
+        raise LoadError(
+            "분석 범위(작물·병)에 등록되지 않은 원문입니다. scopes.py를 먼저 확인하세요."
+        )
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_FILE_BYTES + 1)
+    except OSError:
+        raise LoadError("D4 파일을 읽지 못했습니다. 경로를 확인하세요.") from None
+    if len(raw) > MAX_FILE_BYTES:
+        raise LoadError("D4 파일이 2MB를 넘습니다.")
+    for encoding in ("utf-8-sig", "cp949"):
+        try:
+            text = raw.decode(encoding)
+            break
+        except UnicodeError:
+            continue
+    else:
+        raise LoadError("D4 파일 인코딩을 확인하지 못했습니다(UTF-8 또는 CP949).")
+    reader = csv.DictReader(io.StringIO(text))
+    if reader.fieldnames != D4_HEADER:
+        raise LoadError("D4 파일의 열 구성이 예상과 다릅니다: " + ",".join(D4_HEADER))
+    items, dates, skipped = [], [], 0
+    for row in reader:
+        name, body = _clean(row["병충해명"] or ""), _clean(row["특징"] or "")
+        if topic not in name or not body:
+            continue
+        if crop not in body:
+            skipped += 1
+            continue
+        where = f"D4 정렬번호 {row['정렬번호']} · {name} · 등록일자 {row['등록일자']}"
+        items.append({"locator": f"{where} · 특징", "text": body})
+        period = _clean(row["발생시기 내용"] or "")
+        if period and period != ".":
+            items.append({"locator": f"{where} · 발생시기 내용", "text": f"발생시기: {period}"})
+        dates.append(row["등록일자"])
+    if not items:
+        raise LoadError(f"본문에 '{crop}'이 적힌 '{topic}' 행이 없습니다.")
+    draft = Manifest.model_validate({
+        "format": FORMAT,
+        "source": {
+            "id": f"D4-15122567-{scope.topic_code}-PENDING"[:72],
+            "title": f"농림수산식품교육문화정보원 병해충 정보 · {crop} {topic}",
+            "url": D4_URL,
+            "publisher": "농림수산식품교육문화정보원 (공공데이터포털 15122567)",
+            "license": D4_LICENSE,
+            "license_status": "confirmed",
+            "crop": crop,
+            "topic": topic,
+            "acquisition": "file_download",
+            "acquisition_note": (
+                "공공데이터포털 파일 '병해충 정보_20230911'(CSV)에서 "
+                "본문에 작물명이 적힌 행만 옮김. 행별 등록일자는 문단 위치에 표시. "
+                "내려받은 시각 미상. HTML 특수문자만 정리함."
+            ),
+            "collected_at": None,
+            "source_date": f"파일 기준일 2023-09-11 · 행 등록일 {min(dates)}~{max(dates)}",
+        },
+        "passages": items,
+    })
+    draft.source.id = f"D4-15122567-{scope.topic_code}-{content_digest(draft)[:10]}"[:72]
+    return checked(draft), skipped
+
+
 def from_checklist(engine, farm_id: str) -> Manifest:
     with Session(engine) as session:
         if is_seeded(session.connection(), "farms", farm_id):
@@ -393,6 +477,7 @@ def search_references(
         .where(
             reference_sources.c.crop == crop,
             reference_sources.c.topic == topic,
+            reference_sources.c.retired_at.is_(None),
             ~seeded("kb_sources", sources.c.id),
             ~seeded("kb_passages", passages.c.id),
         )
@@ -463,6 +548,8 @@ def summary(connection: Connection) -> list[dict]:
             reference_sources.c.collected_at,
             reference_sources.c.source_date,
             reference_sources.c.license_status,
+            reference_sources.c.retired_at,
+            reference_sources.c.retired_reason,
             counts.c.passages,
         )
         .join(sources, sources.c.id == reference_sources.c.source_id)
@@ -473,9 +560,32 @@ def summary(connection: Connection) -> list[dict]:
         {
             **row,
             "collected_at": aware(row["collected_at"]).isoformat() if row["collected_at"] else None,
+            "retired_at": aware(row["retired_at"]).isoformat() if row["retired_at"] else None,
         }
         for row in rows
     ]
+
+
+def retire(engine, source_id: str, reason: str, now: datetime | None = None) -> dict:
+    """Hide a superseded source from search; nothing is deleted and it can be listed."""
+    reason = reason.strip()
+    if not reason or len(reason) > 300:
+        raise LoadError("대체 사유를 300자 이내로 적어 주세요.")
+    with engine.begin() as connection:
+        row = connection.execute(
+            select(reference_sources.c.retired_at)
+            .where(reference_sources.c.source_id == source_id)
+        ).one_or_none()
+        if row is None:
+            raise LoadError("공식 원문 출처 ID를 찾지 못했습니다.")
+        if row.retired_at is not None:
+            return {"status": "already_retired", "source_id": source_id}
+        connection.execute(
+            reference_sources.update()
+            .where(reference_sources.c.source_id == source_id)
+            .values(retired_at=now or datetime.now(UTC), retired_reason=reason)
+        )
+    return {"status": "retired", "source_id": source_id}
 
 
 def write_manifest(manifest: Manifest, out: Path | None) -> None:
@@ -499,19 +609,39 @@ def main(argv=None) -> int:
     extract_ncpms = commands.add_parser("extract-ncpms", help="확보한 NCPMS 상세 JSON 변환")
     extract_ncpms.add_argument("path", type=Path)
     extract_ncpms.add_argument("--out", type=Path)
+    extract_ncpms.add_argument("--license", help="이용 조건 문구(확인한 경우)")
+    extract_d4 = commands.add_parser("extract-d4", help="D4 병해충 정보 CSV에서 작물·병 행만 변환")
+    extract_d4.add_argument("path", type=Path)
+    extract_d4.add_argument("--crop", default="고추")
+    extract_d4.add_argument("--topic", required=True)
+    extract_d4.add_argument("--out", type=Path)
     loader = commands.add_parser("load", help="검토한 원문 파일 적재")
     loader.add_argument("path", type=Path)
     commands.add_parser("list", help="적재된 공식 원문 출처 보기")
+    retirer = commands.add_parser("retire", help="대체된 출처를 검색에서 숨기기(삭제 아님)")
+    retirer.add_argument("source_id")
+    retirer.add_argument("--reason", required=True)
     args = parser.parse_args(argv)
 
     engine = None
     try:
         if args.command == "extract-ncpms":
-            write_manifest(from_ncpms_file(args.path), args.out)
+            manifest = from_ncpms_file(args.path)
+            if args.license:
+                manifest.source.license = args.license.strip()[:160]
+                manifest.source.license_status = "confirmed"
+            write_manifest(manifest, args.out)
+            return 0
+        if args.command == "extract-d4":
+            manifest, skipped = from_d4_file(args.path, args.crop, args.topic)
+            write_manifest(manifest, args.out)
+            print(f"제외: 작물명이 없는 '{args.topic}' 행 {skipped}개", file=sys.stderr)
             return 0
         engine = database_engine(Settings().database_url)
         if args.command == "extract-checklist":
             write_manifest(from_checklist(engine, args.farm_id), args.out)
+        elif args.command == "retire":
+            print(json.dumps(retire(engine, args.source_id, args.reason), ensure_ascii=False))
         elif args.command == "load":
             print(json.dumps(load(engine, read_manifest(args.path)), ensure_ascii=False))
         else:

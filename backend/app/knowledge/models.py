@@ -125,6 +125,9 @@ reference_sources = Table(
     Column("license_status", String(12), nullable=False),
     Column("content_sha256", String(64), nullable=False, unique=True),
     Column("loaded_at", DateTime(timezone=True), nullable=False),
+    # Retired sources stay stored (history, citations) but no longer appear in search.
+    Column("retired_at", DateTime(timezone=True)),
+    Column("retired_reason", Text),
     CheckConstraint(
         "acquisition IN ('saved_copy', 'web_capture', 'file_download', 'api_response')",
         name="ck_kb_reference_acquisition",

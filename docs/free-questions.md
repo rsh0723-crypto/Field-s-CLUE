@@ -19,7 +19,7 @@
 
 | 도구 | 근거 | 표시 |
 | --- | --- | --- |
-| `official_passages` | 적재된 공식 원문 문단(RAG, 토큰 일치 + 한국어 어미 대응 2~3자 어간) | 공식 원문 · 검토 전 |
+| `official_passages` | 적재된 공식 원문 문단(RAG, 토큰 일치 + 한국어 어미 대응 2~3자 어간). 분석 대상(탄저병) 다음에 비교 대상(역병) | 공식 원문 · 검토 전 · 비교 대상 표시 |
 | `knowledge_graph` | `reviewed` 관계(has_clue·distinguished_by·risk_condition)와 근거 문단 | 검토된 지식 |
 | `weather` | 저장된 단기예보 발표와 비 예보 구간 | 공식 예측 아님 |
 | `records` | 이 밭의 최근 작업 기록 5건 | 합성 밭이면 합성 표시 |

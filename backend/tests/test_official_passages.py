@@ -170,7 +170,7 @@ def test_manifest_contract_rejects_blank_license_wrong_scope_and_naive_time(tmp_
         with pytest.raises(ValueError):
             manifest(source=override)
     # Crops and diseases outside the enabled scopes are refused until scopes.py enables them.
-    for override in ({"crop": "토마토"}, {"topic": "역병"}):
+    for override in ({"crop": "토마토"}, {"topic": "흰가루병"}):
         with pytest.raises(LoadError, match="분석 범위"):
             load(None, manifest(source=override))
     duplicate = [{"locator": "같은 위치", "text": "가"}, {"locator": "같은 위치", "text": "나"}]
