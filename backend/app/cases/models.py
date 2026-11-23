@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Column,
@@ -122,3 +123,17 @@ TABLES = (
     case_action_changes,
     case_followups,
 )
+
+# Stored forecast summary at the moment a symptom case was saved (0016). Not an observation.
+case_weather_snapshots = Table(
+    "case_weather_snapshots",
+    metadata,
+    Column("id", String(36), primary_key=True, default=new_id),
+    Column("case_id", ForeignKey("cases.id"), index=True, nullable=False),
+    Column("captured_at", DateTime(timezone=True), nullable=False),
+    Column("grid_nx", Integer),
+    Column("grid_ny", Integer),
+    Column("issued_at", DateTime(timezone=True)),
+    Column("payload", JSON, nullable=False),
+)
+

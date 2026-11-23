@@ -36,13 +36,25 @@ class FakeProvider:
 
 
 def responses_json(key: str, model: str, instructions: str, payload: object, name: str,
-                   schema: dict, max_output_tokens: int = 512) -> object:
-    """One bounded Responses API call that must return a single strict JSON object."""
+                   schema: dict, max_output_tokens: int = 512,
+                   image_jpeg_b64: str | None = None) -> object:
+    """One bounded Responses API call that must return a single strict JSON object.
+
+    With `image_jpeg_b64`, the request carries one re-encoded JPEG (no EXIF) next to the text.
+    """
+    text = json.dumps(payload, ensure_ascii=False)
+    user_input: object = text if image_jpeg_b64 is None else [{
+        "role": "user",
+        "content": [
+            {"type": "input_text", "text": text},
+            {"type": "input_image", "image_url": f"data:image/jpeg;base64,{image_jpeg_b64}"},
+        ],
+    }]
     body = {
         "model": model,
         "store": False,
         "instructions": instructions,
-        "input": json.dumps(payload, ensure_ascii=False),
+        "input": user_input,
         "max_output_tokens": max_output_tokens,
         "text": {"format": {"type": "json_schema", "name": name, "strict": True, "schema": schema}},
     }

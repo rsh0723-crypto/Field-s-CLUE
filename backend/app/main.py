@@ -9,6 +9,8 @@ from app.agent.ask import OpenAIAskProvider
 from app.agent.ask_routes import router as ask_router
 from app.agent.provider import OpenAIProvider
 from app.agent.routes import router as agent_router
+from app.agent.symptom_routes import router as symptom_router
+from app.agent.symptoms import OpenAISymptomProvider
 from app.checklists import router as checklist_router
 from app.config import Settings
 from app.database import database_engine
@@ -51,6 +53,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     model = settings.openai_model.strip()
     app.state.agent_provider = OpenAIProvider(api_key, model) if api_key and model else None
     app.state.ask_provider = OpenAIAskProvider(api_key, model) if api_key and model else None
+    app.state.symptom_provider = (
+        OpenAISymptomProvider(api_key, model) if api_key and model else None
+    )
     app.state.agent_draft_key = token_bytes(32)
     app.include_router(router)
     app.include_router(auth_router)
@@ -66,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(record_draft_router)
     app.include_router(layout_router)
     app.include_router(ask_router)
+    app.include_router(symptom_router)
     app.add_middleware(DemoAccessMiddleware, service=app.state.demo_access)
     app.add_middleware(
         CORSMiddleware,

@@ -6,7 +6,7 @@ import styles from "./clue-chat.module.css";
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 
 /** One answer: cited sentences, then the evidence each number points to. */
-export function ClueAnswer({ data }: { data: AskResponse }) {
+export function ClueAnswer({ data, onStartSymptoms }: { data: AskResponse; onStartSymptoms?: () => void }) {
   const routed = data.tools.map((tool) => TOOL_LABEL[tool] ?? tool);
   return <div className={styles.note}>
     <div className={styles.answerHead}>
@@ -24,6 +24,7 @@ export function ClueAnswer({ data }: { data: AskResponse }) {
     </div>
     {data.status === "guarded" && data.intent === "pesticide_request" &&
       <a className={styles.lookup} href={data.pesticide_lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 등록 정보 확인</a>}
+    {onStartSymptoms && <button type="button" className={styles.secondary} onClick={onStartSymptoms}>증상 확인 시작</button>}
     {data.evidence.length > 0 && <details className={styles.evidence} open={data.status !== "guarded"}>
       <summary>근거 {data.evidence.length}개 보기</summary>
       <ol>

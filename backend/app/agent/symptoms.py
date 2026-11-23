@@ -1,0 +1,294 @@
+"""Symptom check: description (+ photo) → visible signs → person confirms → rules → official steps.
+
+Roles (decision 0003):
+- Facts come from loaded official passages, reviewed general actions and the stored forecast.
+- Judgement comes from reviewed relations through the rule engine: possible candidates, the
+  reason to hold, and the distinguishing question. No disease is confirmed.
+- The model only suggests which of the *reviewed* signs the description or photo shows. It
+  picks from a numbered list; the person confirms every suggestion before anything is saved.
+"""
+
+import base64
+import binascii
+import re
+from datetime import UTC, datetime
+from typing import Literal, Protocol
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+from sqlalchemy import insert, select
+from sqlalchemy.orm import Session
+
+from app.agent import tools
+from app.agent.ask import FORBIDDEN, redact
+from app.agent.provider import ProviderError, responses_json
+from app.cases.models import case_observations, case_weather_snapshots, cases
+from app.demo_registry import seeded
+from app.knowledge.actions import PESTICIDE_LOOKUP_URL, get_reviewed_actions
+from app.knowledge.models import entities, passages, relations
+from app.knowledge.official_passages import API_ENDPOINTS, search_references
+from app.knowledge.scopes import find_scope
+from app.models import Farm, Record, StatusChange
+from app.rules.candidates import Observation
+from app.rules.candidates import rank_candidates as apply_rules
+
+State = Literal["support", "counter", "unknown"]
+MAX_TEXT = 300
+MAX_IMAGE_BYTES = 1_500_000
+NOTICE = (
+    "병명을 확정하지 않아요. 검토된 관계로 계산한 가능성과 판단 보류 사유, "
+    "공식 원문의 관리 방법만 보여 줘요. "
+    "약제는 농약 등록 정보와 제품 라벨에서 확인하고, 의심되면 농업기술센터에 확인을 요청하세요."
+)
+GATE_TEXT = {
+    "retake_photo": "사진을 다시 찍으면 더 확인할 수 있어요.",
+    "ask_distinguishing_question": "구분 질문에 답하면 더 좁힐 수 있어요.",
+    "conflicting_evidence": "서로 맞지 않는 단서가 있어 판단을 보류해요.",
+    "confirm_photo_answer": "사진과 답이 달라 확인이 필요해요.",
+    "expert_confirmation": "근거가 부족해 전문가 확인이 필요해요.",
+}
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Suggested(_Strict):
+    clue: int
+    state: State
+    why: str
+
+
+class Extraction(_Strict):
+    observations: list[Suggested]
+
+
+class SymptomProvider(Protocol):
+    def extract(self, payload: dict, image_jpeg_b64: str | None) -> object: ...
+
+
+class OpenAISymptomProvider:
+    def __init__(self, key: str, model: str):
+        self._key, self._model = key, model
+
+    def extract(self, payload: dict, image_jpeg_b64: str | None) -> object:
+        return responses_json(
+            self._key, self._model,
+            "A Korean pepper farmer describes what they see; a photo may be attached. From the "
+            "numbered list of visible signs only, return the signs the description or photo "
+            "clearly shows (support) or clearly rules out (counter). Use unknown when unsure. "
+            "Give a short Korean reason about what is visible. Never name a disease, pesticide, "
+            "dose or interval.",
+            payload, "symptom_signs", Extraction.model_json_schema(), max_output_tokens=300,
+            image_jpeg_b64=image_jpeg_b64,
+        )
+
+
+def crop_of(session: Session, farm_id: str) -> tuple[str | None, str | None]:
+    crop = session.scalar(select(Farm.crop).where(Farm.id == farm_id))
+    return crop, tools.crop_scope(session, crop) if crop else None
+
+
+def observable_signs(session: Session, crop_id: str | None) -> list[dict]:
+    """Signs a person can check: reviewed has_clue objects of this crop, with their passage."""
+    if crop_id is None:
+        return []
+    target = entities.alias("sign")
+    rows = session.execute(
+        select(target.c.id, target.c.label, passages.c.locator, passages.c.text)
+        .select_from(relations)
+        .join(target, target.c.id == relations.c.object_id)
+        .join(passages, passages.c.id == relations.c.passage_id)
+        .where(
+            relations.c.scope_crop_id == crop_id,
+            relations.c.relation == "has_clue",
+            relations.c.review_status == "reviewed",
+            target.c.kind == "clue",
+            ~seeded("kb_relations", relations.c.id),
+            ~seeded("kb_entities", target.c.id),
+        )
+        .order_by(target.c.id)
+    ).mappings()
+    signs: dict[str, dict] = {}
+    for row in rows:
+        signs.setdefault(row["id"], {
+            "id": row["id"], "label": row["label"], "locator": row["locator"], "quote": row["text"],
+        })
+    return list(signs.values())
+
+
+def _pairs(text: str) -> set[str]:
+    letters = re.sub(r"[^0-9A-Za-z가-힣]", "", text)
+    return {letters[i:i + 2] for i in range(len(letters) - 1)}
+
+
+def rule_suggest(text: str, signs: list[dict]) -> list[dict]:
+    """Signs whose wording overlaps the description; a starting point the person edits."""
+    said = _pairs(text)
+    found = []
+    for sign in signs:
+        label = _pairs(sign["label"])
+        if label and len(label & said) / len(label) >= 0.34:
+            found.append({"clue_id": sign["id"], "state": "support",
+                          "why": "설명에 비슷한 표현이 있어요."})
+    return found
+
+
+def model_suggest(provider: SymptomProvider, text: str, signs: list[dict],
+                  image: bytes | None) -> list[dict] | None:
+    payload = {"description": redact(text),
+               "signs": [{"n": i, "label": s["label"]} for i, s in enumerate(signs)]}
+    encoded = base64.b64encode(image).decode() if image else None
+    try:
+        parsed = Extraction.model_validate(provider.extract(payload, encoded))
+    except (ProviderError, ValidationError, ValueError, TypeError):
+        return None
+    found, seen = [], set()
+    for item in parsed.observations:
+        why = item.why.strip()[:120]
+        if not 0 <= item.clue < len(signs) or item.clue in seen or FORBIDDEN.search(why):
+            return None
+        seen.add(item.clue)
+        found.append({"clue_id": signs[item.clue]["id"], "state": item.state, "why": why})
+    return found
+
+
+def decode_image(value: str | None) -> bytes | None:
+    if not value:
+        return None
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("사진 데이터를 읽지 못했어요.") from None
+    if len(raw) > MAX_IMAGE_BYTES or not raw.startswith(b"\xff\xd8"):
+        raise ValueError("사진은 1.5MB 이하 JPEG여야 해요.")
+    return raw
+
+
+def assess(session: Session, farm_id: str, crop_id: str | None,
+           observations: list[dict]) -> dict:
+    """Rule result for confirmed observations, with linked conditions and official steps."""
+    signs = {s["id"]: s for s in observable_signs(session, crop_id)}
+    usable = [o for o in observations if o["clue_id"] in signs]
+    knowledge = tools.reviewed_relations(session, crop_id) if crop_id else []
+    ranking = apply_rules(crop_id or "", knowledge,
+                          (Observation(o["clue_id"], o["state"]) for o in usable))
+    labels = dict(session.execute(select(entities.c.id, entities.c.label)).all())
+    candidates = [
+        {"id": c.id, "label": labels.get(c.id, c.id), "has_support": c.has_support}
+        for c in ranking.candidates
+    ]
+    context = tools.get_farm_context(session, farm_id)
+    weather = tools.get_weather_summary(session, context["grid"])
+    return {
+        "outcome": ranking.outcome,
+        "gate_reason": ranking.gate_reason,
+        "gate_text": GATE_TEXT.get(ranking.gate_reason or "", ""),
+        "candidates": candidates,
+        "question": (
+            {"id": ranking.question.id, "label": labels.get(ranking.question.id, "")}
+            if ranking.question else None
+        ),
+        "observations": [
+            {**o, "label": signs[o["clue_id"]]["label"]} for o in usable
+        ],
+        "conditions": linked_conditions(session, crop_id, [c["id"] for c in candidates]),
+        "weather": weather | {"note": "저장된 단기예보 요약이에요. 공식 발병 예측이 아니에요."},
+        "steps": official_steps(session, candidates),
+        "pesticide_lookup_url": PESTICIDE_LOOKUP_URL,
+        "notice": NOTICE,
+        "reviewed_relation_count": len(knowledge),
+    }
+
+
+def linked_conditions(
+    session: Session, crop_id: str | None, candidate_ids: list[str]
+) -> list[dict]:
+    """Reviewed risk conditions of the possible candidates, each with its passage."""
+    if not crop_id or not candidate_ids:
+        return []
+    subject, target = entities.alias("subject"), entities.alias("target")
+    rows = session.execute(
+        select(subject.c.label.label("candidate"), target.c.label.label("condition"),
+               passages.c.locator, passages.c.text)
+        .select_from(relations)
+        .join(subject, subject.c.id == relations.c.subject_id)
+        .join(target, target.c.id == relations.c.object_id)
+        .join(passages, passages.c.id == relations.c.passage_id)
+        .where(
+            relations.c.scope_crop_id == crop_id,
+            relations.c.relation == "risk_condition",
+            relations.c.review_status == "reviewed",
+            relations.c.subject_id.in_(candidate_ids),
+            ~seeded("kb_relations", relations.c.id),
+        )
+        .order_by(subject.c.label, target.c.label)
+    ).mappings()
+    return [dict(row) for row in rows]
+
+
+def official_steps(session: Session, candidates: list[dict]) -> list[dict]:
+    """Reviewed general actions, else the official prevention passages, per candidate."""
+    steps = []
+    for candidate in candidates[:2]:
+        actions = get_reviewed_actions(session.connection(), candidate["id"]).actions
+        if actions:
+            steps += [{"candidate": candidate["label"], "kind": "reviewed_action",
+                       "text": a.label, "url": a.source_url} for a in actions]
+            continue
+        scope = find_scope("고추", candidate["label"])
+        if scope is None:
+            continue
+        found = search_references(session.connection(), "방제방법", limit=4,
+                                  crop=scope.crop, topic=scope.topic)
+        for item in found["results"]:
+            if "방제" not in item["locator"]:
+                continue
+            url = item["source"]["url"]
+            steps.append({"candidate": candidate["label"], "kind": "official_passage",
+                          "text": item["text"], "locator": item["locator"],
+                          "url": url if url not in API_ENDPOINTS else None})
+    return steps
+
+
+def save(session: Session, farm_id: str, text: str, observations: list[dict], keep_record: bool,
+         now: datetime | None = None) -> dict:
+    """Store a new case with confirmed observations and the forecast snapshot; optional record."""
+    now = now or datetime.now(UTC)
+    crop, crop_id = crop_of(session, farm_id)
+    signs = {s["id"] for s in observable_signs(session, crop_id)}
+    usable = [o for o in observations if o["clue_id"] in signs]
+    case_id = str(uuid4())
+    session.execute(insert(cases).values(
+        id=case_id, farm_id=farm_id, season=f"{now.year} 증상 점검", opened_at=now, status="open",
+    ))
+    for item in usable:
+        session.execute(insert(case_observations).values(
+            id=str(uuid4()), case_id=case_id, clue_id=item["clue_id"], state=item["state"],
+            source="farmer",
+        ))
+    context = tools.get_farm_context(session, farm_id)
+    weather = tools.get_weather_summary(session, context["grid"])
+    grid = context["grid"] or (None, None)
+    session.execute(insert(case_weather_snapshots).values(
+        id=str(uuid4()), case_id=case_id, captured_at=now, grid_nx=grid[0], grid_ny=grid[1],
+        issued_at=datetime.fromisoformat(weather["issued_at"]) if weather["issued_at"] else None,
+        payload={"events": weather["events"], "official_prediction": False,
+                 "source": "stored_forecast"},
+    ))
+    record_id = None
+    if keep_record and text.strip():
+        record = Record(farm_id=farm_id, recorded_on=now.date(), kind="symptom",
+                        notes=text.strip()[:2000], status="unknown")
+        session.add(record)
+        session.flush()
+        session.add(StatusChange(record_id=record.id, status="unknown", version=1, changed_at=now))
+        record_id = record.id
+    return {"case_id": case_id, "record_id": record_id, "saved_observations": len(usable),
+            "weather_saved": True, "crop": crop}
+
+
+def sign_view(sign: dict) -> dict:
+    return {"id": sign["id"], "label": sign["label"], "locator": sign["locator"],
+            "quote": sign["quote"]}
+
