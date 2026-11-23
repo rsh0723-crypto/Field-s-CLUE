@@ -38,3 +38,9 @@ uv run --no-sync python -m app.knowledge.official_passages list
 ```bash
 uv run --no-sync python -m app.knowledge.official_passages retire <예전 출처 ID> --reason "NCPMS 원본 12문단으로 대체"
 ```
+
+## 감별 관계 초안
+
+`relations-pepper-anthracnose.csv`(20개, 모두 위 문단 ID 인용)는 [관계 검토 절차](../../../docs/relation-review.md)에 따라
+`relation_drafts load` → `show` → 사용자 `review`로 적용한다. 적재만으로는 판단에 쓰이지 않는다.
+

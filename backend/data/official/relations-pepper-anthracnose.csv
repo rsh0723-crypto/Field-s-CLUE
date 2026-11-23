@@ -1,0 +1,21 @@
+relation_id,subject_id,subject_label,relation,object_id,object_kind,object_label,crop_id,crop_label,polarity,passage_id,note
+R_ANT_APPLIES_PEPPER,CAND_PEPPER_ANTHRACNOSE,탄저병,applies_to,CROP_PEPPER,crop,고추,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P001,고추 탄저병 상세 · 주로 과실에 발생
+R_ANT_APPLIES_FRUIT,CAND_PEPPER_ANTHRACNOSE,탄저병,applies_to,PART_FRUIT,part,과실,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P001,주로 과실에 발생한다
+R_ANT_CLUE_SUNKEN_SPOT,CAND_PEPPER_ANTHRACNOSE,탄저병,has_clue,CLUE_FRUIT_SUNKEN_ROUND_SPOT,clue,과실에 약간 움푹 들어간 원형 반점,CROP_PEPPER,고추,support,NCPMS-D00000195-030f31d408d2-P002,움푹 들어간 원형반점
+R_ANT_CLUE_RINGS,CAND_PEPPER_ANTHRACNOSE,탄저병,has_clue,CLUE_FRUIT_CONCENTRIC_RINGS,clue,과실 병반이 겹무늬로 커짐,CROP_PEPPER,고추,support,NCPMS-D00000195-030f31d408d2-P002,원형 내지 부정형의 겹무늬
+R_ANT_CLUE_SPORE_MASS,CAND_PEPPER_ANTHRACNOSE,탄저병,has_clue,CLUE_FRUIT_SPORE_MASS,clue,병반에 담황색~황갈색 포자덩어리,CROP_PEPPER,고추,support,NCPMS-D00000195-030f31d408d2-P003,담황색 내지 황갈색의 포자덩어리
+R_ANT_Q_SUNKEN_SPOT,CAND_PEPPER_ANTHRACNOSE,탄저병,distinguished_by,Q_FRUIT_SUNKEN_SPOT,question,과실에 약간 움푹 들어간 원형 반점이 있나요?,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P002,과실 반점 여부로 구분
+R_ANT_RISK_DEBRIS,CAND_PEPPER_ANTHRACNOSE,탄저병,risk_condition,CLUE_RISK_INFECTED_SEED_DEBRIS,clue,병든 종자·부위가 남아 있음(월동 전염원),CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P005,"종자 혹은 병든 부위에서 월동, 1차 전염원"
+R_ANT_RISK_OPEN_FIELD,CAND_PEPPER_ANTHRACNOSE,탄저병,risk_condition,CLUE_RISK_OPEN_FIELD,clue,노지 재배,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P006,시설보다 노지에서 발생이 심함
+R_ANT_RISK_MONSOON,CAND_PEPPER_ANTHRACNOSE,탄저병,risk_condition,CLUE_RISK_RAIN_WIND_MONSOON,clue,장마기 비·바람,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P007,"장마기 분생포자가 비, 바람에 의해 전반"
+R_ANT_RISK_WARM_RAINY,CAND_PEPPER_ANTHRACNOSE,탄저병,risk_condition,CLUE_RISK_WARM_RAINY,clue,기상이 온난하고 비가 많음,CROP_PEPPER,고추,,D4-15122567-anthracnose-b0222db42d-P001,기상이 온난하고 비가 많을 때 많이 발생
+R_ANT_ACT_HEALTHY_SEED,CAND_PEPPER_ANTHRACNOSE,탄저병,treated_by,ACT_HEALTHY_SEED_SEEDLING,action,건전종자 파종·건전묘 이식,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P009,방제방법 1
+R_ANT_ACT_SEED_DISINFECT,CAND_PEPPER_ANTHRACNOSE,탄저병,treated_by,ACT_SEED_DISINFECTION,action,종자 소독 후 파종,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P010,방제방법 2
+R_ANT_ACT_RESISTANT,CAND_PEPPER_ANTHRACNOSE,탄저병,treated_by,ACT_RESISTANT_VARIETY,action,잘 걸리지 않는 품종 선택,CROP_PEPPER,고추,,NCPMS-D00000195-030f31d408d2-P011,방제방법 3
+R_PHY_APPLIES_PEPPER,CAND_PEPPER_PHYTOPHTHORA,역병,applies_to,CROP_PEPPER,crop,고추,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,고추역병 · D4 정렬번호 14
+R_PHY_APPLIES_STEM,CAND_PEPPER_PHYTOPHTHORA,역병,applies_to,PART_STEM,part,줄기,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,지면에 접촉하거나 가까운 줄기
+R_PHY_CLUE_STEM_ROT,CAND_PEPPER_PHYTOPHTHORA,역병,has_clue,CLUE_STEM_BASE_DARK_ROT,clue,땅에 닿거나 가까운 줄기가 짙은 회갈색으로 썩음,CROP_PEPPER,고추,support,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,줄기 표면이 짙은 회갈색으로 변하여 썩어
+R_PHY_CLUE_WILT,CAND_PEPPER_PHYTOPHTHORA,역병,has_clue,CLUE_WHOLE_PLANT_WILT,clue,포기 전체가 시들어 죽음,CROP_PEPPER,고추,support,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,심하면 포기 전체가 시들어 죽는다
+R_PHY_Q_STEM_ROT,CAND_PEPPER_PHYTOPHTHORA,역병,distinguished_by,Q_STEM_BASE_ROT,question,땅에 가까운 줄기가 짙은 회갈색으로 썩었나요?,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,줄기 밑동 썩음 여부로 구분
+R_PHY_RISK_WET_DRAINAGE,CAND_PEPPER_PHYTOPHTHORA,역병,risk_condition,CLUE_RISK_WET_POOR_DRAINAGE,clue,밭이 습하고 물 빠짐이 불량함,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,"고랑이 얕아 물 빠짐 불량, 물이 괴면 심함"
+R_PHY_RISK_CONTINUOUS,CAND_PEPPER_PHYTOPHTHORA,역병,risk_condition,CLUE_RISK_CONTINUOUS_CROPPING,clue,같은 밭 이어짓기,CROP_PEPPER,고추,,D4-15122567-phytophthora-blight-d7cbfa2d69-P001,"토양전염병, 이어짓기 하면 매년 발생"

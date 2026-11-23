@@ -259,7 +259,7 @@ def reviewed_knowledge(session: Session, scope: Scope) -> list[Evidence]:
         select(
             relations.c.relation, relations.c.polarity, subject.c.label.label("subject"),
             target.c.label.label("target"), passages.c.text, passages.c.locator, sources.c.url,
-            sources.c.title,
+            sources.c.title, relations.c.reviewed_by,
         )
         .join(subject, subject.c.id == relations.c.subject_id)
         .join(target, target.c.id == relations.c.object_id)
@@ -282,7 +282,7 @@ def reviewed_knowledge(session: Session, scope: Scope) -> list[Evidence]:
     for row in rows:
         url = public_source_url(row["url"])
         found.append(Evidence(
-            "knowledge", f"검토된 지식 · {names[row['relation']]}",
+            "knowledge", f"검토된 지식 · {names[row['relation']]} · {row['reviewed_by']} 검토",
             f"{row['subject']} → {row['target']}: {row['text']}", row["locator"],
             url, url is not None and row["url"] not in API_ENDPOINTS, True,
         ))
