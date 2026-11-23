@@ -1,0 +1,92 @@
+"""D5 snapshots from fake registry pages; rows are shown exactly as stored."""
+
+from datetime import UTC, datetime
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+from sqlalchemy import func, select
+from test_checklists import farm
+from test_pesticide_probe import Response
+from test_records import connect
+
+from app import pesticide_registry
+from app.database import database_engine
+from app.pesticide_registry import RegistryError, load, snapshots, summary
+
+KEY = "synthetic-psis-key-123"
+NOW = datetime(2026, 11, 23, 2, tzinfo=UTC)
+
+
+def item(code, crop="고추(단고추류 포함)", disease="탄저병"):
+    return (f"<item><pestiCode>{code}</pestiCode><diseaseUseSeq>{code}0</diseaseUseSeq>"
+            f"<cropName>{crop}</cropName><diseaseWeedName>{disease}</diseaseWeedName>"
+            f"<useName>살균</useName><pestiKorName>합성품목{code}</pestiKorName>"
+            f"<pestiBrandName>합성상표{code}</pestiBrandName><compName>합성회사</compName>"
+            f"<pestiUse>발병 초부터 경엽처리</pestiUse><dilutUnit>1000배 -</dilutUnit>"
+            f"<useSuittime>수확 7일 전까지</useSuittime><useNum>3회 이내</useNum>"
+            f"<secret>{KEY}</secret></item>")
+
+
+class Pages:
+    def __init__(self, items, total=None):
+        self.items, self.total, self.starts = items, total, []
+
+    def open(self, request, timeout):
+        query = parse_qs(urlparse(request.full_url).query)
+        assert request.full_url.startswith("https://")
+        start, size = int(query["startPoint"][0]), int(query["displayCount"][0])
+        self.starts.append(start)
+        page = "".join(self.items[start - 1:start - 1 + size])
+        total = self.total if self.total is not None else len(self.items)
+        return Response(f"<service><totalCount>{total}</totalCount><list>{page}</list>"
+                        "</service>".encode())
+
+
+def test_load_pages_filters_and_keeps_registry_text(app_url, monkeypatch):
+    monkeypatch.setattr(pesticide_registry, "PAGE", 2)
+    pages = Pages([item(1), item(2), item(3, crop="오이"), item(4, disease="역병"), item(1),
+                   item(5)])
+    engine = database_engine(app_url)
+    result = load(engine, KEY, "고추", "탄저병", now=NOW, opener=pages)
+    assert pages.starts == [1, 3, 5]
+    assert result["kept"] == 3 and result["excluded"] == 3 and result["total_count"] == 6
+    with engine.connect() as connection:
+        rows = connection.scalar(select(snapshots.c.rows))
+    assert [row["pestiCode"] for row in rows] == ["1", "2", "5"]
+    assert rows[0]["dilutUnit"] == "1000배 -" and rows[0]["useSuittime"] == "수확 7일 전까지"
+    assert "secret" not in rows[0] and KEY not in str(rows)
+    assert summary(engine)[0]["total_count"] == 6
+
+
+@pytest.mark.parametrize("pages, message", [
+    (Pages([item(1)], total=3), "1건만"),
+    (Pages([item(1, crop="오이")]), "일치하는"),
+    (Pages([item(1)], total=5000), "넘습니다"),
+])
+def test_incomplete_or_empty_results_change_nothing(app_url, pages, message):
+    engine = database_engine(app_url)
+    with pytest.raises(RegistryError, match=message):
+        load(engine, KEY, "고추", "탄저병", now=NOW, opener=pages)
+    with engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(snapshots)) == 0
+    with pytest.raises(RegistryError, match="Pesticide_Registration_OPENAPI_KEY"):
+        load(engine, "", "고추", "탄저병", opener=pages)
+
+
+def test_farm_endpoint_shows_latest_snapshot_as_stored(app_url):
+    engine = database_engine(app_url)
+    with connect(app_url) as client:
+        fid = farm(client)
+        path = f"/farms/{fid}/pesticide-registrations"
+        empty = client.get(path, params={"disease": "탄저병"}).json()
+        assert empty["available"] is False and empty["lookup_url"]
+        load(engine, KEY, "고추", "탄저병", now=NOW, opener=Pages([item(1)]))
+        load(engine, KEY, "고추", "탄저병", now=NOW.replace(hour=5),
+             opener=Pages([item(1), item(2)]))
+        body = client.get(path, params={"disease": "탄저병"}).json()
+        assert client.get(path, params={"disease": "흰가루병"}).status_code == 404
+        assert client.get(path).status_code == 422
+    assert body["available"] and body["total_count"] == 2 and len(body["rows"]) == 2
+    assert body["fetched_at"].startswith("2026-11-23T05:00")
+    assert body["rows"][0]["pestiBrandName"] == "합성상표1"
+    assert "추천이 아니에요" in body["notice"] and "라벨" in body["notice"]

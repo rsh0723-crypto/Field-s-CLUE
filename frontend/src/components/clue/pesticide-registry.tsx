@@ -1,0 +1,63 @@
+"use client";
+
+import { useState } from "react";
+import { api } from "@/lib/api";
+import styles from "./clue-chat.module.css";
+
+type Row = Record<string, string>;
+type Registry = {
+  crop: string; disease: string; available: boolean; fetched_at?: string; total_count?: number;
+  rows: Row[]; notice: string; lookup_url: string; source: string;
+};
+
+// Registry field → label. Values are shown exactly as the registry returned them.
+const SHOWN: [string, string][] = [
+  ["pestiKorName", "품목명"], ["compName", "회사"], ["useName", "용도"], ["cropName", "작물"],
+  ["diseaseWeedName", "병해충"], ["pestiUse", "사용 적기·방법"], ["dilutUnit", "희석배수"],
+  ["useSuittime", "사용 시기 기준"], ["useNum", "사용 횟수 기준"], ["indictSymbl", "계통 표시"],
+];
+const STEP = 20;
+const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
+
+/** D5 registry snapshot, opened on demand. No ranking or selection; filter only narrows the list. */
+export function PesticideRegistry({ farmId, disease }: { farmId: string; disease: string }) {
+  const [data, setData] = useState<Registry | null>(null);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("");
+  const [shown, setShown] = useState(STEP);
+
+  const open = async () => {
+    if (data || error) return;
+    try { setData(await api<Registry>(`/farms/${farmId}/pesticide-registrations?disease=${encodeURIComponent(disease)}`)); }
+    catch (failure) { setError((failure as Error).message); }
+  };
+  const word = filter.trim();
+  const rows = (data?.rows ?? []).filter((row) => !word
+    || [row.pestiBrandName, row.pestiKorName, row.compName].some((value) => value?.includes(word)));
+
+  return <details className={styles.registry} onToggle={(event) => { if ((event.target as HTMLDetailsElement).open) void open(); }}>
+    <summary>{disease} 등록 약제 정보 보기</summary>
+    {!data && !error && <p className={styles.meta} role="status">불러오는 중이에요…</p>}
+    {error && <p className={styles.unknown} role="alert">{error}</p>}
+    {data && !data.available && <p className={styles.unknown}>
+      아직 조회해 둔 등록 정보가 없어요. <a href={data.lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 확인</a></p>}
+    {data?.available && <>
+      <p className={styles.caution}><b>{data.notice}</b></p>
+      <p className={styles.meta}>{data.source} · 조회 시각 {time(data.fetched_at!)} · {data.crop} {data.disease} 등록 {data.rows.length}건</p>
+      <label className="visually-hidden" htmlFor={`registry-${disease}`}>상표·품목·회사 이름으로 찾기</label>
+      <input id={`registry-${disease}`} value={filter} placeholder="상표·품목·회사 이름으로 찾기"
+        onChange={(event) => { setFilter(event.target.value); setShown(STEP); }} />
+      <ol className={styles.registryList}>
+        {rows.slice(0, shown).map((row) => <li key={`${row.pestiCode}-${row.diseaseUseSeq}-${row.cropName}`}>
+          <b>{row.pestiBrandName || "(상표명 없음)"}</b>
+          <dl>{SHOWN.filter(([name]) => row[name]).map(([name, label]) =>
+            <div key={name}><dt>{label}</dt><dd>{row[name]}</dd></div>)}</dl>
+        </li>)}
+      </ol>
+      {rows.length === 0 && <p className={styles.meta}>찾는 이름이 없어요.</p>}
+      {rows.length > shown && <button type="button" className={styles.secondary} onClick={() => setShown((n) => n + STEP)}>
+        더 보기 ({shown}/{rows.length})</button>}
+      <a className={styles.lookup} href={data.lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 최신 정보 확인</a>
+    </>}
+  </details>;
+}
