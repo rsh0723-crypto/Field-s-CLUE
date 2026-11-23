@@ -2,9 +2,10 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import select, update
+from sqlalchemy import insert, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.demo_access import visitor_farms
 from app.models import Farm, Record, StatusChange
 from app.schemas import (
     ChangeOutput,
@@ -31,19 +32,54 @@ def find_record(session, farm_id, record_id):
     return record
 
 
+def demo_session(request: Request) -> dict | None:
+    """The authorised demo session, or None when demo auth is off (local development)."""
+    return getattr(request.state, "demo_session", None)
+
+
+def farm_view(farm: Farm, owner: str | None, account: dict | None) -> FarmOutput:
+    role = account["role"] if account else "admin"
+    visitor = account["visitor_id"] if account else None
+    editable = role == "admin" or (role == "visitor" and owner is not None and owner == visitor)
+    return FarmOutput.model_validate(farm).model_copy(update={
+        "shared": owner is None, "editable": editable,
+    })
+
+
 @router.get("", response_model=list[FarmOutput])
 def list_farms(request: Request):
+    account = demo_session(request)
+    statement = (
+        select(Farm, visitor_farms.c.visitor_id)
+        .outerjoin(visitor_farms, visitor_farms.c.farm_id == Farm.id)
+        .order_by(Farm.name, Farm.id)
+    )
+    if account and account["role"] == "reviewer":
+        statement = statement.where(visitor_farms.c.visitor_id.is_(None))
+    elif account and account["role"] == "visitor":
+        # Shared demo farms and this visitor's own farms; other visitors stay hidden.
+        statement = statement.where(or_(
+            visitor_farms.c.visitor_id.is_(None),
+            visitor_farms.c.visitor_id == account["visitor_id"],
+        ))
     with Session(request.app.state.engine) as session:
-        return session.scalars(select(Farm).order_by(Farm.name, Farm.id)).all()
+        return [farm_view(farm, owner, account) for farm, owner in session.execute(statement)]
 
 
 @router.post("", response_model=FarmOutput, status_code=201)
 def create_farm(body: FarmInput, request: Request):
+    account = demo_session(request)
+    owner = account["visitor_id"] if account and account["role"] == "visitor" else None
     with Session(request.app.state.engine, expire_on_commit=False) as session:
         farm = Farm(**body.model_dump())
         session.add(farm)
+        session.flush()
+        if owner is not None:
+            session.execute(insert(visitor_farms).values(
+                farm_id=farm.id, visitor_id=owner, created_at=datetime.now(UTC),
+            ))
         session.commit()
-        return farm
+        return farm_view(farm, owner, account)
 
 
 @router.get("/{farm_id}/records", response_model=list[RecordOutput])

@@ -31,10 +31,13 @@ function TopBar() {
       <span className="visually-hidden">볼 밭</span>
       <select value={selected} disabled={loading} onChange={(event) => selectFarm(event.target.value)}>
         <option value="">{farms.length ? "밭을 선택해 주세요" : "등록한 밭이 없어요"}</option>
-        {farms.map((farm) => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
+        {farms.map((farm) => <option key={farm.id} value={farm.id}>
+          {farm.name}{role === "visitor" ? (farm.editable ? " · 내 밭" : " · 공용") : ""}
+        </option>)}
       </select>
     </label>
     {role === "reviewer" && <span className={`chip chip-synthetic ${styles.role}`}>읽기 전용</span>}
+    {role === "visitor" && <span className={`chip chip-synthetic ${styles.role}`}>{farms.find((farm) => farm.id === selected)?.editable ? "내 밭" : "공용 · 읽기"}</span>}
   </header>;
 }
 

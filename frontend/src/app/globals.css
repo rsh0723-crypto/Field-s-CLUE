@@ -130,3 +130,5 @@ textarea { resize: vertical; }
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .clue-more { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 4px 16px; margin: 12px 0; }
 .clue-more > summary { cursor: pointer; font-weight: 700; min-height: 48px; display: flex; align-items: center; }
+.visitor-start { margin: 16px 0; padding: 16px; border: 1.5px solid var(--leaf); border-radius: var(--radius-md); background: var(--surface); }
+.visitor-start h2 { margin: 0 0 4px; font-size: 20px; }

@@ -2,12 +2,14 @@
 
 import { type FormEvent, useState } from "react";
 import { useFarms } from "@/components/app/farm-context";
-import { useCanWrite } from "@/components/demo-access";
+import { useCanCreateFarm, useDemoAccount } from "@/components/demo-access";
 
 /** Current farm summary and, for writers, registering another farm. */
 export function FarmSetup() {
-  const canWrite = useCanWrite();
+  const canCreate = useCanCreateFarm();
+  const { role } = useDemoAccount();
   const { farm, farms, addFarm, fixture, fixtureError } = useFarms();
+  const ownFarms = farms.filter((item) => item.shared === false && item.editable).length;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -31,13 +33,14 @@ export function FarmSetup() {
     {farm && <div className="farm-card">
       <div><strong>{farm.name}</strong><p className="hint">{farm.crop} · {farm.planted_on} 정식{farm.repeat_cropping ? " · 연작" : ""}</p></div>
       {fixture?.farm_id === farm.id && <span className="chip chip-synthetic">합성 데모</span>}
+      {role === "visitor" && <span className="chip chip-synthetic">{farm.editable ? "내 밭" : "공용 · 읽기 전용"}</span>}
     </div>}
     {fixtureError && <p className="hint">{fixtureError}</p>}
     <p className="hint">공용 데모입니다. 실제 개인정보 대신 시험용 밭과 기록을 사용해 주세요.</p>
     <p role="status" aria-live="polite">{message}</p>
     {error && <p role="alert">{error}</p>}
-    {canWrite && <details open={!farms.length}>
-      <summary>새 밭 등록하기</summary>
+    {canCreate && <details open={!farms.length || (role === "visitor" && ownFarms === 0)}>
+      <summary>{role === "visitor" ? "내 밭 만들기" : "새 밭 등록하기"}</summary>
       <form onSubmit={submit}><fieldset disabled={busy}><legend>밭 등록</legend>
         <label>밭 이름<input name="name" required maxLength={80} placeholder="예: 시험용 고추밭" /></label>
         <p className="hint">분석 작물: 고추</p>
