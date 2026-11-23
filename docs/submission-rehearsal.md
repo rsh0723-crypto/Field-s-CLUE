@@ -16,7 +16,7 @@
 - [ ] GitHub main 최신 커밋 = Vercel Production 배포 커밋 = Render 배포 커밋
 - [ ] 열린 PR 중 제출에 필요한 것은 병합, 나머지는 제출 후로 미룸
 - [ ] Render Environment 이름만 확인(값은 열람·공유하지 않음):
-  `DATABASE_URL`, `DEMO_AUTH_ENABLED=true`, `DEMO_PUBLIC_REVIEW_ENABLED=true`, `DEMO_ADMIN_PASSWORD`,
+  `DATABASE_URL`, `PHOTO_UPLOAD_DIR=/var/data`, `Pesticide_Registration_OPENAPI_KEY`, `DEMO_AUTH_ENABLED=true`, `DEMO_PUBLIC_REVIEW_ENABLED=true`, `DEMO_ADMIN_PASSWORD`,
   `OPENAI_API_KEY`, `OPENAI_MODEL`, 기상청·카카오 키, CORS의 Vercel 주소
 - [ ] Vercel Environment에는 `NEXT_PUBLIC_API_BASE_URL`만 있고 비밀값이 없음
 - [ ] Render Shell(`backend`):
@@ -25,9 +25,12 @@
   uv run --no-sync alembic current
   uv run --no-sync python -m app.demo_fixture check
   uv run --no-sync python -m app.knowledge.official_passages list
+  uv run --no-sync python -m app.knowledge.relation_drafts show --status draft
+  uv run --no-sync python -m app.pesticide_registry list
   ```
 
-  기대: `0011_reference_sources (head)`, `missing_rows` 0, NCPMS 출처 1개·문단 2개
+  기대: `0017_pesticide_registry (head)`, `missing_rows` 0, 원문 출처 3개(NCPMS 문단 12·D4 탄저병 2·D4 역병 4, 예전 2문단 출처는 retired),
+  draft 관계 0개(남아 있으면 검토 필요. 관계가 모두 draft면 ‘증상 확인’ 단서 목록이 비어 보임), 등록 정보 스냅샷 2개(탄저병 628·역병 312)
 - [ ] OpenAI 콘솔 크레딧 잔액이 남아 있고 자동 충전이 꺼져 있음
 - [ ] GitHub Actions 최근 main 실행(린트·테스트·빌드·비밀값 검사) 통과
 
@@ -103,5 +106,5 @@
 
 ## 범위 밖 (제출 전 필수 아님)
 
-사진 영구 저장, 방제방법·농사로·data.go.kr 원문, A1·A2 감별 검토, 기기 Push, 평가셋, 하이브리드 검색,
+농사로 원문, 기기 Push, 평가셋, 하이브리드 검색,
 리플레이 모드, 과거 관측 비교. 상세는 [고정 데모](fixed-demo.md)와 [공식 원문](official-passages.md)의 남은 사항을 따른다.
