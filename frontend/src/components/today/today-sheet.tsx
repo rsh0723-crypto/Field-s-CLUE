@@ -51,7 +51,7 @@ export function TodaySheet({ scene }: { scene?: ReactNode }) {
       <div className={styles.head}>
         <div>
           <p className={styles.date}>{todayLabel()}</p>
-          <h1 id="today-title" className={styles.title}>오늘은 무엇이<br />궁금하세요?</h1>
+          <Greeting />
         </div>
         <button type="button" className={styles.iconButton} aria-label="팝업 내리고 밭 둘러보기" onClick={() => setOpen(false)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -66,9 +66,23 @@ export function TodaySheet({ scene }: { scene?: ReactNode }) {
   </div>;
 }
 
+/** "○○ 농부님," for visitors; the nickname is shown as text only. */
+function Greeting() {
+  const { role, nickname } = useDemoAccount();
+  const name = role === "visitor" && nickname ? nickname : "";
+  return <h1 id="today-title" className={styles.title}>
+    {name ? <><span className={styles.name}>{name} 농부님,</span><br />오늘은 무엇이 궁금하세요?</> : <>오늘은 무엇이<br />궁금하세요?</>}
+  </h1>;
+}
+
+/** A visitor without an own farm yet is guided to My Farm to make and decorate one. */
 function VisitorHint() {
   const { role } = useDemoAccount();
   const { farms, loading } = useFarms();
   if (role !== "visitor" || loading || farms.some((farm) => farm.shared === false && farm.editable)) return null;
-  return <p className="notice">지금은 공용 데모 밭을 보고 있어요. <Link href="/farm">My Farm에서 내 밭 만들기</Link></p>;
+  return <div className={styles.welcomeHint}>
+    <b>오늘 처음 오셨나요?</b>
+    <span>My Farm에서 내 밭을 만들고 꾸며 보세요. 지금은 공용 예시 밭을 보고 있어요.</span>
+    <Link href="/farm" className={styles.welcomeLink}>내 밭 꾸미러 가기</Link>
+  </div>;
 }

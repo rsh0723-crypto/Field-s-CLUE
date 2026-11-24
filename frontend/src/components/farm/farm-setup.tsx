@@ -32,11 +32,11 @@ export function FarmSetup() {
   return <section className="farm-setup" aria-label="밭 정보">
     {farm && <div className="farm-card">
       <div><strong>{farm.name}</strong><p className="hint">{farm.crop} · {farm.planted_on} 정식{farm.repeat_cropping ? " · 연작" : ""}</p></div>
-      {fixture?.farm_id === farm.id && <span className="chip chip-synthetic">합성 데모</span>}
+      {fixture?.farm_id === farm.id && <span className="chip chip-synthetic">합성 예시</span>}
       {role === "visitor" && <span className="chip chip-synthetic">{farm.editable ? "내 밭" : "공용 · 읽기 전용"}</span>}
     </div>}
     {fixtureError && <p className="hint">{fixtureError}</p>}
-    <p className="hint">공용 데모입니다. 실제 개인정보 대신 시험용 밭과 기록을 사용해 주세요.</p>
+    <p className="hint">공용 예시 밭이에요. 실제 농가 정보 대신 예시 밭과 기록을 보여 줘요.</p>
     <p role="status" aria-live="polite">{message}</p>
     {error && <p role="alert">{error}</p>}
     {canCreate && <details open={!farms.length || (role === "visitor" && ownFarms === 0)}>

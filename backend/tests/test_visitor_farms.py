@@ -86,8 +86,11 @@ def test_visit_input_and_switch(app_url):
     with TestClient(off) as client:
         assert client.post("/auth/visit", json={"nickname": "합성"}).status_code == 404
     with TestClient(create_app(settings(app_url, demo_public_review_enabled=True))) as client:
-        for bad in ({"nickname": ""}, {"nickname": "x" * 25}, {"nickname": "<script>"}, {}):
+        for bad in ({"nickname": ""}, {"nickname": "   "}, {"nickname": "x" * 25},
+                    {"nickname": "a\nb"}, {}):
             assert client.post("/auth/visit", json=bad).status_code == 422
+        for free in ("고추 농부 🌶️", "<b>밭</b>", "Kim's farm!", "a" * 24):
+            assert client.post("/auth/visit", json={"nickname": free}).json()["nickname"] == free
 
 
 def test_visitor_sessions_end_when_the_admin_password_changes(app_url):

@@ -15,10 +15,10 @@ export type DemoFixture = {
 export function DemoCases({ fixture }: { fixture: DemoFixture }) {
   if (fixture.synthetic !== true) return null;
   const status: Record<string, string> = { done: "했어요", later: "나중에", unsure: "모르겠어요" };
-  return <section className="demo-cases" aria-label="고정 합성 데모 사례">
+  return <section className="demo-cases" aria-label="합성 예시 사례">
     <h3>지난 시즌과 이번 시즌 · 합성 사례</h3>
     <p className="notice"><strong>합성 시연 자료</strong> · {fixture.warning}</p>
-    {fixture.modified_rows > 0 && <p className="hint">일부 응답이나 자료는 데모 준비 후 변경된 상태예요.</p>}
+    {fixture.modified_rows > 0 && <p className="hint">일부 응답이나 자료는 처음 준비한 뒤 바뀐 상태예요.</p>}
     {fixture.cases.map((item) => <article key={item.id}>
       <h4>{item.season} 시즌 합성 사례</h4>
       <p>사례 상태: {item.status === "closed" ? "기록 종료" : "추가 확인 중"}</p>
