@@ -33,7 +33,10 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
   const params = useSearchParams();
   const { layout, loaded, error, save } = useLayout(farmId);
   const [action, setAction] = useState<Action>("walk");
-  const [manual, setManual] = useState<Action | null>(null);
+  const [manual, setManualAction] = useState<Action | null>(null);
+  // Each press replays the moment, even when the same button is pressed again mid-way.
+  const [presses, setPresses] = useState(0);
+  const setManual = (next: Action) => { setManualAction(next); setPresses((n) => n + 1); };
   const requested = params.get("panel");
   const [open, setOpen] = useState<Panel | null>(isPanel(requested) ? requested : null);
   // A new ?panel= (e.g. after registering a farm) opens that panel; adjusting state during render.
@@ -51,11 +54,11 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
     const tick = () => {
       const [next, ms] = manual ? [manual, 3000] as [Action, number] : LOOP[index % LOOP.length];
       setAction(next);
-      timer = setTimeout(() => { if (manual) setManual(null); else { index += 1; tick(); } }, ms);
+      timer = setTimeout(() => { if (manual) setManualAction(null); else { index += 1; tick(); } }, ms);
     };
     timer = setTimeout(tick, 0);
     return () => clearTimeout(timer);
-  }, [manual]);
+  }, [manual, presses]);
 
   // After a farm is registered (?panel=zones), bring the opened panel into view.
   useEffect(() => {
@@ -69,12 +72,13 @@ export function MyFarmView({ farmId, farmName, info }: { farmId: string; farmNam
     if (panel) requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
-  const bubble = action === "water" ? "물 주는 중" : action === "harvest" ? `${crop} 수확!` : undefined;
+  // The harvest bubble names the plant next to the farmer; FarmScene picks it.
+  const bubble = action === "water" ? "물 주는 중" : undefined;
   const title = PANELS.find(([key]) => key === open)?.[2];
 
   return <>
     <div className={styles.stage}>
-      <FarmScene zones={layout?.zones} action={action} bubble={bubble} />
+      <FarmScene zones={layout?.zones} action={action} bubble={bubble} moment={presses} />
     </div>
     <section className={styles.hud} aria-label="내 밭">
       <div className={styles.hudHead}>

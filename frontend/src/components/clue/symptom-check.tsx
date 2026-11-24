@@ -147,15 +147,14 @@ function SymptomResult({ result, farmId, record }: { result: Assessment; farmId:
         <PesticideRegistry farmId={farmId} disease={judged.label} grouped defaultOpen />
       </details>}
       {others.length > 0 && <details><summary><b>{judged ? `${withGwa(others[0].label)} 어떻게 달라요?` : "함께 볼 가능성"}</b>
-        <span className={styles.meta}>{judged ? "비슷한 병과 비교" : others.map((c) => c.label).join(", ")} ›</span></summary>
-        {result.compare && <CompareView compare={result.compare} />}
-        {result.gate_text && <p className={styles.meta}>판단 보류: {result.gate_text}</p>}
-        {result.question && <p className={styles.meta}>구분 질문: <b>{result.question.label}</b></p>}
+        <span className={styles.meta}>{judged ? "관리 방법과 모습" : others.map((c) => c.label).join(", ")} ›</span></summary>
         {others.slice(0, 2).map((candidate) => <div key={candidate.id} className={styles.otherCare}>
           {steps.some((step) => step.candidate === candidate.label) && <CareCard title={`${candidate.label}이라면 이렇게 관리해요`}
             steps={steps.filter((step) => step.candidate === candidate.label)} />}
-          <PesticideRegistry farmId={farmId} disease={candidate.label} grouped />
+          <FeatureCard side={result.compare?.candidates.find((side) => side.label === candidate.label)} />
         </div>)}
+        {result.gate_text && <p className={styles.meta}>판단 보류: {result.gate_text}</p>}
+        {result.question && <p className={styles.meta}>헷갈리면 확인해요: <b>{result.question.label}</b></p>}
       </details>}
       {!judged && steps.length > 0 && <details><summary><b>관리 방법</b><span className={styles.meta}>{steps.length}가지 ›</span></summary>
         <CareCard steps={steps} />
@@ -248,26 +247,29 @@ function CareCard({ steps, title = "이렇게 관리해요" }: { steps: Step[]; 
   </section>;
 }
 
-/** How two look-alike diseases differ: where, what you see (✓ = what you said you saw), when. */
-function CompareView({ compare }: { compare: Compare }) {
-  const [a, b] = compare.candidates;
-  const shared = new Set(compare.shared_conditions);
-  const rows: [string, (side: Compare["candidates"][number]) => ReactNode][] = [
-    ["주로 생기는 곳", (side) => side.parts.join(", ") || "—"],
-    ["보이는 모습", (side) => <ul>{side.signs.map((sign) => <li key={sign.label} className={sign.seen ? styles.seen : undefined}>
-      {sign.seen ? "✓ " : ""}{sign.label}</li>)}</ul>],
-    ["잘 생기는 때", (side) => <ul>{side.conditions.filter((c) => !shared.has(c)).map((c) => <li key={c}>{c}</li>)}</ul>],
-  ];
-  return <div className={styles.compare}>
-    <p className={styles.meta}>두 병 모두 비 오는 때에 많아 헷갈리기 쉬워요. 생기는 곳과 모습이 달라요. ✓는 내가 ‘있음’으로 고른 모습이에요.</p>
-    <table>
-      <thead><tr><th scope="col">{a.label}</th><th scope="col">{b.label}</th></tr></thead>
-      {rows.map(([name, cell]) => <tbody key={name}>
-        <tr><th scope="colgroup" colSpan={2} className={styles.compareRow}>{name}</th></tr>
-        <tr><td>{cell(a)}</td><td>{cell(b)}</td></tr>
-      </tbody>)}
-    </table>
-    {compare.shared_conditions.length > 0 && <p className={styles.meta}>둘 다: {compare.shared_conditions.join(", ")}</p>}
-    <p className={styles.meta}>검토된 관계표에서 가져온 비교예요. 헷갈리면 농업기술센터에 확인하세요.</p>
-  </div>;
+// Small pictures for where a sign shows and what it looks like (chosen from the reviewed wording).
+const SIGN_ICONS: [RegExp, ReactNode][] = [
+  [/포자/, <><circle cx="8" cy="9" r="1.6" /><circle cx="13" cy="7" r="1.6" /><circle cx="16" cy="12" r="1.6" /><circle cx="10" cy="14" r="1.6" /><circle cx="14" cy="17" r="1.6" /></>],
+  [/시들/, <><path d="M12 21v-8q0-4-5-6" /><path d="M12 13q0-4 5-5" /><path d="M7 7q-2 3-1 6M17 8q2 3 1 6" /></>],
+  [/줄기|지제|뿌리/, <><path d="M12 3v18" strokeWidth="3" /><path d="M8 21h8" /><path d="M10.5 15h3" stroke="#8a5a2b" strokeWidth="3" /></>],
+  [/겹무늬/, <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="2" /></>],
+  [/과실|열매|반점/, <><path d="M12 6c4-1 7 3 6 8-1 5-5 7-7 7s-5-3-5-8c0-4 2-6 6-7z" /><circle cx="11" cy="13" r="2" /><path d="M12 6q1-3 3-3" /></>],
+];
+const signIcon = (text: string) => {
+  const art = SIGN_ICONS.find(([pattern]) => pattern.test(text))?.[1] ?? <circle cx="12" cy="12" r="5" />;
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{art}</svg>;
+};
+
+/** One disease's look, from reviewed relations: where it shows, its signs (✓ = I said 있음), when. */
+function FeatureCard({ side }: { side?: Compare["candidates"][number] }) {
+  if (!side) return null;
+  return <section className={styles.featureCard}>
+    <b>{side.label}은 이런 모습이에요</b>
+    {side.parts.length > 0 && <p className={styles.meta}>주로 생기는 곳: <span className={styles.partChip}>{side.parts.join(", ")}</span></p>}
+    <ul className={styles.signCards}>{side.signs.map((sign) => <li key={sign.label} className={sign.seen ? styles.seen : undefined}>
+      <span className={styles.careIcon}>{signIcon(sign.label)}</span><span>{sign.label}{sign.seen ? " · 내가 본 모습" : ""}</span>
+    </li>)}</ul>
+    {side.conditions.length > 0 && <p className={styles.meta}>잘 생기는 때: {side.conditions.join(", ")}</p>}
+    <p className={styles.meta}>검토된 관계표 기준이에요. 헷갈리면 농업기술센터에 확인하세요.</p>
+  </section>;
 }
