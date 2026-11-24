@@ -76,7 +76,7 @@ async function step(id, title, ref, page, fn) {
 const chat = (page) => page.locator('section[aria-label="Clue 대화"]');
 async function waitIdle(page, timeout = 90_000) {
   await page.waitForTimeout(400);
-  await page.locator('section[aria-label="Clue 대화"] [role="status"]', { hasText: /근거를 찾는 중|정리하는 중/ })
+  await page.locator('section[aria-label="Clue 대화"] [role="status"]', { hasText: /근거를 찾는 중|정리하는 중|살펴보는 중/ })
     .first().waitFor({ state: "detached", timeout }).catch(() => {});
 }
 async function lastBot(page) { return chat(page).locator('div[class*="bot"]').last(); }
