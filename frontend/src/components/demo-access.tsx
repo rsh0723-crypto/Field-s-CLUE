@@ -2,6 +2,7 @@
 
 import { createContext, type FormEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { Wordmark } from "@/components/brand/logo";
+import { InstallApp } from "@/components/install-app";
 import { api, apiRequest, setDemoToken } from "@/lib/api";
 
 type Role = "admin" | "reviewer" | "visitor";
@@ -36,6 +37,7 @@ export function DemoAccountPanel() {
     {account.role === "reviewer" && <p className="hint">공용 예시 밭의 기록·점검·근거를 둘러볼 수 있어요. 수정은 관리자만 할 수 있어요.</p>}
     {account.role === "visitor" && <p className="hint">내가 만든 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 예시 밭은 둘러보기만 할 수 있어요. 로그아웃해도 같은 별명과 숫자 4자리로 다시 들어오면 내 밭이 그대로 있어요.</p>}
     <button type="button" disabled={account.busy} onClick={account.logout}>로그아웃</button>
+    <InstallApp />
   </div>;
 }
 
@@ -45,6 +47,7 @@ function Welcome({ children }: { children: ReactNode }) {
     <h1>내 밭을 걸으며,<br />궁금한 걸 단서로 남겨요.</h1>
     <p className="description">기록과 날씨를 함께 돌아보고, 다음에 확인할 일을 챙깁니다.</p>
     {children}
+    <InstallApp />
   </div>;
 }
 export function DemoWriteAccess({ children }: { children: ReactNode }) {

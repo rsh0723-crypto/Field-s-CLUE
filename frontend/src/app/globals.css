@@ -147,3 +147,9 @@ textarea { resize: vertical; }
 .case-row > summary strong { flex: 0 0 auto; }
 .case-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
 .case-row > summary .chip { flex: 0 0 auto; }
+
+/* 홈 화면에 앱 추가 안내 */
+.install-app { margin-top: 20px; padding: 14px 16px; border: 1px solid var(--line, #dcd9cc); border-radius: 14px; background: var(--surface, #fff); font-size: 14px; line-height: 1.55; }
+.install-app strong { display: block; margin-bottom: 4px; font-size: 14px; }
+.install-app p { margin: 0; color: var(--muted, #5f6a5e); }
+.install-app-button { display: inline-flex; align-items: center; min-height: 40px; margin-top: 10px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--leaf); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
