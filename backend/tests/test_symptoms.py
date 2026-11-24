@@ -154,7 +154,7 @@ def test_permissions_and_ai_limit(app_url):
                              json={"name": "공용", "planted_on": "2026-04-01"}).json()["id"]
         reviewer = {"Authorization": "Bearer " + client.post("/auth/review").json()["access_token"]}
         visitor = {"Authorization": "Bearer " + client.post(
-            "/auth/visit", json={"nickname": "방문"}).json()["access_token"]}
+            "/auth/visit", json={"nickname": "방문", "pin": "1234"}).json()["access_token"]}
         mine = client.post("/farms", headers=visitor,
                            json={"name": "내 밭", "planted_on": "2026-04-01"}).json()["id"]
         save = {"text": "반점", "observations": [{"clue_id": SPOT, "state": "support"}]}

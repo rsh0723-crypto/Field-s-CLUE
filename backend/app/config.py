@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     demo_visitor_enabled: bool = True
     # Days a symptom record must age before its weather is compared with new forecasts.
     pattern_min_gap_days: int = Field(default=1, ge=0, le=365)
-    demo_visitor_farm_limit: int = Field(default=3, ge=0, le=20)
+    demo_visitor_farm_limit: int = Field(default=5, ge=0, le=20)
     demo_visitor_ai_daily_limit: int = Field(default=5, ge=0, le=100)
     demo_visitor_photo_daily_limit: int = Field(default=20, ge=0, le=500)
 
