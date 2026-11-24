@@ -61,6 +61,42 @@ visitor_farms = Table(
     Column("visitor_id", String(32), nullable=False, index=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
+# A returning visitor: nickname + 4-digit number. `id` is the visitor id of their farms.
+farmers = Table(
+    "farmers", Base.metadata,
+    Column("id", String(36), primary_key=True),
+    Column("nickname", String(24), nullable=False),
+    Column("nickname_key", String(48), nullable=False, unique=True),
+    Column("pin_hash", String(200), nullable=False),
+    Column("failed_count", Integer, nullable=False, server_default="0"),
+    Column("locked_until", DateTime(timezone=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+PIN_ROUNDS = 200_000
+MAX_PIN_FAILURES = 5
+PIN_LOCK = timedelta(minutes=10)
+
+
+def nickname_key(nickname: str) -> str:
+    """Case and spaces do not make a different farmer."""
+    return re.sub(r"\s+", "", nickname).casefold()[:48]
+
+
+def hash_pin(pin: str, salt: bytes | None = None) -> str:
+    salt = salt or token_urlsafe(16).encode()
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, PIN_ROUNDS).hex()
+    return f"pbkdf2_sha256${PIN_ROUNDS}${salt.decode()}${digest}"
+
+
+def pin_matches(pin: str, stored: str) -> bool:
+    try:
+        _, rounds, salt, digest = stored.split("$")
+        check = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt.encode(), int(rounds)).hex()
+    except ValueError:
+        return False
+    return hmac.compare_digest(check, digest)
+
+
 counters = Table(
     "demo_usage_counters", Base.metadata,
     Column("scope", String(40), primary_key=True),
@@ -192,12 +228,49 @@ class DemoAccess:
         take_limits(self.engine, [("review_login_minute", 60, 30)], now)
         return self.issue_session("reviewer", now)
 
-    def visit(self, nickname, now):
+    def visit(self, nickname, pin, now):
+        """New nickname: register it with the number. Known nickname: the number must match."""
         if not self.settings.demo_visitor_enabled:
             raise AccessError(404, "내 밭 체험이 활성화되어 있지 않아요.")
         self.require_configured()
         take_limits(self.engine, [("visit_login_minute", 60, 20)], now)
-        return self.issue_session("visitor", now, visitor_id=token_urlsafe(16), nickname=nickname)
+        key = nickname_key(nickname)
+        refused = None
+        with self.engine.begin() as connection:
+            row = connection.execute(
+                select(farmers).where(farmers.c.nickname_key == key)
+            ).mappings().first()
+            if row is None:
+                farmer_id = token_urlsafe(16)
+                connection.execute(insert(farmers).values(
+                    id=farmer_id, nickname=nickname, nickname_key=key, pin_hash=hash_pin(pin),
+                    failed_count=0, created_at=now,
+                ))
+                created, shown = True, nickname
+            else:
+                locked = row["locked_until"]
+                if locked is not None and locked.tzinfo is None:
+                    locked = locked.replace(tzinfo=UTC)
+                if locked is not None and locked > now:
+                    raise AccessError(
+                        429, "숫자를 여러 번 틀려 잠시 막았어요. 10분 뒤 다시 시도해 주세요.")
+                if not pin_matches(pin, row["pin_hash"]):
+                    failures = row["failed_count"] + 1
+                    connection.execute(update(farmers).where(farmers.c.id == row["id"]).values(
+                        failed_count=0 if failures >= MAX_PIN_FAILURES else failures,
+                        locked_until=now + PIN_LOCK if failures >= MAX_PIN_FAILURES else None,
+                    ))
+                    # Saved before refusing, so repeated wrong numbers add up and lock.
+                    refused = AccessError(
+                        401, "이미 있는 별명이에요. 처음 정한 숫자 4자리를 확인해 주세요.")
+                else:
+                    connection.execute(update(farmers).where(farmers.c.id == row["id"]).values(
+                        failed_count=0, locked_until=None))
+                    farmer_id, created, shown = row["id"], False, row["nickname"]
+        if refused is not None:
+            raise refused
+        return self.issue_session("visitor", now, visitor_id=farmer_id, nickname=shown) | {
+            "created": created}
 
     def issue_session(self, role, now, visitor_id=None, nickname=None):
         token = token_urlsafe(32)
@@ -417,16 +490,17 @@ class VisitInput(BaseModel):
     # Free-form display name (2026-11-23 user decision); only control characters are refused.
     # It is shown as text and never sent to the model.
     nickname: str = Field(min_length=1, max_length=24, pattern=r"^[^\x00-\x1f\x7f]+$")
+    pin: str = Field(pattern=r"^[0-9]{4}$")
 
 
 @router.post("/visit")
 def visit(body: VisitInput, request: Request):
-    """Enter as a visitor with a nickname: own farms to write, shared demo farms to read."""
+    """Enter with a nickname and a 4-digit number; the same pair brings back the same farms."""
     access = request.app.state.demo_access
     if not access.settings.demo_auth_enabled:
         raise HTTPException(409, "로컬 개발 모드에서는 체험 로그인이 필요하지 않아요.")
     try:
-        return access.visit(body.nickname, utc_now())
+        return access.visit(body.nickname, body.pin, utc_now())
     except AccessError as error:
         return error_response(error)
     except SQLAlchemyError:
