@@ -16,7 +16,7 @@ class Input(BaseModel):
 class FarmInput(Input):
     name: str = Field(min_length=1, max_length=80)
     crop: str = Field(default="고추", max_length=20)
-    planted_on: date
+    planted_on: date | None = None
     repeat_cropping: bool = False
 
 

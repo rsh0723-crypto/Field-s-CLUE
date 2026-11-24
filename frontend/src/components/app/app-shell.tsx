@@ -126,7 +126,7 @@ function FarmChooser({ name }: { name: string | null }) {
     <ul className={styles.chooserList}>{owned.map((farm) => <li key={farm.id}>
       <button type="button" className={styles.chooserCard} onClick={() => selectFarm(farm.id)}>
         <b>{farm.name}</b>
-        <span>{farm.crop} · {farm.planted_on} 정식{farm.repeat_cropping ? " · 연작" : ""}</span>
+        <span>{[farm.crop, farm.planted_on && `${farm.planted_on} 정식`, farm.repeat_cropping && "연작"].filter(Boolean).join(" · ")}</span>
       </button>
     </li>)}</ul>
     {fixture && <button type="button" className={styles.chooserLink} onClick={() => selectFarm(fixture.farm_id)}>공용 예시 밭 둘러보기</button>}

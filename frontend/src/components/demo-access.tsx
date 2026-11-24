@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, type FormEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { Wordmark } from "@/components/brand/logo";
 import { InstallApp } from "@/components/install-app";
@@ -35,7 +36,7 @@ export function DemoAccountPanel() {
   return <div className="demo-account">
     <p><strong>{account.role === "admin" ? "관리자" : account.role === "visitor" ? `${account.nickname ?? "방문자"} 농부님` : "둘러보기 · 읽기 전용"}</strong>으로 접속했어요.</p>
     {account.role === "reviewer" && <p className="hint">공용 예시 밭의 기록·점검·근거를 둘러볼 수 있어요. 수정은 관리자만 할 수 있어요.</p>}
-    {account.role === "visitor" && <p className="hint">내가 만든 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 예시 밭은 둘러보기만 할 수 있어요. 로그아웃해도 같은 별명과 숫자 4자리로 다시 들어오면 내 밭이 그대로 있어요.</p>}
+    {account.role === "visitor" && <p className="hint">다음에도 같은 별명과 숫자 4자리로 들어오면 내 밭이 그대로 있어요.</p>}
     <button type="button" disabled={account.busy} onClick={account.logout}>로그아웃</button>
     <InstallApp />
   </div>;
@@ -59,6 +60,9 @@ export function DemoAccess({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const router = useRouter();
+  // Every entry starts on Today, whatever tab was open before logging in.
+  const home = () => router.replace("/");
 
   useEffect(() => {
     let active = true;
@@ -99,7 +103,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
       });
       setDemoToken(result.access_token);
       setSession((value) => value ? { ...value, role: result.role, expires_at: result.expires_at } : null);
-      form.reset();
+      form.reset(); home();
     } catch (error) { setError((error as Error).message); }
     finally { setBusy(false); }
   }
@@ -114,6 +118,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
       const result = await api<Login>("/auth/visit", { method: "POST", body: JSON.stringify({ nickname, pin }) });
       setDemoToken(result.access_token);
       setSession((value) => value ? { ...value, role: result.role, expires_at: result.expires_at, nickname: result.nickname } : null);
+      home();
     } catch (error) { setError((error as Error).message); }
     finally { setBusy(false); }
   }
@@ -124,6 +129,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
       const result = await api<Login>("/auth/review", { method: "POST" });
       setDemoToken(result.access_token);
       setSession((value) => value ? { ...value, role: result.role, expires_at: result.expires_at } : null);
+      home();
     } catch (error) { setError((error as Error).message); }
     finally { setBusy(false); }
   }

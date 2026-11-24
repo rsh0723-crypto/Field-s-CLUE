@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useCanWrite } from "@/components/demo-access";
+import { KindIcon, StateMark } from "@/components/record/record-icons";
 import { SymptomCases } from "@/components/record/symptom-cases";
 import { api } from "@/lib/api";
 import styles from "./record-panel.module.css";
@@ -10,7 +11,7 @@ export type Status = "done" | "later" | "unknown";
 export type RecordItem = {
   id: string; farm_id: string; recorded_on: string; kind: string; notes: string; status: Status; version: number;
 };
-export const STATUSES: Record<Status, string> = { done: "했어요", later: "나중에", unknown: "모르겠어요" };
+export const STATUSES: Record<Status, string> = { done: "했어요", later: "덜 했어요", unknown: "모르겠어요" };
 export const KINDS: Record<string, string> = {
   watering: "물주기", fertilizing: "비료", spraying: "방제", symptom: "증상 관찰", other: "기타",
 };
@@ -21,7 +22,10 @@ export function seoulToday() {
   }).format(new Date());
 }
 
-/** Quick record buttons, the record form and the record list with three-way status. */
+/**
+ * Quick record buttons, the record form and the record list. A record is something done, so it is
+ * saved as "했어요"; the ✓ △ ✕ marks under a past record can still mark it 덜 했어요 / 모르겠어요.
+ */
 export function RecordPanel({ farmId }: { farmId: string }) {
   const canWrite = useCanWrite();
   const [records, setRecords] = useState<RecordItem[]>([]);
@@ -46,7 +50,7 @@ export function RecordPanel({ farmId }: { farmId: string }) {
     try {
       const item = await api<RecordItem>(`/farms/${farmId}/records`, {
         method: "POST",
-        body: JSON.stringify({ recorded_on: values.get("recorded_on"), kind, notes: values.get("notes"), status: values.get("status") }),
+        body: JSON.stringify({ recorded_on: values.get("recorded_on"), kind, notes: values.get("notes"), status: "done" }),
       });
       setRecords((old) => [item, ...old].sort((a, b) => b.recorded_on.localeCompare(a.recorded_on)));
       form.reset(); setMessage("기록을 저장했어요.");
@@ -61,7 +65,7 @@ export function RecordPanel({ farmId }: { farmId: string }) {
         method: "PATCH", body: JSON.stringify({ status, version: item.version }),
       });
       setRecords((old) => old.map((record) => record.id === next.id ? next : record));
-      setMessage("작업 상태를 저장했어요.");
+      setMessage(`‘${STATUSES[status]}’로 바꿨어요.`);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -75,14 +79,11 @@ export function RecordPanel({ farmId }: { farmId: string }) {
         <div className={styles.kinds} role="group" aria-label="작업 종류">
           {Object.entries(KINDS).map(([value, text]) => <button type="button" key={value}
             aria-pressed={kind === value} className={styles.kind}
-            onClick={() => { setKind(value); notesRef.current?.focus(); }}>{text}</button>)}
+            onClick={() => { setKind(value); notesRef.current?.focus(); }}><KindIcon kind={value} size={26} /><span>{text}</span></button>)}
         </div>
         <label>날짜<input type="date" name="recorded_on" defaultValue={seoulToday()} required /></label>
         <label>기록 내용<textarea ref={notesRef} name="notes" required maxLength={2000} rows={3}
           placeholder="오늘 확인하거나 한 일을 적어 주세요." /></label>
-        <label>작업 상태<select name="status" defaultValue="done">
-          {Object.entries(STATUSES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-        </select></label>
         <button type="submit">{KINDS[kind]} 기록 저장</button>
       </fieldset>
     </form>}
@@ -95,16 +96,18 @@ export function RecordPanel({ farmId }: { farmId: string }) {
       <ul className={styles.list}>{records.map((item) => <li key={item.id} className={styles.item}><details>
         <summary className={styles.row}>
           <span className={styles.rowDate}>{item.recorded_on.slice(5).replace("-", ".")}</span>
+          <KindIcon kind={item.kind} size={26} />
           <strong className={styles.rowKind}>{KINDS[item.kind] || "기타"}</strong>
           <span className={styles.rowNote}>{item.notes}</span>
-          <span className={`chip ${styles[`status_${item.status}`]}`}>{STATUSES[item.status]}</span>
+          <span className={styles.mark} title={STATUSES[item.status]}><StateMark status={item.status} /><span className="visually-hidden">{STATUSES[item.status]}</span></span>
         </summary>
         <p className="hint">{item.recorded_on}</p>
         <p className="record-note">{item.notes}</p>
-        {canWrite && <div className={styles.status} role="group" aria-label="작업 상태 변경">
+        {canWrite && <div className={styles.status} role="group" aria-label="얼마나 했나요">
           {(Object.keys(STATUSES) as Status[]).map((value) => <button type="button" key={value} disabled={busy}
-            aria-pressed={item.status === value} className={`${styles.statusButton} ${styles[`button_${value}`]}`}
-            onClick={() => void updateStatus(item, value)}>{STATUSES[value]}</button>)}
+            aria-pressed={item.status === value} aria-label={STATUSES[value]} title={STATUSES[value]}
+            className={`${styles.statusButton} ${styles[`button_${value}`]}`}
+            onClick={() => void updateStatus(item, value)}><StateMark status={value} size={20} /></button>)}
         </div>}
       </details></li>)}</ul>
     </section>

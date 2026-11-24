@@ -30,7 +30,19 @@ function Product({ row }: { row: Row }) {
 
 const rowKey = (row: Row) => `${row.pestiCode}-${row.diseaseUseSeq}-${row.cropName}`;
 
-/** Registry rows grouped by the mode-of-action code, largest group first. Facts only, no ranking. */
+// What the first letter of the registry's mode-of-action mark (작용기작 표시) means for fungicides.
+const ACTION: Record<string, string> = {
+  가: "균의 핵산 합성을 막아요", 나: "균의 세포 분열을 막아요", 다: "균의 호흡(에너지 만들기)을 막아요",
+  라: "균의 단백질 합성을 막아요", 마: "균의 신호 전달을 막아요", 바: "균의 막(지질) 합성을 막아요",
+  사: "균의 세포막 성분 합성을 막아요", 아: "균의 세포벽 합성을 막아요", 자: "균의 멜라닌 합성을 막아요",
+  차: "식물 스스로 버티는 힘을 끌어올려요", 카: "여러 곳에 함께 작용해요(보호용)",
+};
+const TOP = 5;
+
+/**
+ * Registry rows grouped by the mode-of-action code, most registered products first. The order is a
+ * count from the registry, not a recommendation; the first five are shown, the rest folded.
+ */
 function Groups({ rows }: { rows: Row[] }) {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
@@ -38,12 +50,22 @@ function Groups({ rows }: { rows: Row[] }) {
     groups.set(code, [...(groups.get(code) ?? []), row]);
   }
   const ordered = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ko"));
+  const group = ([code, items]: [string, Row[]], index: number) => <details key={code} className={styles.group}>
+    <summary>
+      {index < TOP && <span className={styles.rank}>{index + 1}</span>}
+      <span className={styles.code}>{code}</span>
+      <span className={styles.groupText}>{code.split("+").map((part) => ACTION[part.trim().charAt(0)]).filter(Boolean).join(" · ") || "작용 방식 표시 없음"}
+        <small className={styles.meta}>제품 {items.length}개</small></span>
+    </summary>
+    <ol className={styles.registryList}>{items.map((row) => <Product key={rowKey(row)} row={row} />)}</ol>
+  </details>;
   return <>
-    <p className={styles.meta}>계통 표시(작용기작) {ordered.length}종 · 등록 제품이 많은 순. 같은 계통을 연이어 쓰지 않도록 계통을 바꿔 가며 쓰는 데 참고하세요.</p>
-    {ordered.map(([code, items]) => <details key={code} className={styles.group}>
-      <summary><span className={styles.code}>{code}</span> 계통 · 제품 {items.length}개</summary>
-      <ol className={styles.registryList}>{items.map((row) => <Product key={rowKey(row)} row={row} />)}</ol>
-    </details>)}
+    <p className={styles.meta}>등록 제품이 많은 계통 {Math.min(TOP, ordered.length)}개예요(추천 순위가 아니라 등록 수 순). 같은 계통만 계속 쓰면 잘 안 듣게 될 수 있어 번호가 다른 계통을 번갈아 써요.</p>
+    {ordered.slice(0, TOP).map(group)}
+    {ordered.length > TOP && <details className={styles.group}>
+      <summary><span className={styles.meta}>나머지 계통 {ordered.length - TOP}종 더 보기</span></summary>
+      {ordered.slice(TOP).map((entry, index) => group(entry, TOP + index))}
+    </details>}
   </>;
 }
 
@@ -73,7 +95,7 @@ export function PesticideRegistry({ farmId, disease, grouped = false, defaultOpe
     || [row.pestiBrandName, row.pestiKorName, row.compName].some((value) => value?.includes(word)));
 
   return <details className={styles.registry} open={defaultOpen} onToggle={(event) => { if ((event.target as HTMLDetailsElement).open) void open(); }}>
-    <summary>{defaultOpen ? `${disease} 의심 · 등록 약제 계통과 제품` : `${disease} 등록 약제 정보 보기`}</summary>
+    <summary>{defaultOpen ? `${disease} 등록 약제 · 많이 등록된 계통 ${TOP}개` : `${disease} 등록 약제 보기`}</summary>
     {!data && !error && <p className={styles.meta} role="status">불러오는 중이에요…</p>}
     {error && <p className={styles.unknown} role="alert">{error}</p>}
     {data && !data.available && <p className={styles.unknown}>

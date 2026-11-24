@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { NeedFarm } from "@/components/app/app-shell";
 import { useFarms } from "@/components/app/farm-context";
 import { ConnectionStatus } from "@/components/connection-status";
-import { DemoAccountPanel } from "@/components/demo-access";
+import { DemoAccountPanel, useDemoAccount } from "@/components/demo-access";
 import { FarmSetup } from "@/components/farm/farm-setup";
 import { MyFarmView } from "@/components/farm/my-farm-view";
 import { FarmChecklist } from "@/components/farm-checklist";
@@ -24,8 +24,14 @@ export default function MyFarmPage() {
     </>} />}</NeedFarm></Suspense>
     <NoFarmSetup />
     <DemoAccountPanel />
-    <ConnectionStatus />
+    <AdminOnly><ConnectionStatus /></AdminOnly>
   </>;
+}
+
+/** Operations details (server connection) are for the admin; farmers do not need them. */
+function AdminOnly({ children }: { children: React.ReactNode }) {
+  const { enabled, role } = useDemoAccount();
+  return !enabled || role === "admin" ? <>{children}</> : null;
 }
 
 function NoFarmSetup() {

@@ -6,13 +6,13 @@ import type { DemoFixture } from "@/components/demo-cases";
 import { api } from "@/lib/api";
 
 export type Farm = {
-  id: string; name: string; crop: string; planted_on: string; repeat_cropping: boolean;
+  id: string; name: string; crop: string; planted_on: string | null; repeat_cropping: boolean;
   /** Shared demo farm (no visitor owner). Absent on older servers. */
   shared?: boolean;
   /** The current account may change this farm. Absent on older servers. */
   editable?: boolean;
 };
-export type NewFarm = { name: string; planted_on: string; repeat_cropping: boolean };
+export type NewFarm = { name: string; repeat_cropping: boolean };
 
 type FarmState = {
   farms: Farm[];

@@ -22,6 +22,7 @@ export type Assessment = {
   weather: { issued_at: string | null; events: { start_at: string; end_at: string }[]; note: string };
   steps: { candidate: string; kind: "reviewed_action" | "official_passage"; text: string; locator?: string; url: string | null }[];
   pesticide_lookup_url: string; notice: string; reviewed_relation_count: number;
+  compare?: Compare | null;
   saved: { case_id: string; opened_at: string; record_id: string | null; saved_observations: number;
     pattern?: WeatherPattern | null; has_location?: boolean; suspected?: string | null } | null;
 };
@@ -45,4 +46,17 @@ export type SymptomCase = { case_id: string; opened_at: string; suspected: strin
 /** "비 12시간 · 평균 26℃ · 습도 88%" from a stored forecast pattern. */
 export function patternText(pattern: WeatherPattern): string {
   return `비 ${pattern.rain_hours}시간 · 평균 ${pattern.mean_temp}℃ · 습도 ${pattern.mean_humidity}%`;
+}
+
+/** Two candidates side by side, from reviewed relations only (backend symptoms.compare). */
+export type Compare = {
+  candidates: { label: string; parts: string[]; signs: { label: string; seen: boolean }[]; conditions: string[] }[];
+  shared_conditions: string[];
+};
+
+/** 과/와 after a Korean word (역병과, 탄저병과, 오이와). */
+export function withGwa(word: string): string {
+  const last = word.charCodeAt(word.length - 1);
+  const final = last >= 0xac00 && last <= 0xd7a3 ? (last - 0xac00) % 28 : 0;
+  return `${word}${final ? "과" : "와"}`;
 }

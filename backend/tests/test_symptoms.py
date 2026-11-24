@@ -94,6 +94,14 @@ def test_rule_suggestions_and_assessment_without_saving(app_url):
     assert judged["basis"] == ["과실에 약간 움푹 들어간 원형 반점"]
     assert "확진이 아니에요" in judged["note"]
     assert result["weather"]["official_prediction"] is False
+    pair = result["compare"]
+    first, second = pair["candidates"]
+    assert first["label"] == "탄저병" and first["parts"] == ["과실"]
+    seen = [s["label"] for s in first["signs"] if s["seen"]]
+    assert seen == ["과실에 약간 움푹 들어간 원형 반점"]
+    assert second["label"] == "역병" and "뿌리·지제부" in second["parts"]
+    assert not any(s["seen"] for s in second["signs"])
+    assert "병든 종자·부위가 남아 있음(월동 전염원)" in pair["shared_conditions"]
 
 
 def test_model_suggestions_are_limited_to_the_listed_signs(app_url):
