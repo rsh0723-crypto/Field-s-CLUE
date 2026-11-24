@@ -80,6 +80,8 @@ def test_persistence_isolation_status_and_validation(app_url):
             == 422
         )
         assert client.get("/farms/00000000-0000-0000-0000-000000000000/records").status_code == 404
+        no_date = client.post("/farms", json={"name": "정식일 없는 밭"})
+        assert no_date.status_code == 201 and no_date.json()["planted_on"] is None
     # Recreate the application/connection pool: records must survive restart.
     with connect(app_url) as restarted:
         records = restarted.get(path).json()

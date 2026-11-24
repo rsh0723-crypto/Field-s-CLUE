@@ -180,30 +180,21 @@ await step("S05", "Clue 질문하기 4문항(공용 밭, 규칙 응답)", "2·Cl
 });
 
 await step("S06", "약제 질문 아래 등록 약제 계통 묶음", "2·약제", pcPage, async (check) => {
-  const reg = chat(pcPage).locator("details", { hasText: "등록 약제 정보 보기" }).last();
+  const reg = chat(pcPage).locator("details", { hasText: "등록 약제 보기" }).last();
   await reg.evaluate((d) => { d.open = true; }); // opening fires the toggle that loads the list
   await reg.getByText(/조회 시각|아직 조회해 둔/).first().waitFor({ timeout: 30_000 });
   const text = await reg.innerText();
   check("조회 시각·건수", /조회 시각 .* 등록 \d+건/.test(text), "조회 시각과 등록 N건", text);
-  check("계통별 묶음", /계통 · 제품 \d+개/.test(text), "‘○○ 계통 · 제품 N개’", text);
+  check("계통별 묶음", /제품 \d+개/.test(text) && text.includes("많은 계통"), "많이 등록된 계통 5개·제품 N개", text);
   check("라벨 안내", text.includes("라벨"), "라벨 확인 안내", text);
-  const groups = await reg.locator("summary", { hasText: "계통 · 제품" }).allTextContents();
+  const groups = await reg.locator("summary", { hasText: /제품 \d+개/ }).allTextContents();
   return `계통 ${groups.length}종: ${groups.slice(0, 8).join(" / ")}`;
 });
 
-await step("S07", "Clue 공식 원문 참고", "2·공식 원문", pcPage, async (check) => {
-  const box = pcPage.locator("details", { hasText: "공식 원문 참고" }).last();
-  await box.locator("summary").first().click();
-  await box.getByLabel("원문에서 찾을 말").fill("과실");
-  await box.getByRole("button", { name: "원문 찾기" }).click();
-  await pcPage.waitForTimeout(2500);
-  const found = await box.innerText();
-  check("‘과실’ 결과", found.includes("과실") && !found.includes("근거 없음"), "문단 결과", found);
-  await box.getByLabel("원문에서 찾을 말").fill("없는말");
-  await box.getByRole("button", { name: "원문 찾기" }).click();
-  await pcPage.waitForTimeout(2500);
-  const none = await box.innerText();
-  check("‘없는말’ → 근거 없음", none.includes("근거 없음"), "근거 없음", none);
+await step("S07", "Clue 공식 원문 참고는 관리자만(답변에 근거가 이미 붙음)", "2·공식 원문", pcPage, async (check) => {
+  await pcPage.waitForTimeout(500);
+  const boxes = await pcPage.locator("summary", { hasText: "공식 원문 참고" }).count();
+  check("체험자 화면에 원문 검색 칸 없음", boxes === 0 && await chat(pcPage).count() === 1, "0개(대화는 있음)", String(boxes));
 });
 
 await step("S08", "증상 확인(공용 밭 읽기 전용): 판정·저장 버튼 없음", "2·증상 확인 체험자", pcPage, async (check) => {
@@ -266,7 +257,6 @@ await step("S12", "방문자 입장·내 밭 만들기(휴대폰 폭)", "2·방�
   await vPage.getByRole("button", { name: "다음: 밭 꾸미기" }).click();
   const panel = vPage.locator('section[aria-label="밭 꾸미기"]');
   await panel.getByLabel("밭 이름").fill(FARM);
-  await panel.getByLabel("정식일").fill("2026-04-10");
   await panel.getByRole("button", { name: "밭 등록하기" }).click();
   await vPage.waitForTimeout(3500);
   check("등록 후 내 밭 ‘밭 꾸미기’", await vPage.getByText("구역 저장").count() > 0, "구역 편집기", await vPage.locator("main").innerText());
@@ -291,12 +281,15 @@ await step("S13", "증상 확인: 사진+문장 → 제안 → 탄저병 의심 
   await assess(vPage);
   const text = await (await lastBot(vPage)).innerText();
   check("‘탄저병 의심’과 원인 3칸", text.includes("탄저병 의심") && text.includes("왜 생겼을까요?") && text.includes("비·바람에 퍼져요"), "판정·원인 카드", text);
-  check("관리 방법 한 줄", text.includes("관리 방법"), "관리 방법 줄", text);
-  await chat(vPage).locator("summary", { has: vPage.locator("b", { hasText: /^등록 약제$/ }) }).last().click();
-  const reg = chat(vPage).locator("details", { hasText: "의심 · 등록 약제 계통과 제품" }).last();
+  // 등록 약제 줄은 처음부터 펼쳐져 있다(많이 등록된 계통 5개).
+  const reg = chat(vPage).locator("details", { hasText: "많이 등록된 계통" }).last();
   await reg.getByText(/조회 시각|아직 조회해 둔/).first().waitFor({ timeout: 30_000 }).catch(() => {});
   const regText = await reg.innerText().catch(() => "");
-  check("판정된 병 약제 계통 펼침", /계통 · 제품 \d+개/.test(regText), "계통별 묶음 펼침", regText);
+  check("판정된 병 약제 계통 펼침", /제품 \d+개/.test(regText), "계통별 묶음 펼침", regText);
+  check("관리 방법 그림 카드", text.includes("이렇게 관리해요"), "‘이렇게 관리해요’ 카드", text);
+  const shownGroups = await reg.locator(":scope > details > summary", { hasText: /제품 \d+개/ }).count().catch(() => 0);
+  check("약제 계통은 5개까지 펼쳐 보임", shownGroups > 0 && shownGroups <= 5, "1~5개", String(shownGroups));
+  check("역병과 비교", text.includes("역병과 어떻게 달라요?"), "비교 카드", text);
   await chat(vPage).getByRole("button", { name: "기록하고, 비슷한 날씨 오면 알림 받기" }).last().click();
   await chat(vPage).getByText("Record에서 보기").last().waitFor({ timeout: 30_000 });
   check("저장 완료", true, "저장했어요", "");

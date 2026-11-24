@@ -6,7 +6,7 @@ import { CasePhotoUpload } from "@/components/case-photo-upload";
 import { PesticideRegistry } from "@/components/clue/pesticide-registry";
 import { api } from "@/lib/api";
 import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
-import { type Assessment, type SignState, STATE_LABEL, type SuggestResponse, obsParam } from "@/lib/symptoms";
+import { type Assessment, type Compare, type SignState, STATE_LABEL, type SuggestResponse, obsParam, withGwa } from "@/lib/symptoms";
 import styles from "./clue-chat.module.css";
 
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric" });
@@ -141,22 +141,24 @@ function SymptomResult({ result, farmId, record }: { result: Assessment; farmId:
       </details>
     </section>}
     {record}
+    {judged && <CareCard steps={steps.filter((step) => step.candidate === judged.label)} />}
     <section className={styles.rows}>
-      <details><summary><b>관리 방법 {steps.length ? `${steps.length}가지` : ""}</b><span className={styles.meta}>{steps.slice(0, 2).map((step) => step.text.replace(/^-\s*/, "").slice(0, 12)).join(" · ")} ›</span></summary>
-        {steps.length ? <ul className={styles.plain}>{steps.map((step, index) => <li key={index}>
-          <b>{step.candidate}</b> · {step.kind === "reviewed_action" ? "검토된 일반 관리" : step.locator}
-          <blockquote>{step.text}</blockquote>
-          {step.url && <a href={step.url} target="_blank" rel="noreferrer">출처 열기</a>}
-        </li>)}</ul> : <p className={styles.meta}>적재된 관리 방법 원문이 없어요.</p>}
-      </details>
-      {judged && <details><summary><b>등록 약제</b><span className={styles.meta}>{judged.label} 계통별 보기 ›</span></summary>
+      {judged && <details open><summary><b>등록 약제</b><span className={styles.meta}>많이 등록된 계통 5개 ›</span></summary>
         <PesticideRegistry farmId={farmId} disease={judged.label} grouped defaultOpen />
-        <a className={styles.lookup} href={result.pesticide_lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 최신 정보 확인</a>
       </details>}
-      {others.length > 0 && <details><summary><b>함께 볼 가능성</b><span className={styles.meta}>{others.map((c) => c.label).join(", ")} ›</span></summary>
+      {others.length > 0 && <details><summary><b>{judged ? `${withGwa(others[0].label)} 어떻게 달라요?` : "함께 볼 가능성"}</b>
+        <span className={styles.meta}>{judged ? "비슷한 병과 비교" : others.map((c) => c.label).join(", ")} ›</span></summary>
+        {result.compare && <CompareView compare={result.compare} />}
         {result.gate_text && <p className={styles.meta}>판단 보류: {result.gate_text}</p>}
         {result.question && <p className={styles.meta}>구분 질문: <b>{result.question.label}</b></p>}
-        {others.slice(0, 2).map((candidate) => <PesticideRegistry key={candidate.id} farmId={farmId} disease={candidate.label} grouped />)}
+        {others.slice(0, 2).map((candidate) => <div key={candidate.id} className={styles.otherCare}>
+          {steps.some((step) => step.candidate === candidate.label) && <CareCard title={`${candidate.label}이라면 이렇게 관리해요`}
+            steps={steps.filter((step) => step.candidate === candidate.label)} />}
+          <PesticideRegistry farmId={farmId} disease={candidate.label} grouped />
+        </div>)}
+      </details>}
+      {!judged && steps.length > 0 && <details><summary><b>관리 방법</b><span className={styles.meta}>{steps.length}가지 ›</span></summary>
+        <CareCard steps={steps} />
       </details>}
       {(result.conditions.length > 0 || result.weather.events.length > 0) && <details><summary><b>관련 조건 · 예보</b><span className={styles.meta}>원문과 비 예보 ›</span></summary>
         <ul className={styles.plain}>{result.conditions.map((item, index) =>
@@ -203,4 +205,69 @@ function RecordCard({ result, canWrite, busy, alertsOn, farmId, onSave, onAlerts
       : <p className={styles.meta}>밭 위치를 저장하면 다음부터 그날 날씨도 함께 남기고 알려 드려요. <Link href="/farm?panel=info">밭 위치 저장하기</Link></p>}
     <p className={styles.caution}>내 기록 기반 비교예요. 공식 예측이 아니에요.</p>
   </section>;
+}
+
+type Step = Assessment["steps"][number];
+
+// A picture for each kind of care, chosen from words in the reviewed or official text.
+const CARE_ICONS: [RegExp, string, ReactNode][] = [
+  [/종자|씨|묘/, "seed", <><path d="M12 20v-7" /><path d="M12 13c-4 0-6-2-6-6 4 0 6 2 6 6zM12 11c0-4 2-6 6-6 0 4-2 6-6 6z" /></>],
+  [/품종/, "shield", <><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" /><path d="M9 12l2 2 4-4" /></>],
+  [/소독/, "drop", <><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z" /></>],
+  [/돌려|이어/, "rotate", <><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2" /><path d="M20 4v5h-5M4 20v-5h5" /></>],
+  [/배수|물 빠|습/, "water", <><path d="M3 15c3 0 3-2 6-2s3 2 6 2 3-2 6-2" /><path d="M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2" /><path d="M12 3v7M9 7l3 3 3-3" /></>],
+  [/제거|뽑|치우/, "remove", <><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></>],
+  [/약제|살포|관주/, "spray", <><rect x="7" y="10" width="9" height="11" rx="2" /><path d="M9 10V7h5v3M14 7h4l1 2" /></>],
+];
+const careIcon = (text: string) => {
+  const found = CARE_ICONS.find(([pattern]) => pattern.test(text)) ?? [null, "leaf", <path key="l" d="M5 19C5 9 11 5 19 5c0 8-4 14-14 14zM5 19l7-7" />];
+  return <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{found[2]}</svg>;
+};
+const firstSentence = (text: string) => {
+  const plain = text.replace(/^[-·\s]+/, "").trim();
+  const cut = plain.split(/(?<=[.다요])\s/)[0];
+  return cut.length > 46 ? `${cut.slice(0, 44)}…` : cut;
+};
+
+/** Care steps as picture cards; the reviewed or official wording and its source fold below. */
+function CareCard({ steps, title = "이렇게 관리해요" }: { steps: Step[]; title?: string }) {
+  if (!steps.length) return null;
+  return <section className={styles.careCard}>
+    <b>{title}</b>
+    <ol className={styles.careList}>{steps.slice(0, 6).map((step, index) => <li key={index}>
+      <span className={styles.careIcon}>{careIcon(step.text)}</span>
+      <span>{firstSentence(step.text)}</span>
+    </li>)}</ol>
+    <details><summary className={styles.meta}>원문과 출처 보기 ›</summary>
+      <ul className={styles.plain}>{steps.map((step, index) => <li key={index}>
+        <small>{step.kind === "reviewed_action" ? "검토된 일반 관리" : step.locator}</small>
+        <blockquote>{step.text}</blockquote>
+        {step.url && <a href={step.url} target="_blank" rel="noreferrer">출처 열기</a>}
+      </li>)}</ul>
+    </details>
+  </section>;
+}
+
+/** How two look-alike diseases differ: where, what you see (✓ = what you said you saw), when. */
+function CompareView({ compare }: { compare: Compare }) {
+  const [a, b] = compare.candidates;
+  const shared = new Set(compare.shared_conditions);
+  const rows: [string, (side: Compare["candidates"][number]) => ReactNode][] = [
+    ["주로 생기는 곳", (side) => side.parts.join(", ") || "—"],
+    ["보이는 모습", (side) => <ul>{side.signs.map((sign) => <li key={sign.label} className={sign.seen ? styles.seen : undefined}>
+      {sign.seen ? "✓ " : ""}{sign.label}</li>)}</ul>],
+    ["잘 생기는 때", (side) => <ul>{side.conditions.filter((c) => !shared.has(c)).map((c) => <li key={c}>{c}</li>)}</ul>],
+  ];
+  return <div className={styles.compare}>
+    <p className={styles.meta}>두 병 모두 비 오는 때에 많아 헷갈리기 쉬워요. 생기는 곳과 모습이 달라요. ✓는 내가 ‘있음’으로 고른 모습이에요.</p>
+    <table>
+      <thead><tr><th scope="col">{a.label}</th><th scope="col">{b.label}</th></tr></thead>
+      {rows.map(([name, cell]) => <tbody key={name}>
+        <tr><th scope="colgroup" colSpan={2} className={styles.compareRow}>{name}</th></tr>
+        <tr><td>{cell(a)}</td><td>{cell(b)}</td></tr>
+      </tbody>)}
+    </table>
+    {compare.shared_conditions.length > 0 && <p className={styles.meta}>둘 다: {compare.shared_conditions.join(", ")}</p>}
+    <p className={styles.meta}>검토된 관계표에서 가져온 비교예요. 헷갈리면 농업기술센터에 확인하세요.</p>
+  </div>;
 }

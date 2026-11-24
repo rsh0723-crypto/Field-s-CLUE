@@ -132,3 +132,8 @@
 - 화면: 방문자 밭이 2개 이상이면 들어온 뒤 ‘{별명} 농부님, 어느 밭으로 갈까요?’에서 고른다. 1개면 바로 그 밭, 0개면 밭 만들기 안내.
 - 0018 이전에 만든 일회용 방문자 밭은 농부와 이어지지 않는다(그 방문자 ID로 들어올 길이 없다).
 - 적용: Render Shell `uv run --no-sync alembic upgrade head` → `0018_farmers (head)`. 적용 전 배포하면 `/auth/visit`가 500이다.
+
+## 정식일 선택 입력 (2026-11-24, 마이그레이션 0019)
+
+- 밭 등록은 이름만 받는다. `planted_on`은 비워 둘 수 있다([0005](decisions/0005-beginner-first-screens.md)).
+- 적용: Render Shell `uv run --no-sync alembic upgrade head` → `0019_planted_on_optional (head)`. 적용 전 배포하면 정식일 없는 밭 등록이 500이다.

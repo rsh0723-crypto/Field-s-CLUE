@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { DoctorAvatar, MeAvatar } from "@/components/clue/avatars";
 import { MicButton } from "@/components/clue/mic-button";
 import { useCanWrite, useDemoAccount } from "@/components/demo-access";
 import { seoulToday } from "@/components/record/record-panel";
@@ -214,8 +215,11 @@ export function ClueChat({ farmId }: { farmId: string }) {
 
   return <section className={styles.chat} aria-label="Clue 대화">
     <div ref={listRef} className={styles.list} aria-live="polite">
-      {messages.map((message) => <div key={message.id} className={message.from === "me" ? styles.me : styles.bot}>{message.body}</div>)}
-      {busy && <div className={styles.bot} role="status">{BUSY_TEXT[route]}</div>}
+      {messages.map((message) => <div key={message.id} className={message.from === "me" ? styles.rowMe : styles.rowBot}>
+        {message.from === "me" ? <MeAvatar size={32} /> : <DoctorAvatar size={32} />}
+        <div className={message.from === "me" ? styles.me : styles.bot}>{message.body}</div>
+      </div>)}
+      {busy && <div className={styles.rowBot}><DoctorAvatar size={32} /><div className={styles.bot} role="status">{BUSY_TEXT[route]}</div></div>}
     </div>
     <form className={styles.ask} onSubmit={(event: FormEvent) => { event.preventDefault(); send(text); }}>
       <label className="visually-hidden" htmlFor="clue-input">말하거나 적기</label>

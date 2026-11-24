@@ -66,7 +66,7 @@
 .judged .label { color: var(--leaf); }
 .judgedTitle { font-size: 18px; }
 .group { border-top: 1px solid var(--line); padding-top: 6px; }
-.group summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.group summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; gap: 6px; align-items: center; }
 .code { font-family: ui-monospace, monospace; background: var(--unsure-pale); border-radius: 6px; padding: 0 6px; }
 
 .cause { padding: 12px 14px; border-radius: 12px; background: #f6f8f1; display: grid; gap: 6px; }
@@ -105,3 +105,34 @@
 .rows > details[open] { padding-bottom: 12px; }
 .rows > details > summary b { flex: 0 0 auto; white-space: nowrap; }
 .rows > details > summary .meta { flex: 1 1 auto; text-align: right; }
+
+/* 말풍선 옆 얼굴: Clue는 식물 의사, 나는 My Farm에서 꾸민 농부 */
+.rowBot, .rowMe { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.rowMe { flex-direction: row-reverse; }
+.rowBot > svg, .rowMe > span { margin-top: 2px; flex: 0 0 auto; }
+.rowBot > .bot, .rowMe > .me { max-width: calc(100% - 48px); }
+.rowBot > .bot:has(.note) { flex: 1 1 auto; max-width: calc(100% - 40px); }
+
+/* 관리 방법 그림 카드 */
+.careCard { border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; background: var(--surface); }
+.careList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.careList li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--sprout-pale); color: var(--leaf-ink); font-size: 14px; line-height: 1.4; }
+.careIcon { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: var(--leaf); }
+.otherCare { display: grid; gap: 8px; margin-top: 8px; }
+/* 약제 계통 순위 */
+.rank { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--leaf); color: #fff; font-size: 12px; font-weight: 800; margin-right: 6px; flex: 0 0 auto; }
+.groupText { flex: 1 1 auto; min-width: 0; margin: 0 4px; font-weight: 500; font-size: 14px; }
+/* 비슷한 병 비교 */
+.compare { display: grid; gap: 8px; }
+.compare table { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
+.compare th, .compare td { border-top: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.compare thead th { border-top: 0; font-size: 14px; }
+.compare th.compareRow { padding: 8px 6px 2px; color: var(--muted); font-weight: 600; font-size: 12.5px; border-top: 1px solid var(--line); }
+.compare th.compareRow + td, .compare tr:has(th.compareRow) + tr td { border-top: 0; }
+.compare ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.seen { font-weight: 700; color: var(--leaf); }
+.compare thead th { color: var(--leaf); }
+.group summary > .meta { flex: 0 0 auto; }
+.group summary > .code { flex: 0 0 auto; white-space: nowrap; }
+.groupText small { display: block; font-size: 12.5px; }
+.groupText { line-height: 1.4; }

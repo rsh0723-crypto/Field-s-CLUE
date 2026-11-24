@@ -49,11 +49,11 @@ export function useLook(): Look {
 export type Action = "walk" | "water" | "harvest" | "idle";
 
 /** The farmer. `action` drives CSS classes defined by the parent (walk, water, harvest). */
-export function Farmer({ look, width = 120, className, highlight }: {
-  look: Look; width?: number; className?: string; highlight?: Part;
+export function Farmer({ look, width = 120, className, highlight, viewBox = "-14 0 88 96" }: {
+  look: Look; width?: number; className?: string; highlight?: Part; viewBox?: string;
 }) {
   const fill = (part: Part) => ({ fill: look[part], stroke: highlight === part ? "#f4d35e" : undefined, strokeWidth: highlight === part ? 2.2 : undefined });
-  return <svg viewBox="-14 0 88 96" width={width} className={className} aria-hidden="true" focusable="false">
+  return <svg viewBox={viewBox} width={width} className={className} aria-hidden="true" focusable="false">
     <g data-part="basket"><path d="M-10 78h20l-3 12h-14z" fill="#c8964f" /><path d="M-10 78q10-10 20 0" stroke="#a8763a" strokeWidth="2" fill="none" /><path d="M-6 79q2-6 5 0M1 79q2-6 5 0" fill="#d63b2f" /></g>
     <g data-part="pop"><path d="M14 70q-3 2-3 8q0 4 2 6q2-6 2-13z" fill="#d63b2f" /></g>
     <g data-part="body">

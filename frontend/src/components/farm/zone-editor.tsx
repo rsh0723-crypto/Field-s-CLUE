@@ -96,8 +96,8 @@ export function ZoneEditor({ initial, readOnly, onSave }: {
         <rect x={zone.x * CELL} y={zone.y * CELL} width={zone.w * CELL} height={zone.h * CELL} rx="8" fill={`url(#crop-pattern-${CROP_BY_CODE[zone.crop] ? zone.crop : "pepper"})`} />
         <rect x={zone.x * CELL} y={zone.y * CELL} width={zone.w * CELL} height={zone.h * CELL} rx="8" fill="none"
           stroke={index === selected ? "#f4d35e" : "rgba(255,255,255,.7)"} strokeWidth={index === selected ? 3 : 2} strokeDasharray={index === selected ? "6 4" : undefined} />
-        <rect x={zone.x * CELL + 5} y={zone.y * CELL + 5} width={cropLabel(zone.crop).length * 13 + 12} height="20" rx="10" fill="rgba(255,255,255,.92)" />
-        <text x={zone.x * CELL + 11} y={zone.y * CELL + 19.5} fontSize="12" fontWeight="800" fill="#1f3324">{cropLabel(zone.crop)}</text>
+        <rect x={zone.x * CELL + 4} y={zone.y * CELL + 4} width={cropLabel(zone.crop).length * 8 + 10} height="13" rx="6.5" fill="rgba(255,255,255,.6)" />
+        <text x={zone.x * CELL + 9} y={zone.y * CELL + 13.6} fontSize="8" fontWeight="700" fill="#1f3324">{cropLabel(zone.crop)}</text>
       </g>)}
       {rect && <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} rx="8" fill="rgba(244,211,94,.35)" stroke="#f4d35e" strokeWidth="2" strokeDasharray="6 4" />}
     </svg>

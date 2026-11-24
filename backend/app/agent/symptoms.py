@@ -201,6 +201,8 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         "conditions": linked_conditions(session, crop_id, [c["id"] for c in candidates]),
         "weather": weather | {"note": "저장된 단기예보 요약이에요. 공식 발병 예측이 아니에요."},
         "steps": official_steps(session, candidates),
+        "compare": compare(knowledge, candidates, labels,
+                           {o["clue_id"] for o in usable if o["state"] == "support"}),
         "pesticide_lookup_url": PESTICIDE_LOOKUP_URL,
         "notice": NOTICE,
         "reviewed_relation_count": len(knowledge),
@@ -286,6 +288,32 @@ def with_cause(session: Session, judgment: dict) -> dict:
     return judgment
 
 
+def compare(knowledge, candidates: list[dict], labels: dict, present: set[str]) -> dict | None:
+    """Side-by-side view of the first two candidates from reviewed relations only.
+
+    For each: where it mostly appears (applies_to parts), its signs (marked when the person said
+    '있음'), its risk conditions; plus the conditions both share. No new facts are written here.
+    """
+    if len(candidates) < 2:
+        return None
+    rows = []
+    for candidate in candidates[:2]:
+        mine = [r for r in knowledge if r.candidate_id == candidate["id"]]
+        rows.append({
+            "label": candidate["label"],
+            "parts": sorted({labels.get(r.object_id, r.object_id) for r in mine
+                             if r.relation == "applies_to" and r.object_id.startswith("PART_")}),
+            "signs": [{"label": labels.get(r.object_id, r.object_id),
+                       "seen": r.object_id in present}
+                      for r in sorted(mine, key=lambda r: r.object_id)
+                      if r.relation == "has_clue" and r.polarity == "support"],
+            "conditions": sorted({labels.get(r.object_id, r.object_id) for r in mine
+                                  if r.relation == "risk_condition"}),
+        })
+    shared = sorted(set(rows[0]["conditions"]) & set(rows[1]["conditions"]))
+    return {"candidates": rows, "shared_conditions": shared}
+
+
 def linked_conditions(
     session: Session, crop_id: str | None, candidate_ids: list[str]
 ) -> list[dict]:
@@ -365,10 +393,10 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
     record_id = None
     if keep_record and text.strip():
         record = Record(farm_id=farm_id, recorded_on=now.date(), kind="symptom",
-                        notes=text.strip()[:2000], status="unknown")
+                        notes=text.strip()[:2000], status="done")
         session.add(record)
         session.flush()
-        session.add(StatusChange(record_id=record.id, status="unknown", version=1, changed_at=now))
+        session.add(StatusChange(record_id=record.id, status="done", version=1, changed_at=now))
         record_id = record.id
     return {"case_id": case_id, "opened_at": now.isoformat(), "record_id": record_id,
             "saved_observations": len(usable),

@@ -18,7 +18,7 @@ class Farm(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(80))
     crop: Mapped[str] = mapped_column(String(20))
-    planted_on: Mapped[date] = mapped_column(Date)
+    planted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     repeat_cropping: Mapped[bool]
 
 
