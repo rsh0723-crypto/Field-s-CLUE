@@ -136,3 +136,38 @@
 .group summary > .code { flex: 0 0 auto; white-space: nowrap; }
 .groupText small { display: block; font-size: 12.5px; }
 .groupText { line-height: 1.4; }
+
+/* 등록 약제: 그림 카드 → 누르면 제품 */
+.families { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.family { position: relative; display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--leaf-ink); font: inherit; text-align: center; cursor: pointer; min-height: 0; }
+.family[aria-pressed="true"] { border-color: var(--leaf); background: var(--sprout-pale); }
+.family .rank { position: absolute; top: 6px; left: 6px; margin: 0; width: 20px; height: 20px; font-size: 11px; }
+.familyWord { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.actionIcon { display: inline-grid; place-items: center; border-radius: 50%; color: var(--leaf-ink); flex: 0 0 auto; }
+.familyPanel { border: 1.5px solid var(--leaf); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; }
+.howTo { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--bg); }
+.rotate { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.rotateStep { display: inline-flex; align-items: center; gap: 4px; }
+.arrow { color: var(--muted); font-weight: 700; margin: 0 2px; }
+.labelCheck { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: var(--later-pale); color: var(--later); }
+.labelCheck p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.labelCheck svg { flex: 0 0 auto; }
+.search { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.search input { margin: 0; }
+.source { margin: 0; font-size: 12px; color: var(--muted); }
+.source a { color: var(--muted); }
+
+/* 다른 병 특징 카드 */
+.featureCard { border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 8px; background: var(--surface); }
+.partChip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--soil-pale); color: var(--soil-ink); font-weight: 700; }
+.signCards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.signCards li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--soil-pale); color: var(--soil-ink); font-size: 14px; line-height: 1.4; }
+.signCards li .careIcon { color: var(--soil); }
+.signCards li.seen { outline: 2px solid var(--leaf); }
+/* 카드형 답(증상 결과·근거)은 얼굴을 위에 두고 화면 폭을 다 쓴다 */
+.rowBot:has(.note) { flex-direction: column; gap: 4px; }
+.rowBot > .bot:has(.note) { max-width: 100%; width: 100%; }
+.rows .registry { border: 0; padding: 0; }
+.registryList dl div { grid-template-columns: minmax(5.5em, 38%) 1fr; }
+.families { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+@media (max-width: 480px) { .note { padding: 10px; } .rows { padding: 0 10px; } }

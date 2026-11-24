@@ -49,13 +49,15 @@ export function useLook(): Look {
 export type Action = "walk" | "water" | "harvest" | "idle";
 
 /** The farmer. `action` drives CSS classes defined by the parent (walk, water, harvest). */
-export function Farmer({ look, width = 120, className, highlight, viewBox = "-14 0 88 96" }: {
-  look: Look; width?: number; className?: string; highlight?: Part; viewBox?: string;
+export function Farmer({ look, width = 120, className, highlight, viewBox = "-14 0 88 96", harvest }: {
+  look: Look; width?: number; className?: string; highlight?: Part; viewBox?: string; harvest?: string;
 }) {
   const fill = (part: Part) => ({ fill: look[part], stroke: highlight === part ? "#f4d35e" : undefined, strokeWidth: highlight === part ? 2.2 : undefined });
   return <svg viewBox={viewBox} width={width} className={className} aria-hidden="true" focusable="false">
     <g data-part="basket"><path d="M-10 78h20l-3 12h-14z" fill="#c8964f" /><path d="M-10 78q10-10 20 0" stroke="#a8763a" strokeWidth="2" fill="none" /><path d="M-6 79q2-6 5 0M1 79q2-6 5 0" fill="#d63b2f" /></g>
-    <g data-part="pop"><path d="M14 70q-3 2-3 8q0 4 2 6q2-6 2-13z" fill="#d63b2f" /></g>
+    <g data-part="pop">{harvest && harvest !== "pepper"
+      ? <use href={`#crop-${harvest}`} x="5" y="60" width="16" height="22" />
+      : <path d="M14 70q-3 2-3 8q0 4 2 6q2-6 2-13z" fill="#d63b2f" />}</g>
     <g data-part="body">
       <g data-part="leg-l"><rect x="21" y="62" width="9" height="22" rx="4" style={fill("overall")} /><rect x="19" y="80" width="12" height="8" rx="4" fill="#3a2a1e" /></g>
       <g data-part="leg-r"><rect x="30" y="62" width="9" height="22" rx="4" style={fill("overall")} /><rect x="29" y="80" width="12" height="8" rx="4" fill="#3a2a1e" /></g>
