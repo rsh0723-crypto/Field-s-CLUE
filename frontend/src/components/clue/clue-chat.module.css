@@ -68,3 +68,10 @@
 .group { border-top: 1px solid var(--line); padding-top: 6px; }
 .group summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .code { font-family: ui-monospace, monospace; background: var(--unsure-pale); border-radius: 6px; padding: 0 6px; }
+
+.cause { padding: 12px 14px; border-radius: 12px; background: #f6f8f1; display: grid; gap: 6px; }
+.causeSteps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: step; }
+.causeSteps li { display: grid; gap: 2px; padding-left: 30px; position: relative; counter-increment: step; }
+.causeSteps li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--leaf); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.causeSteps blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--line); font-size: 13px; }
+.causeSteps small { color: var(--muted); }

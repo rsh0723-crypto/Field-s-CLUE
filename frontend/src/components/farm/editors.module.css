@@ -34,3 +34,7 @@
 .settingList p { margin: 2px 0 0; }
 .switch { min-height: 40px; min-width: 76px; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); font-weight: 700; flex: 0 0 auto; }
 .switch[aria-checked="true"] { background: var(--leaf); color: #fff; }
+
+.patternCheck { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.patternCheck p { margin: 0; }
+.patternCheck button { justify-self: start; }

@@ -6,7 +6,7 @@ import { CasePhotoUpload } from "@/components/case-photo-upload";
 import { PesticideRegistry } from "@/components/clue/pesticide-registry";
 import { api } from "@/lib/api";
 import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
-import { type Assessment, type SignState, STATE_LABEL, type SuggestResponse, obsParam } from "@/lib/symptoms";
+import { type Assessment, type SignState, STATE_LABEL, type SuggestResponse, type WeatherPattern, obsParam, patternText } from "@/lib/symptoms";
 import styles from "./clue-chat.module.css";
 
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric" });
@@ -82,9 +82,10 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
     {result && !canWrite && <p className={styles.meta}>공용 예시 밭에는 기록하지 않아요. My Farm에서 내 밭을 만들면 기록할 수 있어요.</p>}
     {result?.saved && <div className={styles.fact}>
       <span className={styles.label}>저장했어요</span>
-      관측 {result.saved.saved_observations}개와 오늘 저장된 예보 요약을 사례로 남겼어요.
+      관측 {result.saved.saved_observations}개를 사례로 남겼어요.
       {result.saved.record_id && <> <Link href="/record">Record에서 보기</Link></>}
     </div>}
+    {result?.saved && <PatternOffer farmId={farmId} pattern={result.saved.pattern ?? null} hasLocation={Boolean(result.saved.has_location)} />}
     {result?.saved && photo && PHOTO_UPLOAD_ENABLED && <div className={styles.cond}>
       <span className={styles.label}>첨부한 사진도 사례에 저장할까요?</span>
       <CasePhotoUpload farmId={farmId} bytes={photo} uploadId={uploadId} onUploading={setBusy}
@@ -103,7 +104,18 @@ function SymptomResult({ result, farmId }: { result: Assessment; farmId: string 
       <p className={styles.meta}>근거 단서: {judged.basis.join(", ")}</p>
       <p className={styles.meta}>{judged.note}</p>
       {judged.more && <p className={styles.meta}>더 확인하면 좋아요: {judged.more}</p>}
-    </div> : <div className={styles.unknown}>
+    </div> : null}
+    {judged?.cause && <div className={styles.cause}>
+      <span className={styles.label}>왜 생겼을까요? · 공식 자료 요약</span>
+      <ol className={styles.causeSteps}>{judged.cause.steps.map((step, index) => <li key={index}>
+        <b>{step.title}</b><span>{step.text}</span>
+        <details><summary className={styles.meta}>원문 보기</summary>
+          {step.sources.map((source) => <blockquote key={source.locator}>{source.text}<br /><small>{source.locator}</small></blockquote>)}
+        </details>
+      </li>)}</ol>
+      <p className={styles.meta}>{judged.cause.weather_note}</p>
+    </div>}
+    {!judged && <div className={styles.unknown}>
       <span className={styles.label}>병명 판정 보류</span>
       {result.judgment.status === "held" ? result.judgment.reason : ""}
     </div>}
@@ -144,4 +156,36 @@ function SymptomResult({ result, farmId }: { result: Assessment; farmId: string 
     <a className={styles.lookup} href={result.pesticide_lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 등록 약제 확인</a>
     <p className={styles.caution}>{result.notice}</p>
   </>;
+}
+
+/** After saving: the weather kept with this record, and an opt-in reminder for similar weather. */
+function PatternOffer({ farmId, pattern, hasLocation }: { farmId: string; pattern: WeatherPattern | null; hasLocation: boolean }) {
+  const [state, setState] = useState<"idle" | "on" | "busy" | "error">("idle");
+  const endpoint = `/farms/${farmId}/alerts/settings`;
+  const turnOn = async () => {
+    setState("busy");
+    try {
+      const current = await api<{ own_record_alerts: boolean; version: number }>(endpoint);
+      if (!current.own_record_alerts) {
+        await api(endpoint, { method: "PATCH", body: JSON.stringify({ own_record_alerts: true, version: current.version }) });
+      }
+      setState("on");
+    } catch { setState("error"); }
+  };
+  if (!hasLocation) return <div className={styles.unknown}>
+    <span className={styles.label}>그날 날씨</span>
+    밭 위치를 저장하면 기록할 때 비·기온·습도 예보를 함께 남기고, 비슷한 날씨가 다시 오면 알려 드려요.
+    <Link href="/farm?panel=info">밭 위치 저장하러 가기</Link>
+  </div>;
+  return <div className={styles.cond}>
+    <span className={styles.label}>그날 날씨 · 기상청 단기예보 3일</span>
+    {pattern ? <p>{patternText(pattern)}</p> : <p className={styles.meta}>예보를 불러오지 못해 날씨는 함께 남기지 못했어요.</p>}
+    {pattern && (state === "on"
+      ? <p className={styles.meta}>켰어요. 앞으로 비슷한 날씨가 예보되면 알림함으로 알려 드려요. My Farm → 알림에서 끌 수 있어요.</p>
+      : <div className={styles.saveRow}>
+        <b>비슷한 날씨가 다시 오면 알려 드릴까요?</b>
+        <button type="button" disabled={state === "busy"} onClick={() => void turnOn()}>알림 받기</button>
+        {state === "error" && <p role="alert" className={styles.meta}>알림을 켜지 못했어요. My Farm → 알림에서 켜 주세요.</p>}
+      </div>)}
+  </div>;
 }

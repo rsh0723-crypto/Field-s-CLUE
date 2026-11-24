@@ -4,8 +4,13 @@ export type SignState = "support" | "counter" | "unknown";
 export type Sign = { id: string; label: string; locator: string; quote: string };
 export type Suggestion = { clue_id: string; state: SignState; why: string };
 export type SuggestResponse = { mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[] };
+export type WeatherPattern = {
+  from: string; to: string; hours: number; rain_hours: number; mean_temp: number; max_temp: number;
+  mean_humidity: number; max_humidity: number; source: string;
+};
+export type Cause = { steps: { title: string; text: string; sources: { locator: string; text: string }[] }[]; weather_note: string };
 export type Judgment =
-  | { status: "suspected"; id: string; label: string; title: string; basis: string[]; note: string; more: string }
+  | { status: "suspected"; id: string; label: string; title: string; basis: string[]; note: string; more: string; cause?: Cause | null }
   | { status: "held"; reason: string };
 export type Assessment = {
   judgment: Judgment;
@@ -17,7 +22,8 @@ export type Assessment = {
   weather: { issued_at: string | null; events: { start_at: string; end_at: string }[]; note: string };
   steps: { candidate: string; kind: "reviewed_action" | "official_passage"; text: string; locator?: string; url: string | null }[];
   pesticide_lookup_url: string; notice: string; reviewed_relation_count: number;
-  saved: { case_id: string; opened_at: string; record_id: string | null; saved_observations: number } | null;
+  saved: { case_id: string; opened_at: string; record_id: string | null; saved_observations: number;
+    pattern?: WeatherPattern | null; has_location?: boolean; suspected?: string | null } | null;
 };
 
 export const STATE_LABEL: Record<SignState, string> = { support: "있음", counter: "없음", unknown: "모름" };
@@ -32,4 +38,11 @@ export async function blobToBase64(blob: Blob): Promise<string> {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
+}
+
+export type SymptomCase = { case_id: string; opened_at: string; suspected: string | null; pattern: WeatherPattern | null; signs: string[] };
+
+/** "비 12시간 · 평균 26℃ · 습도 88%" from a stored forecast pattern. */
+export function patternText(pattern: WeatherPattern): string {
+  return `비 ${pattern.rain_hours}시간 · 평균 ${pattern.mean_temp}℃ · 습도 ${pattern.mean_humidity}%`;
 }

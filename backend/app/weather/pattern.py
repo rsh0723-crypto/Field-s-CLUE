@@ -1,0 +1,195 @@
+"""Weather around a saved symptom, and a reminder when a similar forecast comes back.
+
+Facts only: the pattern is read from the KMA short-term forecast (TMP, REH, PTY) for the ~3 days
+from the moment a symptom was recorded. It is not observed weather and not a disease prediction.
+Rain is the condition the official passages name for anthracnose spread ("장마기 비·바람",
+"비가 많을 때"); temperature and humidity are compared as recorded facts with provisional,
+configurable tolerances (not validated thresholds). Reminders follow the farm's "우리 밭 기록 알림"
+setting and go to the in-app inbox only.
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Protocol
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.cases.models import case_weather_snapshots, cases
+from app.farm_location import saved_grid
+from app.forecast import ForecastError, fetch_forecast, release_time
+from app.routes import farm_exists
+from app.weather.alert_policy import DEFAULT_POLICY
+from app.weather.farm_alerts import own_records_enabled
+from app.weather.models import alerts
+from app.weather.summary import KST, RAIN_TYPES, parse_forecast
+
+RULE_VERSION = "weather-pattern-1"
+WINDOW = timedelta(hours=72)
+
+
+@dataclass(frozen=True)
+class PatternRules:
+    # Provisional tolerances, shown to people as "검증 전 기준". Not disease thresholds.
+    temp_diff: float = 3.0
+    humidity_diff: float = 10.0
+    rain_ratio: float = 0.5
+    min_gap_days: int = 1
+
+
+DEFAULT_RULES = PatternRules()
+
+
+def summarize(points: dict, start: datetime, window: timedelta = WINDOW) -> dict | None:
+    """Rain hours, mean/max temperature and humidity over the window from `start`."""
+    rows = sorted((when, values) for when, values in points.items()
+                  if start <= when < start + window)
+    if not rows:
+        return None
+    temps = [float(values["TMP"]) for _, values in rows]
+    hums = [float(values["REH"]) for _, values in rows]
+    return {
+        "from": rows[0][0].astimezone(UTC).isoformat(),
+        "to": rows[-1][0].astimezone(UTC).isoformat(),
+        "hours": len(rows),
+        "rain_hours": sum(values["PTY"] in RAIN_TYPES for _, values in rows),
+        "mean_temp": round(sum(temps) / len(temps), 1),
+        "max_temp": round(max(temps), 1),
+        "mean_humidity": round(sum(hums) / len(hums)),
+        "max_humidity": round(max(hums)),
+        "source": "기상청 단기예보",
+    }
+
+
+class PatternSource(Protocol):
+    def upcoming(self, grid: tuple[int, int], now: datetime) -> dict | None: ...
+
+
+class KmaPattern:
+    """Reads the latest short-term forecast for a grid; None when the key or the call fails."""
+
+    def __init__(self, key: str):
+        self.key = key
+
+    def upcoming(self, grid, now):
+        if not self.key:
+            return None
+        try:
+            raw = fetch_forecast(self.key, grid[0], grid[1], release_time(now))
+            _, _, points = parse_forecast(raw, now)
+        except (ForecastError, ValueError, KeyError, TypeError):
+            return None
+        return summarize(points, now.astimezone(KST).replace(minute=0, second=0, microsecond=0))
+
+
+def farm_grid(session: Session, farm_id: str) -> tuple[int, int] | None:
+    location = saved_grid(session, farm_id)
+    return (location.grid_nx, location.grid_ny) if location else None
+
+
+def compare(past: dict, future: dict,
+            rules: PatternRules = DEFAULT_RULES) -> tuple[bool, list[str]]:
+    """Similar when rain (if it rained then) and temperature/humidity are close."""
+    reasons = []
+    if past["rain_hours"] > 0:
+        need = max(1, round(past["rain_hours"] * rules.rain_ratio))
+        if future["rain_hours"] < need:
+            return False, []
+        reasons.append(f"비 예보 {future['rain_hours']}시간 (그때 {past['rain_hours']}시간)")
+    if abs(future["mean_temp"] - past["mean_temp"]) > rules.temp_diff:
+        return False, []
+    reasons.append(f"평균 기온 {future['mean_temp']}℃ (그때 {past['mean_temp']}℃)")
+    if abs(future["mean_humidity"] - past["mean_humidity"]) > rules.humidity_diff:
+        return False, []
+    reasons.append(f"평균 습도 {future['mean_humidity']}% (그때 {past['mean_humidity']}%)")
+    return True, reasons
+
+
+def recorded_patterns(session: Session, farm_id: str, now: datetime, rules: PatternRules):
+    """Symptom cases of this farm that kept a weather pattern, old enough to compare."""
+    rows = session.execute(
+        select(cases.c.id, cases.c.opened_at, case_weather_snapshots.c.payload)
+        .join(case_weather_snapshots, case_weather_snapshots.c.case_id == cases.c.id)
+        .where(cases.c.farm_id == farm_id)
+        .order_by(cases.c.opened_at)
+    ).all()
+    found = []
+    for case_id, opened_at, payload in rows:
+        opened = opened_at if opened_at.tzinfo else opened_at.replace(tzinfo=UTC)
+        if not isinstance(payload, dict) or not payload.get("pattern"):
+            continue
+        if now - opened < timedelta(days=rules.min_gap_days):
+            continue
+        found.append({"case_id": case_id, "opened_at": opened, "pattern": payload["pattern"],
+                      "suspected": payload.get("suspected")})
+    return found
+
+
+def check(session: Session, farm_id: str, source: PatternSource, now: datetime,
+          rules: PatternRules = DEFAULT_RULES) -> dict:
+    grid = farm_grid(session, farm_id)
+    enabled = own_records_enabled(session.connection(), farm_id)
+    base = {"alerts_enabled": enabled, "rules": rules.__dict__, "matches": [], "delivered": 0}
+    if grid is None:
+        return base | {"status": "no_location",
+                       "message": "밭 위치를 저장하면 예보와 지난 기록을 비교할 수 있어요."}
+    past = recorded_patterns(session, farm_id, now, rules)
+    if not past:
+        return base | {"status": "no_records",
+                       "message": "날씨가 함께 저장된 증상 기록이 아직 없어요."}
+    future = source.upcoming(grid, now)
+    if future is None:
+        return base | {"status": "no_forecast",
+                       "message": "예보를 불러오지 못했어요. 잠시 후 다시 확인해 주세요."}
+    make_insert = sqlite_insert if session.bind.dialect.name == "sqlite" else postgres_insert
+    available = DEFAULT_POLICY.available_at(now).astimezone(UTC)
+    matches = []
+    for item in past:
+        similar, reasons = compare(item["pattern"], future, rules)
+        if not similar:
+            continue
+        day = item["opened_at"].astimezone(KST)
+        name = f"{item['suspected']} 의심" if item.get("suspected") else "증상"
+        message = (f"{day.year}년 {day.month}월 {day.day}일 {name} 기록 때와 비슷한 날씨가 "
+                   f"앞으로 3일 예보돼 있어요. ({', '.join(reasons)}) 그때 기록과 관리 방법을 "
+                   "확인해 보세요. 내 기록 기반 비교이며 공식 예측이 아니에요.")
+        matches.append({"case_id": item["case_id"], "recorded_at": item["opened_at"].isoformat(),
+                        "suspected": item.get("suspected"), "reasons": reasons, "message": message})
+        key = f"pattern:{item['case_id']}:{now.astimezone(KST).date().isoformat()}"
+        session.execute(make_insert(alerts).values(
+            farm_id=farm_id, type="farm", basis="own_record", dedup_key=key[:80],
+            rule_version=RULE_VERSION, created_at=now, updated_at=now, available_at=available,
+            version=1, official_prediction=False,
+            delivered_at=now if enabled and available <= now else None,
+            payload={"kind": "weather_pattern", "case_id": item["case_id"],
+                     "title": "지난 기록과 비슷한 날씨", "message": message,
+                     "reasons": reasons, "forecast": future, "recorded": item["pattern"]},
+        ).on_conflict_do_nothing(index_elements=["farm_id", "type", "dedup_key"]))
+    delivered = len(matches) if enabled and available <= now else 0
+    status = "matched" if matches else "no_match"
+    message = ("" if matches else "앞으로 3일 예보는 지난 증상 기록 때와 비슷하지 않아요.")
+    if matches and not enabled:
+        message = "비슷한 날씨가 있어요. ‘우리 밭 기록 알림’을 켜면 알림함으로 받아요."
+    return base | {"status": status, "matches": matches, "forecast": future,
+                   "delivered": delivered, "message": message}
+
+
+router = APIRouter(prefix="/farms/{farm_id}/alerts", tags=["weather pattern"])
+
+
+@router.post("/pattern-check")
+def pattern_check(farm_id: UUID, request: Request):
+    """Compare the coming 3 days with this farm's recorded symptom weather (rules, no model)."""
+    try:
+        with Session(request.app.state.engine) as session, session.begin():
+            farm_exists(session, farm_id)
+            rules = PatternRules(min_gap_days=request.app.state.settings.pattern_min_gap_days)
+            return check(session, str(farm_id), request.app.state.weather_pattern,
+                         datetime.now(UTC), rules)
+    except SQLAlchemyError:
+        raise HTTPException(503, "날씨 비교를 하지 못했어요. 잠시 후 다시 시도해 주세요.") from None
