@@ -4,8 +4,8 @@ import { type FormEvent, useState } from "react";
 import { useFarms } from "@/components/app/farm-context";
 import { useCanCreateFarm, useDemoAccount } from "@/components/demo-access";
 
-/** Current farm summary and, for writers, registering another farm. */
-export function FarmSetup() {
+/** Current farm summary and, for writers, registering another farm. `formOnly` shows just the form. */
+export function FarmSetup({ formOnly = false, onCreated }: { formOnly?: boolean; onCreated?: () => void } = {}) {
   const canCreate = useCanCreateFarm();
   const { role } = useDemoAccount();
   const { farm, farms, addFarm, fixture, fixtureError } = useFarms();
@@ -24,10 +24,24 @@ export function FarmSetup() {
         name: String(values.get("name") || ""), planted_on: String(values.get("planted_on") || ""),
         repeat_cropping: values.get("repeat_cropping") === "on",
       });
-      form.reset(); setMessage("밭을 등록했어요.");
+      form.reset(); setMessage("밭을 등록했어요."); onCreated?.();
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
+
+  const registerForm = <form onSubmit={submit}><fieldset disabled={busy}><legend>밭 등록</legend>
+    <label>밭 이름<input name="name" required maxLength={80} placeholder="예: 우리 고추밭" /></label>
+    <p className="hint">분석 작물: 고추</p>
+    <label>정식일<input type="date" name="planted_on" required /></label>
+    <label className="checkbox"><input type="checkbox" name="repeat_cropping" />같은 밭에서 고추를 연작하고 있어요</label>
+    <button type="submit">밭 등록하기</button>
+  </fieldset></form>;
+
+  if (formOnly) return canCreate ? <section className="farm-setup" aria-label="밭 등록">
+    <p role="status" aria-live="polite">{message}</p>
+    {error && <p role="alert">{error}</p>}
+    {registerForm}
+  </section> : null;
 
   return <section className="farm-setup" aria-label="밭 정보">
     {farm && <div className="farm-card">
@@ -36,18 +50,12 @@ export function FarmSetup() {
       {role === "visitor" && <span className="chip chip-synthetic">{farm.editable ? "내 밭" : "공용 · 읽기 전용"}</span>}
     </div>}
     {fixtureError && <p className="hint">{fixtureError}</p>}
-    <p className="hint">공용 예시 밭이에요. 실제 농가 정보 대신 예시 밭과 기록을 보여 줘요.</p>
+    {farm && fixture?.farm_id === farm.id && <p className="hint">공용 예시 밭이에요. 실제 농가 정보 대신 예시 밭과 기록을 보여 줘요.</p>}
     <p role="status" aria-live="polite">{message}</p>
     {error && <p role="alert">{error}</p>}
     {canCreate && <details open={!farms.length || (role === "visitor" && ownFarms === 0)}>
       <summary>{role === "visitor" ? "내 밭 만들기" : "새 밭 등록하기"}</summary>
-      <form onSubmit={submit}><fieldset disabled={busy}><legend>밭 등록</legend>
-        <label>밭 이름<input name="name" required maxLength={80} placeholder="예: 시험용 고추밭" /></label>
-        <p className="hint">분석 작물: 고추</p>
-        <label>정식일<input type="date" name="planted_on" required /></label>
-        <label className="checkbox"><input type="checkbox" name="repeat_cropping" />같은 밭에서 고추를 연작하고 있어요</label>
-        <button type="submit">밭 등록하기</button>
-      </fieldset></form>
+      {registerForm}
     </details>}
   </section>;
 }

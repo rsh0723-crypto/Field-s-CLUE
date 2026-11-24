@@ -83,6 +83,6 @@ function VisitorHint() {
   return <div className={styles.welcomeHint}>
     <b>오늘 처음 오셨나요?</b>
     <span>My Farm에서 내 밭을 만들고 꾸며 보세요. 지금은 공용 예시 밭을 보고 있어요.</span>
-    <Link href="/farm" className={styles.welcomeLink}>내 밭 꾸미러 가기</Link>
+    <Link href="/farm?panel=character" className={styles.welcomeLink}>내 밭 꾸미러 가기</Link>
   </div>;
 }

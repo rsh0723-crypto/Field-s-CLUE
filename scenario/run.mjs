@@ -227,7 +227,7 @@ await step("S09", "Inbox", "2·Inbox", pcPage, async (check) => {
 
 await step("S10", "My Farm", "2·My Farm", pcPage, async (check) => {
   await tab(pcPage, "My Farm");
-  await pcPage.locator("main").getByText(/밭 정보/).first().click().catch(() => {});
+  await pcPage.getByRole("button", { name: "밭 정보 · 위치 · 토양" }).click().catch(() => {});
   await pcPage.waitForTimeout(1500);
   const body = await pcPage.locator("main").innerText();
   check("밭 실측 아님 안내", /실측/.test(body), "토양 ‘밭 실측 아님’", body);
@@ -252,13 +252,21 @@ await step("S12", "방문자 입장·내 밭 만들기(휴대폰 폭)", "2·방�
   await vPage.getByLabel("별명").fill(NICK);
   await vPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
   await vPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
-  await tab(vPage, "My Farm");
-  const start = vPage.locator(".visitor-start");
-  check("‘내 밭을 만들어 보세요’", await start.count() > 0, "방문자 시작 안내", await vPage.locator("main").innerText());
-  await start.getByLabel("밭 이름").fill(FARM);
-  await start.getByLabel("정식일").fill("2026-04-10");
-  await start.getByRole("button", { name: "밭 등록하기" }).click();
-  await vPage.waitForTimeout(3000);
+  const hint = vPage.getByText("오늘 처음 오셨나요?");
+  await hint.waitFor({ timeout: 30_000 }).catch(() => {});
+  check("Today 첫 방문 안내", await hint.count() > 0, "오늘 처음 오셨나요?", await vPage.locator("main").innerText());
+  await vPage.getByRole("link", { name: "내 밭 꾸미러 가기" }).click();
+  await vPage.waitForTimeout(2500);
+  check("My Farm 장면이 먼저", await vPage.locator('section[aria-label="내 밭"]').count() > 0, "밭 장면·HUD", "");
+  check("‘나 꾸미기’ 열림", await vPage.getByRole("heading", { name: "나 꾸미기" }).count() > 0, "나 꾸미기", "");
+  check("오늘 수확 숫자 없음", await vPage.getByText(/오늘 수확/).count() === 0, "없음", "");
+  await vPage.getByRole("button", { name: "다음: 밭 꾸미기" }).click();
+  const panel = vPage.locator('section[aria-label="밭 꾸미기"]');
+  await panel.getByLabel("밭 이름").fill(FARM);
+  await panel.getByLabel("정식일").fill("2026-04-10");
+  await panel.getByRole("button", { name: "밭 등록하기" }).click();
+  await vPage.waitForTimeout(3500);
+  check("등록 후 내 밭 ‘밭 꾸미기’", await vPage.getByText("구역 저장").count() > 0, "구역 편집기", await vPage.locator("main").innerText());
   const opts = await farmOptions(vPage);
   check("내 밭이 선택 목록에", opts.some((o) => o.includes(FARM)), `‘${FARM} · 내 밭’`, opts.join(" | "));
   return `별명 ${NICK}, 밭 목록 ${opts.join(" | ")}`;
