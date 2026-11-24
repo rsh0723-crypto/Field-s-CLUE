@@ -7,12 +7,14 @@
 //   node demo.mjs --pc            # 1280×720 landscape instead of phone
 //   node demo.mjs --only=D01,D06  # selected scenes (each scene expects the ones before it)
 //   node demo.mjs --dry           # play everything without recording (check only)
+//   node demo.mjs --voice         # also speak 똬니's lines (edge-tts) and mix them into demo.mp4
 //
 // Writes to production: one visitor (nickname 똬니 or a rehearsal name), one farm, two records, one
 // symptom case, one AI call. Shared demo data is only read. Story parts play /story (no sign-in).
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
@@ -46,16 +48,20 @@ await context.addInitScript(() => {
   const style = document.createElement("style");
   style.textContent = `
     nextjs-portal{display:none!important}
-    #demo-cap{position:fixed;left:12px;right:12px;top:84px;z-index:99999;pointer-events:none;
-      background:rgba(31,51,36,.92);color:#fff;border-radius:16px;padding:12px 16px;font:600 16px/1.45 Pretendard,system-ui,sans-serif;
-      box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .3s;opacity:0}
-    #demo-cap small{display:block;font-weight:500;font-size:13px;opacity:.85;margin-top:2px}
-    #demo-cap .who{display:inline-block;margin-right:8px;padding:0 9px;border-radius:999px;background:#f4d35e;color:#1f3324;font-size:12px;font-weight:800}
+    #demo-cap{position:fixed;left:14px;right:14px;top:84px;z-index:99999;pointer-events:none;text-align:center;
+      background:transparent;color:#fff;padding:4px 6px;font:700 19px/1.45 "Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;
+      text-shadow:0 0 3px #000,0 0 3px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 2px 6px rgba(0,0,0,.6);
+      transition:opacity .3s;opacity:0}
+    #demo-cap small{display:block;font-weight:500;font-size:14px;margin-top:4px}
+    #demo-cap .who{display:inline-block;margin-right:8px;padding:0 9px;border-radius:999px;background:#f4d35e;color:#1f3324;font-size:13px;font-weight:800;text-shadow:none;vertical-align:2px}
     #demo-cap.on{opacity:1}
     .demo-tap{position:fixed;z-index:99998;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;
       background:rgba(244,211,94,.55);border:2px solid #f4d35e;pointer-events:none;animation:demo-tap .6s ease-out forwards}
     @keyframes demo-tap{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}`;
   document.addEventListener("DOMContentLoaded", () => {
+    const font = document.createElement("link"); font.rel = "stylesheet";
+    font.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700&display=swap";
+    document.head.appendChild(font);
     document.head.appendChild(style);
     const cap = document.createElement("div"); cap.id = "demo-cap"; document.body.appendChild(cap);
   });
@@ -110,8 +116,44 @@ const wait = (ms) => page.waitForTimeout(ms);
 const nav = () => page.locator('nav[aria-label="주요 메뉴"]');
 const chat = () => page.locator('section[aria-label="Clue 대화"]');
 
+// ---------------- voice (optional) ----------------
+// --voice speaks 똬니's lines: app captions (the big line) and the story bubbles. Clips are cached in
+// scenario/voice-cache, so a second run needs no network. DEMO_TTS=edge (default, the edge-tts command)
+// or sine (a test tone, for checking the mixing without a TTS). DEMO_VOICE picks the edge voice.
+const VOICE = Boolean(args.voice) && !args.dry;
+const TTS = process.env.DEMO_TTS || "edge";
+const VOICE_NAME = process.env.DEMO_VOICE || "ko-KR-SunHiNeural";
+const CACHE = join(process.cwd(), "voice-cache");
+const voices = [];
+const lines = [];
+const spoken = (text) => String(text).replace(/\([^)]*\)/g, "").replace(/[ㅠㅜㅎ~“”‘’"]/g, "").replace(/\s+/g, " ").trim();
+function seconds(file) {
+  const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
+  return Number.parseFloat(r.stdout) || 0;
+}
+function clip(text) {
+  const say = spoken(text);
+  if (!VOICE || !say) return null;
+  mkdirSync(CACHE, { recursive: true });
+  const file = join(CACHE, `${createHash("sha1").update(`${TTS}|${VOICE_NAME}|${say}`).digest("hex").slice(0, 16)}.mp3`);
+  if (!existsSync(file)) {
+    const r = TTS === "sine"
+      ? spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", `sine=frequency=440:duration=${Math.min(4, 0.12 * say.length).toFixed(2)}`, file])
+      : spawnSync("edge-tts", ["--voice", VOICE_NAME, "--rate=+8%", "--text", say, "--write-media", file], { encoding: "utf8" });
+    if (r.error || r.status !== 0 || !existsSync(file)) {
+      console.log(`목소리를 만들지 못했어요(${TTS}): ${say.slice(0, 30)} — ${r.error?.message || r.stderr || ""}`.slice(0, 200));
+      return null;
+    }
+  }
+  return { file, ms: Math.round(seconds(file) * 1000) };
+}
+
 async function caption(title, sub = "", hold = 2600) {
+  const voice = clip(title);
+  if (voice) hold = Math.max(hold, voice.ms + 500);
   const at = Date.now() - started;
+  if (voice) voices.push({ at, file: voice.file });
+  lines.push({ at, text: spoken(title) });
   await page.evaluate(([t, s]) => window.__caption?.(t, s), [title, sub]).catch(() => {});
   cues.push({ from: at, to: at + hold, text: sub ? `${title}\n${sub}` : title });
   await wait(hold);
@@ -152,6 +194,13 @@ async function film(name) {
   await page.evaluate(() => window.__caption?.("")).catch(() => {});
   await page.goto(`${BASE}/story?s=${name}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   await page.waitForSelector(`body[data-story-done="${name}"]`, { state: "attached", timeout: 90_000 });
+  const log = await page.evaluate(() => window.__storyLog || []).catch(() => []);
+  for (const beat of log) {
+    if (!beat.say) continue;
+    lines.push({ at: beat.at - started, text: spoken(beat.say) });
+    const voice = clip(beat.say);
+    if (voice) voices.push({ at: beat.at - started + 300, file: voice.file });
+  }
   await wait(300);
 }
 async function app(path = "/") {
@@ -301,18 +350,30 @@ writeFileSync(join(FRAMES, "list.txt"), list.join("\n") + "\n");
 // Frames start a moment after `started`; shift chapter and caption times by that gap.
 const lead = frames.length ? frames[0].at - started : 0;
 const ffmpeg = !frames.length ? { status: 1 } : spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "list.txt",
-  "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-crf", "20", join("..", "demo.mp4")],
+  "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-crf", "20", join("..", voices.length ? "demo-silent.mp4" : "demo.mp4")],
   { cwd: FRAMES, stdio: "inherit" });
-const made = frames.length > 0 && !ffmpeg.error && ffmpeg.status === 0;
+let made = frames.length > 0 && !ffmpeg.error && ffmpeg.status === 0;
+// Voice: each clip delayed to the moment its line appeared, all mixed into one track.
+if (made && voices.length) {
+  const graph = voices.map((v, i) => { const ms = Math.max(0, v.at - (frames[0].at - started)); return `[${i + 1}:a]adelay=${ms}|${ms}[v${i}]`; });
+  graph.push(`${voices.map((_, i) => `[v${i}]`).join("")}amix=inputs=${voices.length}:normalize=0:dropout_transition=0[voice]`);
+  writeFileSync(join(OUT, "voice-mix.txt"), graph.join(";\n"));
+  const mix = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "demo-silent.mp4", ...voices.flatMap((v) => ["-i", v.file]),
+    "-filter_complex_script", "voice-mix.txt", "-map", "0:v", "-map", "[voice]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "demo.mp4"],
+    { cwd: OUT, stdio: "inherit" });
+  made = !mix.error && mix.status === 0;
+}
 const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const srtTime = (ms) => { const d = new Date(Math.max(0, ms)); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")},${String(d.getUTCMilliseconds()).padStart(3, "0")}`; };
 writeFileSync(join(OUT, "chapters.txt"), scenes.map((s, i) => `${clock(i === 0 ? 0 : s.from - lead)} ${s.title}`).join("\n") + "\n");
+// What 똬니 says and when: read it aloud along the video to record your own voice instead.
+writeFileSync(join(OUT, "voice-lines.txt"), lines.filter((l) => l.text).map((l) => `${clock(l.at - lead)}  ${l.text}`).join("\n") + "\n");
 writeFileSync(join(OUT, "captions.srt"), cues.map((c, i) => `${i + 1}\n${srtTime(c.from - lead)} --> ${srtTime(c.to - lead)}\n${c.text}\n`).join("\n"));
 writeFileSync(join(OUT, "demo-report.md"), [
   `# 시연 녹화 ${STAMP}`, "", `대상: ${BASE} · 화면: ${PC ? "PC 1280×720" : "휴대폰 390×844"} · 별명: ${NICK}`, "",
   "| 장면 | 제목 | 시작 | 결과 |", "| --- | --- | --- | --- |",
   ...scenes.map((s) => `| ${s.id} | ${s.title} | ${clock(s.from)} | ${s.error ? "실패: " + s.error.replace(/\|/g, "/") : "완료"} |`),
-  "", made ? "파일: demo.mp4(영상), chapters.txt(YouTube 챕터), captions.srt(자막)"
+  "", made ? `파일: demo.mp4(영상${voices.length ? ", 목소리 포함" : ""}), chapters.txt(YouTube 챕터), captions.srt(자막), voice-lines.txt(대사·시간)`
     : "ffmpeg가 없어 영상은 만들지 않았어요. frames/ 폴더에서 docs/demo-video.md의 ffmpeg 명령을 실행하세요.", "",
 ].join("\n"));
 console.log(`\n영상: ${args.dry ? "녹화 안 함(--dry)" : made ? join(OUT, "demo.mp4") : "ffmpeg 없음 → frames/ 폴더 (docs/demo-video.md)"}\n챕터: ${join(OUT, "chapters.txt")}\n자막: ${join(OUT, "captions.srt")}`);

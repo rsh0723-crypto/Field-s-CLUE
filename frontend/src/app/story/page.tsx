@@ -83,8 +83,14 @@ function Film({ name }: { name: string }) {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     document.body.removeAttribute("data-story-done");
+    // The recorder reads when each line was said, to place its voice in the video.
+    const log: { at: number; say?: string }[] = [];
+    (window as unknown as { __storyLog: typeof log }).__storyLog = log;
     let at = 0;
-    const timers = beats.map((beat, i) => { const t = setTimeout(() => setIndex(i), at); at += beat.ms; return t; });
+    const timers = beats.map((beat, i) => {
+      const t = setTimeout(() => { setIndex(i); log.push({ at: Date.now(), say: beat.say }); }, at);
+      at += beat.ms; return t;
+    });
     timers.push(setTimeout(() => document.body.setAttribute("data-story-done", name), at));
     return () => timers.forEach(clearTimeout);
   }, [beats, name]);

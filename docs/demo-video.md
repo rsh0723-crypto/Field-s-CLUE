@@ -56,6 +56,7 @@ node demo.mjs
 ```
 
 - 녹화 없이 흐름만 확인: `node demo.mjs --dry`
+- 목소리까지 넣어 녹화: `node demo.mjs --voice` (아래 ‘목소리’)
 - 보면서 녹화: `node demo.mjs --headed`
 - 가로 PC 화면(1280×720): `node demo.mjs --pc`
 - ffmpeg 없이 녹화했다면 나중에 `out\demo-<시각>\frames`에서 이어 붙인다:
@@ -80,3 +81,13 @@ node demo.mjs
 | `DEMO_AI_DAILY_LIMIT` | 20 | 사이트 전체 하루 AI 호출 | 100 (최대 1000) |
 
 분당 3회 한도는 코드에 고정이라 바꾸지 않는다(녹화는 1회라 문제없음). 녹화가 끝나면 두 값을 지워 기본값으로 되돌린다. 관리자 계정은 방문자 한도는 받지 않지만 사이트 전체 한도는 같이 쓴다.
+
+## 자막과 목소리
+
+- **앱 장면 자막**: Noto Sans KR 굵은 글씨, 배경 상자 없이 투명하고 글자에 검은 테두리를 둘러 어느 화면 위에서도 읽힌다. 왼쪽에 노란 ‘똬니’ 이름표가 붙는다. 애니메이션(A) 장면은 말풍선과 화면 아래 설명 카드가 자막 역할을 한다.
+- **목소리(`--voice`)**: 똬니의 말(앱 장면 자막의 큰 줄, 애니메이션 말풍선)을 음성으로 만들어 `demo.mp4`에 넣는다. 작은 줄과 애니메이션 설명 카드는 읽지 않는다.
+  - 음성 엔진은 무료 `edge-tts`(Microsoft 온라인 음성)다. 한 번 설치: `py -m pip install edge-tts`
+  - 기본 목소리는 `ko-KR-SunHiNeural`이다. 바꾸려면 `$env:DEMO_VOICE="ko-KR-InJoonNeural"` 같이 지정한다. 목록: `edge-tts --list-voices | findstr ko-KR`
+  - 음성 길이에 맞춰 자막을 더 오래 띄운다. 만든 음성은 `scenario/voice-cache/`에 저장돼 다시 녹화할 때는 인터넷 없이 쓴다(git에 올라가지 않음).
+  - ㅠㅠ·~ 같은 글자와 괄호 안 내용은 읽지 않는다.
+- **직접 녹음하려면**: `--voice` 없이 녹화하면 `voice-lines.txt`에 대사와 나오는 시각이 정리된다. 영상 편집기에서 그 시각에 맞춰 녹음을 얹는다.
