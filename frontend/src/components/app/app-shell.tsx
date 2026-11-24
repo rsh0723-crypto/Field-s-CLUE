@@ -74,6 +74,9 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  // The story animation (/story) is a full-screen film for the guide video: no sign-in, no tabs.
+  const pathname = usePathname();
+  if (pathname?.startsWith("/story")) return <><CropDefs />{children}</>;
   return <DemoAccess><FarmProvider><ClueHost><Shell>{children}</Shell></ClueHost></FarmProvider></DemoAccess>;
 }
 

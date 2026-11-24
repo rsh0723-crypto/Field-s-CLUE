@@ -6,9 +6,10 @@
 //   node demo.mjs --headed        # watch while it records
 //   node demo.mjs --pc            # 1280×720 landscape instead of phone
 //   node demo.mjs --only=D01,D06  # selected scenes (each scene expects the ones before it)
+//   node demo.mjs --dry           # play everything without recording (check only)
 //
-// Writes to production like the rehearsal visitor: one visitor (synthetic nickname), one farm,
-// one record, one symptom case with a synthetic picture, about 2 AI calls. Shared demo data is only read.
+// Writes to production: one visitor (nickname 똬니 or a rehearsal name), one farm, two records, one
+// symptom case, one AI call. Shared demo data is only read. Story parts play /story (no sign-in).
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -26,9 +27,10 @@ const STAMP = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const OUT = join(process.cwd(), "out", `demo-${STAMP}`);
 mkdirSync(OUT, { recursive: true });
 
-const NICK = process.env.DEMO_NICK || `고추새싹${STAMP.slice(14, 19).replace(/-/g, "")}`;
+// Final recording: DEMO_NICK=똬니. Rehearsals: another nickname (each run adds a farm; 5 per farmer).
+const NICK = process.env.DEMO_NICK || `똬니연습${STAMP.slice(14, 19).replace(/-/g, "")}`;
 const PIN = process.env.DEMO_PIN || "2580";
-const FARM = "베란다 텃밭";
+const FARM = "똬니s 텃밭";
 // Rounded town-centre coordinates (not a real farm): only the 5 km forecast grid is shown.
 const LAT = "36.57", LON = "128.73";
 
@@ -36,6 +38,9 @@ const size = PC ? { width: 1280, height: 720 } : { width: 390, height: 844 };
 const browser = await chromium.launch({ headless: !args.headed, slowMo: 120 });
 const context = await browser.newContext({ viewport: size, deviceScaleFactor: PC ? 1 : 2, isMobile: !PC, hasTouch: !PC });
 
+await context.addInitScript(() => {
+  try { localStorage.setItem("fields-clue-look", JSON.stringify({ cap: "#c2412f", shirt: "#3b5fa0", overall: "#6b4a2f" })); } catch { /* ignore */ }
+});
 // Captions, a tap ripple, and no dev overlay — drawn in the page so they are in the video.
 await context.addInitScript(() => {
   const style = document.createElement("style");
@@ -45,6 +50,7 @@ await context.addInitScript(() => {
       background:rgba(31,51,36,.92);color:#fff;border-radius:16px;padding:12px 16px;font:600 16px/1.45 Pretendard,system-ui,sans-serif;
       box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .3s;opacity:0}
     #demo-cap small{display:block;font-weight:500;font-size:13px;opacity:.85;margin-top:2px}
+    #demo-cap .who{display:inline-block;margin-right:8px;padding:0 9px;border-radius:999px;background:#f4d35e;color:#1f3324;font-size:12px;font-weight:800}
     #demo-cap.on{opacity:1}
     .demo-tap{position:fixed;z-index:99998;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;
       background:rgba(244,211,94,.55);border:2px solid #f4d35e;pointer-events:none;animation:demo-tap .6s ease-out forwards}
@@ -56,7 +62,8 @@ await context.addInitScript(() => {
   window.__caption = (title, sub) => {
     const cap = document.getElementById("demo-cap"); if (!cap) return;
     cap.innerHTML = ""; if (!title) { cap.className = ""; return; }
-    cap.textContent = title;
+    const who = document.createElement("span"); who.className = "who"; who.textContent = "똬니";
+    cap.appendChild(who); cap.appendChild(document.createTextNode(title));
     if (sub) { const s = document.createElement("small"); s.textContent = sub; cap.appendChild(s); }
     cap.className = "on";
   };
@@ -78,7 +85,8 @@ mkdirSync(FRAMES, { recursive: true });
 const frames = [];
 const cdp = await context.newCDPSession(page);
 const SCALE = PC ? 1 : 2;
-let recording = true;
+// --dry plays every scene without taking frames (a quick check that the script still matches the app).
+let recording = !args.dry;
 const recorder = (async () => {
   while (recording) {
     const at = Date.now();
@@ -137,65 +145,63 @@ async function scene(id, title, run) {
   console.log(`${error ? "FAIL" : "OK  "} ${id} ${title}${error ? " — " + error : ""}`);
 }
 
-// A synthetic fruit picture (green background, one dark round spot) — never a real photo.
-async function syntheticPhoto() {
-  const p = await browser.newPage({ viewport: { width: 640, height: 480 } });
-  await p.setContent('<body style="margin:0;background:#3b7a3b"><div style="position:absolute;left:220px;top:120px;width:220px;height:260px;border-radius:50%;background:#c2412f"></div><div style="position:absolute;left:300px;top:220px;width:70px;height:70px;border-radius:50%;background:#5a1a10"></div></body>');
-  const path = join(OUT, "synthetic-fruit.png");
-  await p.screenshot({ path }); await p.close();
-  return path;
+// ---------------- the story ----------------
+// Animated parts come from the app's /story page (made with the app's own farm scene);
+// the app parts are real screens. 똬니 is a made-up character; captions are 똬니's words.
+async function film(name) {
+  await page.evaluate(() => window.__caption?.("")).catch(() => {});
+  await page.goto(`${BASE}/story?s=${name}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await page.waitForSelector(`body[data-story-done="${name}"]`, { state: "attached", timeout: 90_000 });
+  await wait(300);
+}
+async function app(path = "/") {
+  await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await page.waitForLoadState("networkidle").catch(() => {}); await wait(1200);
 }
 
-// ---------------- the story ----------------
-await scene("D01", "시작 · 첫 화면", async () => {
-  await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
+await scene("A1", "똬니의 텃밭 · 고추에 반점 · 밭의단서를 찾다", () => film("intro"));
+
+await scene("D01", "똬니로 들어가기", async () => {
+  await app("/");
   await page.getByLabel("별명").waitFor({ timeout: 120_000 });
-  await caption("밭의단서", "처음 농사짓는 사람을 위한 밭 기록 · 증상 단서", 3200);
-  await caption("별명과 숫자 4자리면 바로 시작해요", "실제 이름·연락처는 받지 않아요");
+  await caption("별명이랑 숫자 4자리면 바로 시작이네!", "실제 이름·연락처는 안 받아요");
   await type(page.getByLabel("별명"), NICK);
   await type(page.getByLabel("숫자 4자리"), PIN);
   await page.getByRole("button", { name: "들어가기" }).click();
   await nav().waitFor({ timeout: 60_000 }); await wait(1200);
 });
 
-await scene("D02", "Today · 오늘 처음 오셨나요?", async () => {
-  await caption(`${NICK} 농부님, 오늘은 무엇이 궁금하세요?`, "들어오면 항상 Today부터");
-  await show(page.getByText("오늘 처음 오셨나요?"));
+await scene("D02", "Today → 내 밭 꾸미기", async () => {
+  await caption("“오늘은 무엇이 궁금하세요?” 나를 반겨 주네", "일단 내 밭부터 꾸며 볼까?");
   await page.getByRole("link", { name: "내 밭 꾸미러 가기" }).click(); await wait(2200);
-});
-
-await scene("D03", "My Farm · 나와 밭 꾸미기", async () => {
-  await caption("먼저 나를 꾸며요", "모자·상의·멜빵바지 색");
-  for (const name of [/모자 고추 빨강/, /상의 단서 노랑/]) {
-    const part = String(name).includes("모자") ? "모자" : "상의";
-    await page.getByRole("group", { name: "꾸밀 부위" }).getByRole("button", { name: part }).click().catch(() => {});
-    await page.getByRole("button", { name }).click().catch(() => {}); await wait(700);
-  }
+  await caption("나랑 똑 닮은 캐릭터!", "모자·상의·멜빵바지 색도 바꿀 수 있어요", 2400);
   await page.getByRole("button", { name: "다음: 밭 꾸미기" }).click(); await wait(800);
   const panel = page.locator('section[aria-label="밭 꾸미기"]');
-  await caption("밭은 이름만 적으면 끝", "베란다·주말농장도 OK");
+  await caption("밭 이름은… 똬니s 텃밭!", "이름만 적으면 등록 끝");
   await type(panel.getByLabel("밭 이름"), FARM);
   await panel.getByRole("button", { name: "밭 등록하기" }).click(); await wait(3000);
-  await caption("심은 작물을 그려요", "고추 · 파 · 바질 · 양파");
+  await caption("고추, 파, 바질, 양파, 가지까지 알록달록!", "심은 자리를 손가락으로 그려요");
   const map = page.locator('svg[aria-label^="내 밭 구역 지도"]');
   const picker = page.getByRole("group", { name: "그릴 작물" });
-  for (const [i, crop] of ["고추", "파", "바질", "양파"].entries()) {
+  const crops = ["고추", "파", "바질", "양파", "가지"];
+  for (const [i, crop] of crops.entries()) {
     await picker.evaluate((el) => el.scrollIntoView({ block: "start" })); await wait(300);
     await picker.getByRole("button", { name: crop, exact: true }).click();
     await map.evaluate((el) => el.scrollIntoView({ block: "center" })); await wait(500);
     const box = await map.boundingBox();
     const tall = Math.min(box.height, size.height - 260) * 0.8;
-    const x = box.x + 6 + i * (box.width / 4), y = box.y + 6;
+    const w = box.width / crops.length;
+    const x = box.x + 4 + i * w, y = box.y + 6;
     await page.mouse.move(x, y); await page.mouse.down();
-    await page.mouse.move(x + box.width / 4 - 14, y + tall, { steps: 12 }); await page.mouse.up(); await wait(500);
+    await page.mouse.move(x + w - 10, y + tall, { steps: 12 }); await page.mouse.up(); await wait(500);
   }
   await page.getByRole("button", { name: "구역 저장" }).click(); await wait(1500);
 });
 
-await scene("D04", "My Farm · 밭 위치(예보 격자)", async () => {
+await scene("D03", "밭 위치(예보 격자)", async () => {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" })); await wait(800);
   await page.getByRole("button", { name: "밭 정보 · 위치 · 토양" }).click(); await wait(1200);
-  await caption("밭 위치는 5 km 예보 격자로만 써요", "날씨를 함께 기록하려고 받아요");
+  await caption("날씨도 같이 남기려면 위치를 넣어 둬야지", "정확한 위치 대신 5 km 예보 격자로만 써요");
   const manual = page.locator("details", { hasText: "좌표 직접 입력" }).first();
   await show(manual, 500);
   await manual.locator("summary").click();
@@ -204,97 +210,80 @@ await scene("D04", "My Farm · 밭 위치(예보 격자)", async () => {
   await manual.getByRole("button", { name: "밭 위치 저장" }).click(); await wait(2500);
 });
 
-await scene("D05", "My Farm · 물 주기·수확하기", async () => {
+await scene("D04", "어, 이런 것도 있네! · 수확·물 주기", async () => {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" })); await wait(800);
-  await caption("내 밭을 걸어 다니는 농부", "옆에 있는 작물을 수확해요(놀이, 기록 아님)");
+  await caption("어? 이런 것도 있네!", "내가 내 밭을 걸어 다녀요");
   await page.getByRole("button", { name: "수확하기" }).click(); await wait(2400);
+  await caption("옆에 있는 작물을 수확하네 ㅎㅎ", "놀이예요 · 기록으로 남지 않아요", 1200);
   await page.getByRole("button", { name: "물 주기" }).click(); await wait(2400);
 });
 
-await scene("D06", "Record · 오늘 한 일 한 줄", async () => {
-  await tab("Record");
-  await caption("오늘 한 일은 그림을 골라 한 줄로", "저장하면 O(했어요)");
-  await page.getByRole("button", { name: /물주기/ }).first().click();
-  await type(page.locator("textarea[name=notes]"), "고추 모종에 물 줬어요");
-  await page.getByRole("button", { name: /기록 저장/ }).click(); await wait(1500);
-  await show(page.getByText("지난 기록"), 1800);
-});
-
-await scene("D07", "Clue · 궁금한 점 묻기", async () => {
+await scene("D05", "Clue · 고추 반점 물어보기", async () => {
   await tab("Clue");
-  await caption("Clue는 식물 의사예요", "공식 자료에서 근거를 찾아 답해요");
-  await type(page.locator("#clue-input"), "탄저병은 비가 오면 왜 번지나요?");
-  await page.getByRole("button", { name: "보내기" }).click(); await idle();
-  await show(chat().locator('div[class*="bot"]').last(), 2500);
-});
-
-await scene("D08", "Clue · 사진과 증상 → 탄저병 의심", async () => {
-  await caption("사진과 본 모습을 말하면", "보이는 단서를 골라 주고, 내가 확인해요");
-  await chat().locator("input[type=file]").nth(1).setInputFiles(await syntheticPhoto());
-  await chat().getByText(/사진을 받았어요/).waitFor({ timeout: 20_000 }).catch(() => {});
-  await type(page.locator("#clue-input"), "열매에 움푹 들어간 둥근 반점이 생겼어요");
+  await caption("이제 진짜 고민을 물어봐야지", "Clue는 식물 의사예요");
+  await type(page.locator("#clue-input"), "제가 키우던 고추에 움푹 들어간 반점이 생겼어요. 도와주세요 ㅠㅠ");
   await page.getByRole("button", { name: "보내기" }).click(); await idle();
   const sug = chat().locator('div[class*="bot"]').last();
-  await show(sug, 1500);
+  await show(sug, 800);
+  await caption("보이는 모습을 골라 주네", "본 것과 맞는지 내가 확인해요");
   const spot = sug.locator("li").filter({ hasText: "움푹 들어간 원형 반점" }).last();
   await spot.getByRole("button", { name: "있음", exact: true }).click().catch(() => {});
   await chat().getByRole("button", { name: "결과 보기" }).last().click(); await idle();
-  const result = chat().locator('div[class*="bot"]').last();
-  await show(result.getByText("탄저병 의심"), 500);
-  await caption("규칙이 정한 ‘탄저병 의심’", "확진이 아니에요 · 확인한 단서가 근거");
-  await show(result.getByText("왜 생겼을까요?"), 400);
-  await caption("왜 생겼는지 세 칸으로", "균 · 비바람 · 시기 (공식 원문 요약)");
+  await caption("탄저병 ‘의심’이래… 확진은 아니구나", "내가 확인한 단서가 근거예요");
 });
 
-await scene("D09", "Clue · 관리 방법과 등록 약제", async () => {
+await scene("D06", "아하! 원인 → 기록 → 관리·약제", async () => {
   const result = chat().locator('div[class*="bot"]').last();
+  await show(result.getByText("왜 생겼을까요?"), 400);
+  await caption("아하, 비바람에 균이 퍼져서 생기는구나!", "따뜻하고 비 많은 7~9월에 많대요");
+  const keep = chat().getByRole("button", { name: "기록하고, 비슷한 날씨 오면 알림 받기" }).last();
+  await show(keep, 400);
+  await caption("다음에 또 생길 수 있으니 기록해 둬야지", "그날 비·기온·습도 예보도 함께 남아요");
+  await keep.click();
+  await chat().getByText("Record에서 보기").last().waitFor({ timeout: 30_000 }).catch(() => {});
+  await show(chat().getByText("기록했어요").last(), 1500);
   await show(result.getByText("이렇게 관리해요"), 400);
-  await caption("이렇게 관리해요", "검토된 관리 방법을 그림 카드로");
+  await caption("이렇게 관리하면 되는구나", "검토된 관리 방법");
   const cards = result.locator("[data-family]");
   await show(cards.first(), 400);
-  await caption("등록 약제는 많이 등록된 계통 5개부터", "추천이 아니라 등록 수 순 · 라벨 확인");
+  await caption("약은 등록된 것 중에서, 많이 등록된 계통부터 보자", "추천이 아니라 등록 수 순이에요");
   await cards.first().click(); await wait(1500);
   await show(result.getByText("번갈아 써요"), 500);
-  await caption("같은 계통만 쓰지 말고 번갈아", "쓰기 전에 제품 라벨 확인");
-  const other = result.locator("summary", { hasText: "어떻게 달라요" }).last();
-  await show(other, 300); await other.click(); await wait(800);
-  await caption("헷갈리는 역병은?", "관리 방법과 모습을 그림으로");
-  await show(result.getByText(/이런 모습이에요/), 2000);
+  await caption("같은 계통만 쓰지 말고 번갈아! 라벨도 꼭 확인", "이걸 먼저 하고 방제하러 가야지");
 });
 
-await scene("D10", "Clue · 기록하고 같은 날씨 알림 받기", async () => {
-  const button = chat().getByRole("button", { name: "기록하고, 비슷한 날씨 오면 알림 받기" }).last();
-  await show(button, 400);
-  await caption("기록하면 그날 날씨도 함께", "비 · 기온 · 습도 3일 예보를 남겨요");
-  await button.click();
-  await chat().getByText("Record에서 보기").last().waitFor({ timeout: 30_000 }).catch(() => {});
-  await show(chat().getByText("기록했어요").last(), 2200);
+await scene("A2", "방제하기", () => film("spray"));
+
+await scene("D07", "Record 확인 · 물 준 것도 기록", async () => {
+  await app("/record");
+  await caption("기록이 잘 남았나 볼까?", "증상 기록과 그날 날씨");
+  await show(page.getByText("증상 기록").first(), 2200);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" })); await wait(600);
+  await caption("아참, 오늘 다른 작물에 물도 줬지!", "그림을 골라 한 줄로");
+  await page.getByRole("button", { name: /물주기/ }).first().click();
+  await type(page.locator("textarea[name=notes]"), "바질이랑 파에 물 줬어요");
+  await page.getByRole("button", { name: /기록 저장/ }).click(); await wait(1500);
+  await show(page.getByText("지난 기록"), 600);
+  await caption("오늘 하루 끝!", "O는 ‘했어요’", 2800);
 });
 
-await scene("D11", "My Farm · 비슷한 날씨 비교 → Inbox", async () => {
-  await tab("My Farm");
+await scene("A3", "고추가 다시 건강해지고 · 1년 뒤", () => film("recover"));
+
+await scene("D08", "1년 뒤 · 비슷한 날씨 알림", async () => {
+  await app("/farm");
   await page.getByRole("button", { name: "알림 설정" }).click(); await wait(1000);
   const check = page.getByRole("button", { name: "지금 비교하기" });
   await show(check, 400);
-  await caption("앞으로 3일 예보를 내 기록 날씨와 비교", "비슷하면 알림함으로 · 공식 예측 아님");
+  await caption("(1년 뒤를 가정한 장면) 다가오는 3일 예보를 내 기록 날씨와 비교해요", "시연에서는 오늘 예보로 비교 · 공식 예측 아님", 3200);
   await check.click(); await wait(3500);
-  await tab("Inbox"); await wait(1200);
-  await caption("내 기록에서 찾은 단서가 알림으로", "다음 계절을 미리 챙겨요", 3200);
+  await tab("Inbox"); await wait(1000);
+  const alert = page.getByText(/비슷한 날씨|작년|증상 기록/).first();
+  await show(alert, 400);
+  await caption("띠링! 작년 그 증상 때랑 비슷한 날씨래", "미리 챙기라고 알려 줘요", 3000);
+  await alert.click().catch(() => {}); await wait(2000);
 });
 
-await scene("D12", "다시 들어오기 · 홈 화면 앱", async () => {
-  await tab("My Farm");
-  const out = page.getByRole("button", { name: "로그아웃" });
-  await show(out, 300);
-  await out.click(); await page.getByLabel("별명").waitFor({ timeout: 30_000 }); await wait(800);
-  await caption("같은 별명 · 숫자로 다시 들어오면", "내 밭과 기록이 그대로");
-  await type(page.getByLabel("별명"), NICK);
-  await type(page.getByLabel("숫자 4자리"), PIN);
-  await page.getByRole("button", { name: "들어가기" }).click();
-  await nav().waitFor({ timeout: 60_000 }); await wait(1500);
-  await tab("Record"); await wait(1500);
-  await caption("밭의단서", "내 밭의 기록에서 찾는 다음 계절의 단서", 3500);
-});
+await scene("A4", "미리 대처 · 올해는 무사히", () => film("prevent"));
 
 await page.evaluate(() => window.__caption?.("")).catch(() => {});
 await wait(800);
@@ -311,10 +300,10 @@ if (frames.length) list.push(`file '${frames.at(-1).name}'`);
 writeFileSync(join(FRAMES, "list.txt"), list.join("\n") + "\n");
 // Frames start a moment after `started`; shift chapter and caption times by that gap.
 const lead = frames.length ? frames[0].at - started : 0;
-const ffmpeg = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "list.txt",
+const ffmpeg = !frames.length ? { status: 1 } : spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "list.txt",
   "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-crf", "20", join("..", "demo.mp4")],
   { cwd: FRAMES, stdio: "inherit" });
-const made = !ffmpeg.error && ffmpeg.status === 0;
+const made = frames.length > 0 && !ffmpeg.error && ffmpeg.status === 0;
 const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const srtTime = (ms) => { const d = new Date(Math.max(0, ms)); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")},${String(d.getUTCMilliseconds()).padStart(3, "0")}`; };
 writeFileSync(join(OUT, "chapters.txt"), scenes.map((s, i) => `${clock(i === 0 ? 0 : s.from - lead)} ${s.title}`).join("\n") + "\n");
@@ -326,5 +315,5 @@ writeFileSync(join(OUT, "demo-report.md"), [
   "", made ? "파일: demo.mp4(영상), chapters.txt(YouTube 챕터), captions.srt(자막)"
     : "ffmpeg가 없어 영상은 만들지 않았어요. frames/ 폴더에서 docs/demo-video.md의 ffmpeg 명령을 실행하세요.", "",
 ].join("\n"));
-console.log(`\n영상: ${made ? join(OUT, "demo.mp4") : "ffmpeg 없음 → frames/ 폴더 (docs/demo-video.md)"}\n챕터: ${join(OUT, "chapters.txt")}\n자막: ${join(OUT, "captions.srt")}`);
+console.log(`\n영상: ${args.dry ? "녹화 안 함(--dry)" : made ? join(OUT, "demo.mp4") : "ffmpeg 없음 → frames/ 폴더 (docs/demo-video.md)"}\n챕터: ${join(OUT, "chapters.txt")}\n자막: ${join(OUT, "captions.srt")}`);
 process.exitCode = scenes.some((s) => s.error) ? 1 : 0;
