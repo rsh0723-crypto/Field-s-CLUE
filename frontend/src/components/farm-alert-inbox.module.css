@@ -20,3 +20,21 @@
 .body p { margin: 6px 0; }
 .source { color: var(--muted); font-size: 14px; }
 .more { display: inline-block; margin-top: 10px; font-weight: 700; color: var(--leaf); }
+.compare { display: grid; gap: 12px; }
+.compare p { margin: 0; }
+.compareTitle { font-size: 16px; line-height: 1.35; }
+.compareSub { font-size: 13px; color: var(--leaf); font-weight: 700; }
+.compareRow { display: grid; gap: 6px; }
+.compareHead { display: flex; justify-content: space-between; font-size: 13px; }
+.compareHead span { color: var(--leaf); font-weight: 700; }
+.bars { display: grid; grid-template-columns: 44px minmax(0, 1fr) 56px; gap: 6px 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.bars > :nth-child(3n) { text-align: right; font-variant-numeric: tabular-nums; }
+.bars b { color: var(--ink); }
+.track { display: block; height: 10px; border-radius: 5px; background: #eceef1; overflow: hidden; }
+.fill { display: block; height: 10px; border-radius: 5px; }
+.barRain { background: var(--info); }
+.barTemp { background: var(--later-line); }
+.barHum { background: var(--unsure); }
+.faded { opacity: .45; }
+.compareNote { font-size: 11px; color: var(--muted); }
+.compareLink { justify-self: start; font-weight: 700; color: var(--leaf); }

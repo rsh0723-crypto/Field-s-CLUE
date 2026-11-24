@@ -8,7 +8,7 @@ export type WeatherPattern = {
   from: string; to: string; hours: number; rain_hours: number; mean_temp: number; max_temp: number;
   mean_humidity: number; max_humidity: number; source: string;
 };
-export type Cause = { steps: { title: string; text: string; sources: { locator: string; text: string }[] }[]; weather_note: string };
+export type Cause = { steps: { title: string; short: string; text: string; sources: { locator: string; text: string }[] }[]; weather_note: string };
 export type Judgment =
   | { status: "suspected"; id: string; label: string; title: string; basis: string[]; note: string; more: string; cause?: Cause | null }
   | { status: "held"; reason: string };

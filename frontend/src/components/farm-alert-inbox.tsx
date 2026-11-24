@@ -66,7 +66,41 @@ function detail(alert: FarmAlert) {
     if (payload.status === "passed") return <p>예보 시간이 지났어요.</p>;
     return range ? <p>강우 예보 시간 {range}</p> : null;
   }
+  if (payload.kind === "weather_pattern") return <PatternDetail payload={payload} />;
   return <p>{typeof payload.message === "string" ? payload.message : "이 밭에 저장한 사례 기록을 확인해 주세요."}</p>;
+}
+
+type Pattern = { rain_hours: number; mean_temp: number; mean_humidity: number };
+const isPattern = (value: unknown): value is Pattern => !!value && typeof value === "object"
+  && ["rain_hours", "mean_temp", "mean_humidity"].every((key) => typeof (value as Record<string, unknown>)[key] === "number");
+
+/** Design C: the recorded weather and the coming 3 days as paired bars, row by row. */
+function PatternDetail({ payload }: { payload: FarmAlert["payload"] }) {
+  const then = payload.recorded, next = payload.forecast;
+  if (!isPattern(then) || !isPattern(next)) return <p>{String(payload.message ?? "")}</p>;
+  const rules = (payload.rules ?? {}) as { temp_diff?: number; humidity_diff?: number };
+  const recorded = typeof payload.recorded_at === "string" ? new Date(payload.recorded_at) : null;
+  const when = recorded ? recorded.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" }) : "지난";
+  const name = typeof payload.suspected === "string" ? `${payload.suspected} 의심` : "증상";
+  const rows = [
+    ...(then.rain_hours > 0 ? [{ label: "비", unit: "시간", a: then.rain_hours, b: next.rain_hours, max: Math.max(24, then.rain_hours, next.rain_hours), tone: styles.barRain, rule: "그때의 절반 이상" }] : []),
+    { label: "평균 기온", unit: "℃", a: then.mean_temp, b: next.mean_temp, max: 40, tone: styles.barTemp, rule: `±${rules.temp_diff ?? 3}℃` },
+    { label: "평균 습도", unit: "%", a: then.mean_humidity, b: next.mean_humidity, max: 100, tone: styles.barHum, rule: `±${rules.humidity_diff ?? 10}%` },
+  ];
+  const width = (value: number, max: number) => `${Math.max(4, Math.min(100, (value / max) * 100))}%`;
+  return <div className={styles.compare}>
+    <p className={styles.compareTitle}><b>{when} {name} 때와 비슷한 날씨가 와요</b></p>
+    <p className={styles.compareSub}>앞으로 3일 예보 · {rows.length}개 중 {rows.length}개 비슷</p>
+    {rows.map((row) => <div key={row.label} className={styles.compareRow}>
+      <div className={styles.compareHead}><b>{row.label}</b><span>비슷해요 ({row.rule})</span></div>
+      <div className={styles.bars}>
+        <span>그때</span><span className={styles.track}><span className={`${styles.fill} ${row.tone} ${styles.faded}`} style={{ width: width(row.a, row.max) }} /></span><span>{row.a}{row.unit}</span>
+        <span>앞으로</span><span className={styles.track}><span className={`${styles.fill} ${row.tone}`} style={{ width: width(row.b, row.max) }} /></span><b>{row.b}{row.unit}</b>
+      </div>
+    </div>)}
+    <p className={styles.compareNote}>기상청 단기예보 기준 · 비슷함 기준은 검증 전 설정값 · 공식 예측 아님. 대처할지는 직접 정해요.</p>
+    <a className={styles.compareLink} href="/record">그때 기록 보기</a>
+  </div>;
 }
 
 function summary(alert: FarmAlert): string {
@@ -81,6 +115,7 @@ function summary(alert: FarmAlert): string {
     const start = formatTime(payload.start_at);
     return start ? `${start}부터 비 예보` : "비 예보 전후 점검";
   }
+  if (payload.kind === "weather_pattern") return "지난 기록과 비슷한 날씨가 와요";
   return typeof payload.message === "string" ? payload.message.slice(0, 40) : "우리 밭 사례 기록 알림";
 }
 

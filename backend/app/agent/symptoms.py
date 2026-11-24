@@ -211,27 +211,28 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
 # loaded official passage it summarizes; a step whose passage is not loaded is left out.
 CAUSES = {
     "탄저병": [
-        ("균이 숨어 있어요",
+        ("균이 숨어 있어요", "병든 종자·부위",
          "병든 종자나 지난해 병든 고추·부위에 남은 균이 겨울을 나고 시작점이 돼요.",
          ["SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 1"]),
-        ("비·바람에 퍼져요",
+        ("비·바람에 퍼져요", "장마철 비·바람",
          "장마철 비와 바람에 포자가 튀어 옆 열매로 옮겨 가요. 하우스보다 노지에서 더 심해요.",
          ["SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 3",
           "SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 2"]),
-        ("이럴 때 많이 생겨요", "따뜻하고 비가 많은 7~9월, 특히 수확기에 많이 생겨요.",
+        ("이럴 때 많이 생겨요", "따뜻하고 비 많은 7~9월",
+         "따뜻하고 비가 많은 7~9월, 특히 수확기에 많이 생겨요.",
          ["D4 정렬번호 48 · 탄저병 · 등록일자 2014-05-26 · 특징",
           "SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 4"]),
     ],
     "역병": [
-        ("흙 속에 균이 있어요",
+        ("흙 속에 균이 있어요", "병든 포기·흙",
          "병든 포기에 남은 균이 겨울을 나고, 대부분 흙에서 옮아와요.",
          ["NCPMS 병해충 상세(웹) D00000198 · 발생환경 · 문단 1"]),
-        ("물이 고이면 번져요",
+        ("물이 고이면 번져요", "과습·물 빠짐 불량",
          "흙이 오래 축축하거나 물 빠짐이 나쁘고 물에 잠기면 심해져요. "
          "같은 밭에 이어 지으면 더 많아요.",
          ["NCPMS 병해충 상세(웹) D00000198 · 발생환경 · 문단 1",
           "D4 정렬번호 14 · 역병 · 등록일자 2014-07-15 · 특징"]),
-        ("장마철에 많아요",
+        ("장마철에 많아요", "6~9월 장마철",
          "노지에서는 6월 초순부터 생기고 장마철에 퍼져 8~9월에 가장 심해요.",
          ["NCPMS 병해충 상세(웹) D00000198 · 발생환경 · 문단 1"]),
     ],
@@ -244,13 +245,13 @@ WEATHER_NOTE = (
 
 def cause_steps(session: Session, label: str) -> dict | None:
     steps = []
-    for title, text, locators in CAUSES.get(label, []):
+    for title, short, text, locators in CAUSES.get(label, []):
         found = session.execute(
             select(passages.c.locator, passages.c.text).where(passages.c.locator.in_(locators))
         ).all()
         found = sorted(found, key=lambda row: locators.index(row.locator))
         if found:
-            steps.append({"title": title, "text": text,
+            steps.append({"title": title, "short": short, "text": text,
                           "sources": [{"locator": row.locator, "text": row.text} for row in found]})
     return {"steps": steps, "weather_note": WEATHER_NOTE} if steps else None
 
