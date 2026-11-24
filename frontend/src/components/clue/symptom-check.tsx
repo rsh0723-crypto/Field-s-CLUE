@@ -25,7 +25,6 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
     return initial;
   });
   const [result, setResult] = useState<Assessment | null>(null);
-  const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [uploadId] = useState(() => crypto.randomUUID());
@@ -44,7 +43,7 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
       const observations = Object.entries(states).filter(([, state]) => state !== "unknown")
         .map(([clue_id, state]) => ({ clue_id, state }));
       setResult(save
-        ? await api<Assessment>(`/farms/${farmId}/symptoms`, { method: "POST", body: JSON.stringify({ text, observations, keep_record: keep }) })
+        ? await api<Assessment>(`/farms/${farmId}/symptoms`, { method: "POST", body: JSON.stringify({ text, observations, keep_record: true }) })
         : await api<Assessment>(`/farms/${farmId}/symptoms/assess?obs=${encodeURIComponent(obsParam(states))}`));
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
@@ -76,10 +75,11 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
     {error && <p className={styles.unknown} role="alert">{error}</p>}
     {result && <SymptomResult result={result} farmId={farmId} />}
     {result && !result.saved && canWrite && <div className={styles.saveRow}>
-      <label><input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} /> 기록(Record)으로도 남기기</label>
-      <button type="button" disabled={busy} onClick={() => void run(true)}>이 확인 저장</button>
+      <b>이 내용을 기록할까요?</b>
+      <span className={styles.meta}>관측한 단서와 오늘 예보 요약을 사례로, 증상 문장을 Record에 남겨요.</span>
+      <button type="button" disabled={busy} onClick={() => void run(true)}>기록하기</button>
     </div>}
-    {result && !canWrite && <p className={styles.meta}>체험 계정은 저장하지 않아요. ‘내 밭 만들어 체험하기’로 내 밭을 만들면 저장할 수 있어요.</p>}
+    {result && !canWrite && <p className={styles.meta}>공용 예시 밭에는 기록하지 않아요. My Farm에서 내 밭을 만들면 기록할 수 있어요.</p>}
     {result?.saved && <div className={styles.fact}>
       <span className={styles.label}>저장했어요</span>
       관측 {result.saved.saved_observations}개와 오늘 저장된 예보 요약을 사례로 남겼어요.
