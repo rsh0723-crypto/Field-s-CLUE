@@ -8,6 +8,7 @@ import { FarmProvider, useFarms } from "@/components/app/farm-context";
 import { LogoMark } from "@/components/brand/logo";
 import { CropDefs } from "@/components/farm/crops";
 import { ClueChat } from "@/components/clue/clue-chat";
+import { FarmSetup } from "@/components/farm/farm-setup";
 import { DemoAccess, useDemoAccount } from "@/components/demo-access";
 import styles from "./app-shell.module.css";
 
@@ -60,10 +61,14 @@ function TabBar() {
 }
 
 function Shell({ children }: { children: ReactNode }) {
+  const { role, nickname } = useDemoAccount();
+  const { farms, selected, loading } = useFarms();
+  const owned = farms.filter((farm) => farm.shared === false && farm.editable);
+  const choose = role === "visitor" && !loading && !selected && owned.length > 1;
   return <div className={styles.shell}>
     <CropDefs />
     <TopBar />
-    <main className={styles.main}>{children}</main>
+    <main className={styles.main}>{choose ? <FarmChooser name={nickname} /> : children}</main>
     <TabBar />
   </div>;
 }
@@ -110,4 +115,21 @@ export function NeedFarm({ children }: { children: (farmId: string, farmName: st
     <Link href="/farm" className={styles.linkButton}>My Farm에서 밭 {farms.length ? "보기" : "등록하기"}</Link>
   </div>;
   return <>{children(farm.id, farm.name)}</>;
+}
+
+/** A returning farmer with several farms picks where to go first. */
+function FarmChooser({ name }: { name: string | null }) {
+  const { farms, fixture, selectFarm } = useFarms();
+  const owned = farms.filter((farm) => farm.shared === false && farm.editable);
+  return <section className={styles.chooser} aria-labelledby="chooser-title">
+    <h1 id="chooser-title" className={styles.chooserTitle}>{name ? `${name} 농부님, ` : ""}어느 밭으로 갈까요?</h1>
+    <ul className={styles.chooserList}>{owned.map((farm) => <li key={farm.id}>
+      <button type="button" className={styles.chooserCard} onClick={() => selectFarm(farm.id)}>
+        <b>{farm.name}</b>
+        <span>{farm.crop} · {farm.planted_on} 정식{farm.repeat_cropping ? " · 연작" : ""}</span>
+      </button>
+    </li>)}</ul>
+    {fixture && <button type="button" className={styles.chooserLink} onClick={() => selectFarm(fixture.farm_id)}>공용 예시 밭 둘러보기</button>}
+    <details className={styles.chooserAdd}><summary>새 밭 추가하기</summary><FarmSetup formOnly /></details>
+  </section>;
 }

@@ -34,7 +34,7 @@ export function DemoAccountPanel() {
   return <div className="demo-account">
     <p><strong>{account.role === "admin" ? "관리자" : account.role === "visitor" ? `${account.nickname ?? "방문자"} 농부님` : "둘러보기 · 읽기 전용"}</strong>으로 접속했어요.</p>
     {account.role === "reviewer" && <p className="hint">공용 예시 밭의 기록·점검·근거를 둘러볼 수 있어요. 수정은 관리자만 할 수 있어요.</p>}
-    {account.role === "visitor" && <p className="hint">내가 만든 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 예시 밭은 둘러보기만 할 수 있어요. 로그아웃하거나 시간이 지나면 이 체험 밭에 다시 들어올 수 없어요.</p>}
+    {account.role === "visitor" && <p className="hint">내가 만든 밭에서는 기록·사진·질문을 저장할 수 있어요. 공용 예시 밭은 둘러보기만 할 수 있어요. 로그아웃해도 같은 별명과 숫자 4자리로 다시 들어오면 내 밭이 그대로 있어요.</p>}
     <button type="button" disabled={account.busy} onClick={account.logout}>로그아웃</button>
   </div>;
 }
@@ -103,10 +103,12 @@ export function DemoAccess({ children }: { children: ReactNode }) {
 
   async function visit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nickname = String(new FormData(event.currentTarget).get("nickname") || "").trim();
+    const form = new FormData(event.currentTarget);
+    const nickname = String(form.get("nickname") || "").trim();
+    const pin = String(form.get("pin") || "").trim();
     setBusy(true); setError("");
     try {
-      const result = await api<Login>("/auth/visit", { method: "POST", body: JSON.stringify({ nickname }) });
+      const result = await api<Login>("/auth/visit", { method: "POST", body: JSON.stringify({ nickname, pin }) });
       setDemoToken(result.access_token);
       setSession((value) => value ? { ...value, role: result.role, expires_at: result.expires_at, nickname: result.nickname } : null);
     } catch (error) { setError((error as Error).message); }
@@ -172,10 +174,12 @@ export function DemoAccess({ children }: { children: ReactNode }) {
       {error && <p role="alert">{error}</p>}
       {!session.configured ? <p>로그인을 준비 중이에요. 잠시 후 다시 열어 주세요.</p> : <>
         {session.visitor_enabled ? <form onSubmit={visit} className="visit-form">
-          <fieldset disabled={busy}><legend>내 밭 만들어 체험하기</legend>
-            <p className="hint">별명만 정하면 바로 시작해요. 실제 이름이나 연락처는 쓰지 마세요.</p>
-            <label>별명<input name="nickname" required maxLength={24} placeholder="예: 고추농부" /></label>
-            <button type="submit">{busy ? "접속 중" : "내 밭 만들어 시작하기"}</button>
+          <fieldset disabled={busy}><legend>내 밭으로 들어가기</legend>
+            <p className="hint">처음이면 이 별명과 숫자로 등록돼요. 다음에 같은 별명과 숫자로 들어오면 내 밭과 기록이 그대로 있어요. 실제 이름이나 연락처는 쓰지 마세요.</p>
+            <label>별명<input name="nickname" required maxLength={24} placeholder="예: 고추농부" autoComplete="username" /></label>
+            <label>숫자 4자리<input name="pin" type="password" inputMode="numeric" required minLength={4} maxLength={4}
+              pattern="[0-9]{4}" placeholder="예: 1234" autoComplete="current-password" title="숫자 4자리" /></label>
+            <button type="submit">{busy ? "들어가는 중" : "들어가기"}</button>
           </fieldset>
         </form> : session.public_review_enabled ? <button type="button" disabled={busy} onClick={() => void review()}>
           {busy ? "접속 중" : "둘러보기"}

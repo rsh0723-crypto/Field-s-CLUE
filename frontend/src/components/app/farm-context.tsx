@@ -73,9 +73,11 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       setFarms(next); setFixture(demo.value); setFixtureError(demo.error); setError("");
       const previous = remembered();
       const pinned = demo.value && next.some((farm) => farm.id === demo.value?.farm_id) ? demo.value.farm_id : "";
-      const own = next.find((farm) => farm.shared === false && farm.editable);
+      const owned = next.filter((farm) => farm.shared === false && farm.editable);
+      // A farmer with several farms picks one first (FarmChooser); with one, it opens directly.
       const initial = next.some((farm) => farm.id === previous) ? previous
-        : role === "visitor" && own ? own.id
+        : role === "visitor" && owned.length > 1 ? ""
+        : role === "visitor" && owned.length === 1 ? owned[0].id
           : pinned ? pinned
             : next.length === 1 ? next[0].id : "";
       setSelected(initial); remember(initial);

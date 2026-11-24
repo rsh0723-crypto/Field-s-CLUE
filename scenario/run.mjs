@@ -124,7 +124,7 @@ const pcPage = await pc.newPage(); watch(pcPage, "pc-visitor-shared");
 await step("S01", "첫 로딩 시간(PC, 새 창)", "2·첫 로딩", pcPage, async (check) => {
   const t0 = Date.now();
   await pcPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await pcPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).waitFor({ timeout: 120_000 });
+  await pcPage.getByRole("button", { name: "들어가기" }).waitFor({ timeout: 120_000 });
   const ms = Date.now() - t0;
   check("로그인 화면 표시까지 30초 이내", ms < 30_000, "< 30000 ms", `${ms} ms`);
   return `로그인 화면까지 ${ms} ms`;
@@ -134,7 +134,8 @@ await step("S02", "방문자 입장(PC, 내 밭 없이 공용 예시 밭 보기)
   if (!pcPage.url().startsWith(BASE)) await pcPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
   check("읽기 전용 입장 버튼 없음", await pcPage.getByRole("button", { name: "읽기 전용으로 체험하기" }).count() === 0, "없음", "");
   await pcPage.getByLabel("별명").fill(`PC${STAMP.slice(11, 19).replace(/-/g, "")}`);
-  await pcPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
+  await pcPage.getByLabel("숫자 4자리").fill("2468");
+  await pcPage.getByRole("button", { name: "들어가기" }).click();
   await pcPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
   const opts = await farmOptions(pcPage);
   check("밭 선택에 공용 밭이 있음", opts.length > 0, "1개 이상", opts.join(" | "));
@@ -251,7 +252,8 @@ const photo = await photoFile(browser);
 await step("S12", "방문자 입장·내 밭 만들기(휴대폰 폭)", "2·방문자", vPage, async (check) => {
   await vPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
   await vPage.getByLabel("별명").fill(NICK);
-  await vPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
+  await vPage.getByLabel("숫자 4자리").fill("2468");
+  await vPage.getByRole("button", { name: "들어가기" }).click();
   await vPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
   const hint = vPage.getByText("오늘 처음 오셨나요?");
   await hint.waitFor({ timeout: 30_000 }).catch(() => {});
@@ -369,12 +371,35 @@ await step("S19", "휴대폰 폭 각 탭 가로 스크롤 없음", "3·가로 �
   }
 });
 
+await step("S22", "같은 별명·숫자로 다시 들어오면 내 밭 그대로, 틀린 숫자는 거절", "2·재입장", null, async (check) => {
+  const again = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await again.addInitScript(HIDE_DEV);
+  const p = await again.newPage(); watch(p, "phone-visitor-again");
+  await p.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await p.getByLabel("별명").fill(NICK);
+  await p.getByLabel("숫자 4자리").fill("0000");
+  await p.getByRole("button", { name: "들어가기" }).click();
+  // Next's empty route announcer is also role="alert"; read the one with our message.
+  const alert = p.getByRole("alert").filter({ hasText: /숫자/ }).first();
+  await alert.waitFor({ timeout: 30_000 }).catch(() => {});
+  const refused = await alert.innerText().catch(() => "");
+  check("틀린 숫자 거절", refused.includes("숫자 4자리"), "처음 정한 숫자 4자리를 확인", refused);
+  await p.getByLabel("숫자 4자리").fill("2468");
+  await p.getByRole("button", { name: "들어가기" }).click();
+  await p.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
+  const opts = await farmOptions(p);
+  check("내 밭이 그대로", opts.some((o) => o.includes(FARM)), `‘${FARM} · 내 밭’`, opts.join(" | "));
+  await p.screenshot({ path: join(SHOTS, "S22.png"), fullPage: true });
+  await again.close();
+});
+
 await step("S20", "다른 방문자에게 내 밭이 보이지 않음", "2·방문자 2명", null, async (check) => {
   const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await other.newPage(); watch(p, "phone-visitor-2");
   await p.goto(BASE, { waitUntil: "domcontentloaded", timeout: 120_000 });
   await p.getByLabel("별명").fill(`${NICK}b`);
-  await p.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
+  await p.getByLabel("숫자 4자리").fill("2468");
+  await p.getByRole("button", { name: "들어가기" }).click();
   await p.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
   const opts = await farmOptions(p);
   check("첫 방문자 밭 안 보임", !opts.some((o) => o.includes(FARM)), `‘${FARM}’ 없음`, opts.join(" | "));
