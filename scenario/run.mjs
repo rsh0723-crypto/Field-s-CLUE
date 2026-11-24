@@ -107,7 +107,7 @@ async function setSign(page, labelPart, state) {
   await item.getByRole("button", { name: state, exact: true }).click();
 }
 async function assess(page) {
-  const btn = chat(page).getByRole("button", { name: "가능성과 관리 방법 보기" }).last();
+  const btn = chat(page).getByRole("button", { name: "결과 보기" }).last();
   await btn.click();
   await page.waitForTimeout(500);
   await chat(page).getByText(/규칙 판정 · 확진 아님|병명 판정 보류/).last().waitFor({ timeout: 60_000 });
@@ -215,7 +215,7 @@ await step("S08", "증상 확인(공용 밭 읽기 전용): 판정·저장 버�
   const text = await (await lastBot(pcPage)).innerText();
   check("‘탄저병 의심’", text.includes("탄저병 의심"), "규칙 판정 탄저병 의심", text);
   check("기록 버튼 없음", !text.includes("이 내용을 기록할까요?"), "기록 버튼 없음", text);
-  check("공식 예측 아님 표시", text.includes("공식 예측 아님") || text.includes("공식 발병 예측이 아니에요"), "예보 안내", text);
+  check("공용 밭 기록 안 함 안내", text.includes("공용 예시 밭에는 기록하지 않아요"), "기록 안 함 안내", text);
   return short(text, 700);
 });
 
@@ -288,13 +288,14 @@ await step("S13", "증상 확인: 사진+문장 → 제안 → 탄저병 의심 
   if (!pressed.some((p) => p.includes("움푹") && p.endsWith("있음"))) await setSign(vPage, "움푹 들어간 원형 반점", "있음");
   await assess(vPage);
   const text = await (await lastBot(vPage)).innerText();
-  check("‘탄저병 의심’과 근거 단서", text.includes("탄저병 의심") && text.includes("근거 단서"), "판정 카드", text);
-  check("관리 방법(원문/검토된 일반 관리)", /검토된 일반 관리|방제방법/.test(text), "관리 방법 표시", text);
+  check("‘탄저병 의심’과 원인 3칸", text.includes("탄저병 의심") && text.includes("왜 생겼을까요?") && text.includes("비·바람에 퍼져요"), "판정·원인 카드", text);
+  check("관리 방법 한 줄", text.includes("관리 방법"), "관리 방법 줄", text);
+  await chat(vPage).locator("summary", { has: vPage.locator("b", { hasText: /^등록 약제$/ }) }).last().click();
   const reg = chat(vPage).locator("details", { hasText: "의심 · 등록 약제 계통과 제품" }).last();
   await reg.getByText(/조회 시각|아직 조회해 둔/).first().waitFor({ timeout: 30_000 }).catch(() => {});
   const regText = await reg.innerText().catch(() => "");
   check("판정된 병 약제 계통 펼침", /계통 · 제품 \d+개/.test(regText), "계통별 묶음 펼침", regText);
-  await chat(vPage).getByRole("button", { name: "기록하기", exact: true }).last().click();
+  await chat(vPage).getByRole("button", { name: "기록하고, 비슷한 날씨 오면 알림 받기" }).last().click();
   await chat(vPage).getByText("Record에서 보기").last().waitFor({ timeout: 30_000 });
   check("저장 완료", true, "저장했어요", "");
   const up = chat(vPage).locator("div", { hasText: "첨부한 사진도 사례에 저장할까요?" }).last();
@@ -320,7 +321,7 @@ await step("S14", "증상 확인: 줄기 썩음 → 역병 의심", "2·역병",
   await assess(vPage);
   const text = await (await lastBot(vPage)).innerText();
   check("‘역병 의심’", text.includes("역병 의심"), "역병 의심", text);
-  check("역병 관리(배수·돌려짓기 등)", /배수|돌려짓기|병든 포기/.test(text), "역병 관리 방법", text);
+  check("역병 원인(흙·물 고임)", /흙 속에 균|물이 고이면/.test(text), "역병 원인 3칸", text);
   return `처음 제안: ${pressed.join(" / ")}`;
 });
 

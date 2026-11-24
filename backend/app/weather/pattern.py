@@ -167,6 +167,8 @@ def check(session: Session, farm_id: str, source: PatternSource, now: datetime,
             version=1, official_prediction=False,
             delivered_at=now if enabled and available <= now else None,
             payload={"kind": "weather_pattern", "case_id": item["case_id"],
+                     "recorded_at": item["opened_at"].isoformat(),
+                     "suspected": item.get("suspected"), "rules": rules.__dict__,
                      "title": "지난 기록과 비슷한 날씨", "message": message,
                      "reasons": reasons, "forecast": future, "recorded": item["pattern"]},
         ).on_conflict_do_nothing(index_elements=["farm_id", "type", "dedup_key"]))
