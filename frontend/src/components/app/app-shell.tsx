@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense, createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { FarmProvider, useFarms } from "@/components/app/farm-context";
 import { LogoMark } from "@/components/brand/logo";
 import { CropDefs } from "@/components/farm/crops";
+import { ClueChat } from "@/components/clue/clue-chat";
 import { DemoAccess, useDemoAccount } from "@/components/demo-access";
 import styles from "./app-shell.module.css";
 
@@ -67,7 +69,35 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  return <DemoAccess><FarmProvider><Shell>{children}</Shell></FarmProvider></DemoAccess>;
+  return <DemoAccess><FarmProvider><ClueHost><Shell>{children}</Shell></ClueHost></FarmProvider></DemoAccess>;
+}
+
+const ClueSlotContext = createContext<(node: HTMLDivElement | null) => void>(() => {});
+const noop = () => () => {};
+
+/**
+ * Keeps one Clue conversation alive while the person is signed in. The chat renders into a
+ * detached element that the Clue tab attaches where it should appear; other tabs detach it, so
+ * moving between tabs keeps the conversation. Signing out unmounts this host and clears it.
+ */
+function ClueHost({ children }: { children: ReactNode }) {
+  const client = useSyncExternalStore(noop, () => true, () => false);
+  const [container] = useState<HTMLDivElement | null>(() => typeof document === "undefined" ? null : document.createElement("div"));
+  const attach = useCallback((slot: HTMLDivElement | null) => {
+    if (!container) return;
+    if (slot) slot.appendChild(container); else container.remove();
+  }, [container]);
+  return <ClueSlotContext.Provider value={attach}>
+    {children}
+    {client && container && createPortal(<Suspense fallback={<p role="status">대화를 준비하는 중이에요.</p>}>
+      <NeedFarm>{(farmId) => <ClueChat key={farmId} farmId={farmId} />}</NeedFarm>
+    </Suspense>, container)}
+  </ClueSlotContext.Provider>;
+}
+
+/** Where the Clue tab shows the kept conversation. */
+export function ClueSlot() {
+  return <div ref={useContext(ClueSlotContext)} />;
 }
 
 /** Shared empty/loading/error state for tabs that need a selected farm. */

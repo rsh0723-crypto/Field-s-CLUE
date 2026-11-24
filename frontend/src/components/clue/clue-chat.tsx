@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MicButton } from "@/components/clue/mic-button";
 import { useCanWrite, useDemoAccount } from "@/components/demo-access";
@@ -63,7 +63,8 @@ export function ClueChat({ farmId }: { farmId: string }) {
   const [busy, setBusy] = useState(false);
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
-  const started = useRef(false);
+  const handled = useRef<string | null>(null);
+  const pathname = usePathname();
   // Answer buttons call the latest request without making the callback refer to itself.
   const again = useRef<(pending: Pending) => Promise<void>>(async () => {});
   // A photo goes with the next description to the symptom check (and can be saved to the case).
@@ -198,18 +199,18 @@ export function ClueChat({ farmId }: { farmId: string }) {
     void request({ text: sentence });
   }, [askQuestion, canWrite, checkSymptoms, push, request]);
 
-  // A question or photo handed over from Today is handled once, after the first render.
+  // The chat stays mounted across tabs; a question or photo handed over from Today is handled
+  // when the Clue tab opens with it, each question once.
   useEffect(() => {
+    if (pathname !== "/clue") return;
     const timer = setTimeout(() => {
-      if (started.current) return;
-      started.current = true;
       const photo = takePendingPhoto();
       if (photo) void attachPhoto(photo);
       const question = params.get("q");
-      if (question) send(question);
+      if (question && question !== handled.current) { handled.current = question; send(question); }
     }, 0);
     return () => clearTimeout(timer);
-  }, [attachPhoto, params, send]);
+  }, [attachPhoto, params, pathname, send]);
 
   return <section className={styles.chat} aria-label="Clue 대화">
     <div ref={listRef} className={styles.list} aria-live="polite">
