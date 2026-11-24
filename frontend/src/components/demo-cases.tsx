@@ -1,5 +1,7 @@
 "use client";
 
+import { Mark } from "@/components/record/record-icons";
+
 export type DemoFixture = {
   farm_id: string; farm_name: string; seed_key: string; synthetic: true; modified_rows: number;
   warning: string;
@@ -14,7 +16,6 @@ export type DemoFixture = {
 
 export function DemoCases({ fixture }: { fixture: DemoFixture }) {
   if (fixture.synthetic !== true) return null;
-  const status: Record<string, string> = { done: "했어요", later: "나중에", unsure: "모르겠어요" };
   return <section className="demo-cases" aria-label="합성 예시 사례">
     <h3>지난 시즌과 이번 시즌 · 합성 사례</h3>
     <p className="notice"><strong>합성 시연 자료</strong> · {fixture.warning}</p>
@@ -31,7 +32,7 @@ export function DemoCases({ fixture }: { fixture: DemoFixture }) {
       </div>)}
       <p>확인 기록: {item.confirmations.length ? "합성 외부 확인 예시 있음 · 실제 기관 확인 아님" : "없음 · 시스템 후보를 확인 결과로 저장하지 않아요."}</p>
       {item.confirmations.map((confirmation, index) => <p className="hint" key={index}>{confirmation.note}</p>)}
-      <ul>{item.actions.map((action, index) => <li key={index}>{action.label}: {status[action.status] || "미확인"}</li>)}</ul>
+      <ul>{item.actions.map((action, index) => <li key={index}>{action.label} <Mark status={action.status} size={14} /></li>)}</ul>
     </details>)}
     <details><summary>합성 설명 문단과 출처 구분</summary>
       {fixture.sources.map((source) => <article key={source.id}>

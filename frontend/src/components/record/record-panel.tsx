@@ -2,7 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useCanWrite } from "@/components/demo-access";
-import { KindIcon, StateMark } from "@/components/record/record-icons";
+import { KindIcon, MarkLegend, StateMark } from "@/components/record/record-icons";
 import { SymptomCases } from "@/components/record/symptom-cases";
 import { api } from "@/lib/api";
 import styles from "./record-panel.module.css";
@@ -11,7 +11,7 @@ export type Status = "done" | "later" | "unknown";
 export type RecordItem = {
   id: string; farm_id: string; recorded_on: string; kind: string; notes: string; status: Status; version: number;
 };
-export const STATUSES: Record<Status, string> = { done: "했어요", later: "덜 했어요", unknown: "모르겠어요" };
+export const STATUSES: Record<Status, string> = { done: "했어요", later: "나중에", unknown: "모르겠어요" };
 export const KINDS: Record<string, string> = {
   watering: "물주기", fertilizing: "비료", spraying: "방제", symptom: "증상 관찰", other: "기타",
 };
@@ -24,7 +24,7 @@ export function seoulToday() {
 
 /**
  * Quick record buttons, the record form and the record list. A record is something done, so it is
- * saved as "했어요"; the ✓ △ ✕ marks under a past record can still mark it 덜 했어요 / 모르겠어요.
+ * saved as "했어요"; the O △ X marks under a past record can still mark it 나중에 / 모르겠어요.
  */
 export function RecordPanel({ farmId }: { farmId: string }) {
   const canWrite = useCanWrite();
@@ -90,6 +90,7 @@ export function RecordPanel({ farmId }: { farmId: string }) {
 
     <section aria-labelledby="record-list-title">
       <h2 id="record-list-title" className={styles.title}>지난 기록</h2>
+      {records.length > 0 && <MarkLegend />}
       {loading && <p role="status">불러오는 중이에요.</p>}
       {!loading && !records.length && !error && <p className="hint">
         {canWrite ? "아직 기록이 없어요. 첫 기록을 남겨 보세요." : "아직 작업 기록이 없어요."}</p>}

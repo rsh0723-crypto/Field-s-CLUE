@@ -1,5 +1,6 @@
 "use client";
 
+import { Mark, MarkLegend } from "@/components/record/record-icons";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useCanWrite } from "@/components/demo-access";
@@ -131,10 +132,12 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
       <p className="hint">예보 발표: {time(doc.forecast.issued_at_kst)} (한국 시각)<br />예보 격자: {doc.forecast.nx}, {doc.forecast.ny} · 생성 당시 검사한 시각: {doc.forecast.selected_points}개</p>
       {(doc.forecast.expired || doc.forecast.superseded) && <p className="notice">{doc.forecast.expired ? "예보 기간이 지났어요." : "발표 후 시간이 지났어요."} {canWrite ? "‘최신 예보로 갱신’을 누르거나 새로운 예보 원본을 가져오세요. 이전 기록의 응답은 계속 저장할 수 있어요." : "아래 내용은 저장 당시의 점검 근거이며 현재 날씨를 보장하지 않아요."}</p>}
       {doc.forecast.collected_at_kst && <p className="hint">기상청 API 수집: {time(doc.forecast.collected_at_kst)} (한국 시각)</p>}
+      <MarkLegend />
       <ul className="records">{doc.items.map((task) => <li key={task.id}><article>
-        <h4>{task.title}</h4><p>현재 상태: <strong>{statuses[task.status]}</strong></p>
+        <h4>{task.title}</h4><p>현재 상태: <Mark status={task.status} /></p>
         {canWrite && <div className="status-buttons" role="group" aria-label={`${task.title} 응답`}>
-          {Object.entries(statuses).map(([value, label]) => <button type="button" key={value} disabled={!canWrite || busy || loading} aria-pressed={task.status === value} onClick={() => void respond(task, value as Status)}>{value === "pending" ? "미확인으로 되돌리기" : label}</button>)}
+          {Object.entries(statuses).map(([value, label]) => <button type="button" key={value} disabled={!canWrite || busy || loading} aria-pressed={task.status === value} aria-label={value === "pending" ? "미확인으로 되돌리기" : label} title={label}
+            onClick={() => void respond(task, value as Status)}>{value === "pending" ? "되돌리기" : <Mark status={value} size={22} />}</button>)}
         </div>}
         <details><summary>점검 근거 보기</summary>
           <p className="hint">{task.evidence.source} · 고추 탄저병 · {task.evidence.sick_key} · {task.evidence.field}</p>
@@ -146,7 +149,7 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
           {task.forecast_evidence.map((point) => <p key={point.time_kst} className="hint">{time(point.time_kst)} · 강수형태 {point.precipitation_type} · 강수량 원문 {point.precipitation_raw}</p>)}
         </details>
         <button type="button" disabled={busy || loading} onClick={() => void showHistory(task)}>응답 이력 보기</button>
-        {history[task.id] && <ul className="history">{history[task.id].map((change) => <li key={change.version}>{time(change.changed_at)} · {statuses[change.status]}{change.source === "legacy_import" ? " · 이전 파일에서 가져옴" : ""}</li>)}</ul>}
+        {history[task.id] && <ul className="history">{history[task.id].map((change) => <li key={change.version}>{time(change.changed_at)} · <Mark status={change.status} size={14} />{change.source === "legacy_import" ? " · 이전 파일에서 가져옴" : ""}</li>)}</ul>}
       </article></li>)}</ul>
       <p className="hint">기본 점검의 완료는 직접 초기화할 때까지 유지해요. 비 관련 점검은 예보 발표별로 새로 생성될 수 있어요. 제공되지 않은 시간의 강수와 병 발생 여부는 판단하지 않아요.</p>
     </>}

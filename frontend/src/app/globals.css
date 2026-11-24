@@ -157,3 +157,7 @@ textarea { resize: vertical; }
 /* 밭 등록: 바깥 카드 하나만, 안쪽 테두리 없이 */
 .farm-form fieldset { border: 0; padding: 0; margin: 0; }
 .farm-setup-plain { border: 0; background: transparent; padding: 0; margin: 8px 0; }
+
+/* O · △ · X 표시 */
+.state-mark { display: inline-grid; place-items: center; vertical-align: -3px; }
+.mark-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; }

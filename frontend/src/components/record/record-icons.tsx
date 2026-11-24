@@ -22,12 +22,26 @@ export function KindIcon({ kind, size = 24 }: { kind: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true" focusable="false">{KIND_ART[kind] ?? KIND_ART.other}</svg>;
 }
 
-/** ✓ 했어요, △ 덜 했어요(나중에), ✕ 모르겠어요 — drawn so they read the same on every phone. */
+/** O 했어요, △ 나중에, X 모르겠어요 — drawn so they read the same on every phone. `unsure` = unknown. */
+export const MARK_LABEL: Record<string, string> = { done: "했어요", later: "나중에", unknown: "모르겠어요", unsure: "모르겠어요" };
+
 export function StateMark({ status, size = 18 }: { status: string; size?: number }) {
   const common = { fill: "none", strokeWidth: 2.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-    {status === "done" ? <path d="M4 10.5l4 4 8-9" stroke="#2f5a35" {...common} />
+    {status === "done" ? <circle cx="10" cy="10" r="6.4" stroke="#2f5a35" {...common} />
       : status === "later" ? <path d="M10 4l6.5 11.5h-13z" stroke="#b07a10" {...common} />
-        : <path d="M5 5l10 10M15 5L5 15" stroke="#6b7280" {...common} />}
+        : status === "unknown" || status === "unsure" ? <path d="M5 5l10 10M15 5L5 15" stroke="#6b7280" {...common} />
+          : <circle cx="10" cy="10" r="1.8" fill="#9aa39a" />}
   </svg>;
+}
+
+/** The mark with its word for screen readers (and a tooltip). */
+export function Mark({ status, size }: { status: string; size?: number }) {
+  const label = MARK_LABEL[status] ?? "미확인";
+  return <span className="state-mark" title={label}><StateMark status={status} size={size} /><span className="visually-hidden">{label}</span></span>;
+}
+
+/** One line that tells beginners what the three marks mean. */
+export function MarkLegend() {
+  return <p className="hint mark-legend"><Mark status="done" size={14} /> 했어요 · <Mark status="later" size={14} /> 나중에 · <Mark status="unknown" size={14} /> 모르겠어요</p>;
 }
