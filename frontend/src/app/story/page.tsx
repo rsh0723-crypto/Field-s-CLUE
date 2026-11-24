@@ -13,7 +13,7 @@ import styles from "./story.module.css";
 
 type Beat = {
   ms: number; action?: Action; say?: string; caption?: string;
-  title?: [string, string?]; layer?: "spot" | "worry" | "phone" | "spray" | "heal" | "rain" | "inspect" | "sparkle";
+  title?: [string, string?]; lines?: string[]; stay?: boolean; layer?: "spot" | "worry" | "phone" | "spray" | "heal" | "rain" | "inspect" | "sparkle";
 };
 const ZONES = ["pepper", "scallion", "basil", "onion", "eggplant", "pepper"].map((crop, index) => ({ crop, x: index * 5, y: 0, w: 5, h: 20 }));
 
@@ -38,7 +38,12 @@ const SCENES: Record<string, Beat[]> = {
     { ms: 5000, action: "idle", say: "열매부터 꼼꼼히 살펴보고~", caption: "작년에 반점이 생겼던 고추부터 살펴봐요.", layer: "inspect" },
     { ms: 5200, action: "idle", say: "비 오기 전에 미리 대처!", caption: "발생 초기 관리는 등록 약제를 라벨대로.", layer: "spray" },
     { ms: 4200, action: "walk", say: "올해는 무사히!", caption: "기록이 다음 계절의 단서가 됐어요.", layer: "sparkle" },
-    { ms: 4800, title: ["밭의단서", "내 밭의 기록에서 찾는 다음 계절의 단서"] },
+    { ms: 4600, action: "walk", say: "처음 하는 농사도 이젠 든든해!", caption: "똬니처럼, 누구나 내 밭의 단서를 찾을 수 있어요.", layer: "sparkle" },
+    { ms: 8500, stay: true, title: ["밭의단서", "내 밭의 기록에서 찾는 다음 계절의 단서"], lines: [
+      "본 모습을 말하면, 단서를 찾아 주고",
+      "오늘 한 일을 남기면, 다음 계절을 미리 알려 줘요",
+      "처음 짓는 농사, 밭의단서와 함께",
+    ] },
   ],
 };
 
@@ -85,7 +90,11 @@ function Film({ name }: { name: string }) {
   }, [beats, name]);
   const beat = beats[index];
   let body: ReactNode;
-  if (beat.title) body = <div className={styles.title} key={`t${index}`}><LogoMark size={72} /><h1>{beat.title[0]}</h1>{beat.title[1] && <p>{beat.title[1]}</p>}</div>;
+  if (beat.title) body = <div className={`${styles.title} ${beat.stay ? styles.stay : ""}`} key={`t${index}`}>
+    <LogoMark size={72} /><h1>{beat.title[0]}</h1>{beat.title[1] && <p>{beat.title[1]}</p>}
+    {beat.lines && <ul className={styles.lines}>{beat.lines.map((line, i) =>
+      <li key={line} style={{ animationDelay: `${1.2 + i * 1.3}s` }}>{line}</li>)}</ul>}
+  </div>;
   else body = <>
     <div className={styles.stage}><FarmScene zones={ZONES} action={beat.action ?? "idle"} bubble={beat.say} /></div>
     <div className={styles.below} key={`b${index}`}>

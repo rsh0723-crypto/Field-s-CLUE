@@ -229,7 +229,7 @@ await scene("D05", "Clue · 고추 반점 물어보기", async () => {
   const spot = sug.locator("li").filter({ hasText: "움푹 들어간 원형 반점" }).last();
   await spot.getByRole("button", { name: "있음", exact: true }).click().catch(() => {});
   await chat().getByRole("button", { name: "결과 보기" }).last().click(); await idle();
-  await caption("탄저병 ‘의심’이래… 확진은 아니구나", "내가 확인한 단서가 근거예요");
+  await caption("탄저병 ‘의심’이래!", "내가 확인한 단서가 근거예요");
 });
 
 await scene("D06", "아하! 원인 → 기록 → 관리·약제", async () => {
