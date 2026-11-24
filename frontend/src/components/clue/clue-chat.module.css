@@ -1,6 +1,6 @@
 .chat { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; }
 .list { display: flex; flex-direction: column; gap: 10px; max-height: min(62dvh, 560px); min-height: 240px; overflow-y: auto; padding: 2px; }
-.me, .bot { max-width: 88%; padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.me, .bot { max-width: 88%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .me { align-self: flex-end; background: var(--leaf); color: #fff; border-bottom-right-radius: 6px; }
 .bot { align-self: flex-start; background: #f3f5ee; border-bottom-left-radius: 6px; }
 .bot a { color: var(--leaf); font-weight: 700; }
@@ -12,7 +12,7 @@
 .unknown { padding: 10px 12px; border-radius: 12px; background: var(--unsure-pale); }
 .label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 2px; }
 .fact .label { color: var(--leaf); } .cond .label { color: var(--info); } .unknown .label { color: var(--unsure); }
-.meta { margin: 0; font-size: 14px; color: var(--muted); }
+.meta { margin: 0; font-size: 13px; color: var(--muted); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .secondary { background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); }
 .caution { margin: 0; font-size: 12px; color: var(--muted); }
@@ -64,7 +64,7 @@
 
 .judged { padding: 12px 14px; border-radius: 12px; border: 2px solid var(--leaf); display: grid; gap: 4px; }
 .judged .label { color: var(--leaf); }
-.judgedTitle { font-size: 20px; }
+.judgedTitle { font-size: 18px; }
 .group { border-top: 1px solid var(--line); padding-top: 6px; }
 .group summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .code { font-family: ui-monospace, monospace; background: var(--unsure-pale); border-radius: 6px; padding: 0 6px; }

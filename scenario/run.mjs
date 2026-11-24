@@ -85,7 +85,8 @@ async function send(page, text) {
   await page.getByRole("button", { name: "보내기" }).click();
   await waitIdle(page);
 }
-async function mode(page, name) { await chat(page).getByRole("button", { name, exact: true }).click(); }
+// Clue has one conversation now (routed by sentence); kept so steps read the same.
+async function mode() {}
 async function tab(page, label) { await page.locator('nav[aria-label="주요 메뉴"]').getByRole("link", { name: new RegExp(`^${label}`) }).click(); await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForTimeout(800); }
 async function noHorizontalScroll(page) { return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); }
 async function photoFile(browser) {
@@ -164,7 +165,7 @@ const QUESTIONS = [
 ];
 await step("S05", "Clue 질문하기 4문항(공용 밭, 규칙 응답)", "2·Clue 질문하기", pcPage, async (check) => {
   await tab(pcPage, "Clue");
-  await mode(pcPage, "질문하기");
+  check("모드 탭 없이 대화 하나", await chat(pcPage).getByRole("button", { name: "증상 확인", exact: true }).count() === 0, "탭 없음", "");
   const seen = [];
   for (const [q, ok, expected] of QUESTIONS) {
     await send(pcPage, q);
@@ -213,7 +214,7 @@ await step("S08", "증상 확인(공용 밭 읽기 전용): 판정·저장 버�
   await assess(pcPage);
   const text = await (await lastBot(pcPage)).innerText();
   check("‘탄저병 의심’", text.includes("탄저병 의심"), "규칙 판정 탄저병 의심", text);
-  check("저장 버튼 없음", !text.includes("이 확인 저장"), "저장 버튼 없음", text);
+  check("기록 버튼 없음", !text.includes("이 내용을 기록할까요?"), "기록 버튼 없음", text);
   check("공식 예측 아님 표시", text.includes("공식 예측 아님") || text.includes("공식 발병 예측이 아니에요"), "예보 안내", text);
   return short(text, 700);
 });
@@ -227,7 +228,7 @@ await step("S09", "Inbox", "2·Inbox", pcPage, async (check) => {
 
 await step("S10", "My Farm", "2·My Farm", pcPage, async (check) => {
   await tab(pcPage, "My Farm");
-  await pcPage.locator("main").getByText(/밭 정보/).first().click().catch(() => {});
+  await pcPage.getByRole("button", { name: "밭 정보 · 위치 · 토양" }).click().catch(() => {});
   await pcPage.waitForTimeout(1500);
   const body = await pcPage.locator("main").innerText();
   check("밭 실측 아님 안내", /실측/.test(body), "토양 ‘밭 실측 아님’", body);
@@ -252,13 +253,21 @@ await step("S12", "방문자 입장·내 밭 만들기(휴대폰 폭)", "2·방�
   await vPage.getByLabel("별명").fill(NICK);
   await vPage.getByRole("button", { name: "내 밭 만들어 시작하기" }).click();
   await vPage.locator('nav[aria-label="주요 메뉴"]').waitFor({ timeout: 60_000 });
-  await tab(vPage, "My Farm");
-  const start = vPage.locator(".visitor-start");
-  check("‘내 밭을 만들어 보세요’", await start.count() > 0, "방문자 시작 안내", await vPage.locator("main").innerText());
-  await start.getByLabel("밭 이름").fill(FARM);
-  await start.getByLabel("정식일").fill("2026-04-10");
-  await start.getByRole("button", { name: "밭 등록하기" }).click();
-  await vPage.waitForTimeout(3000);
+  const hint = vPage.getByText("오늘 처음 오셨나요?");
+  await hint.waitFor({ timeout: 30_000 }).catch(() => {});
+  check("Today 첫 방문 안내", await hint.count() > 0, "오늘 처음 오셨나요?", await vPage.locator("main").innerText());
+  await vPage.getByRole("link", { name: "내 밭 꾸미러 가기" }).click();
+  await vPage.waitForTimeout(2500);
+  check("My Farm 장면이 먼저", await vPage.locator('section[aria-label="내 밭"]').count() > 0, "밭 장면·HUD", "");
+  check("‘나 꾸미기’ 열림", await vPage.getByRole("heading", { name: "나 꾸미기" }).count() > 0, "나 꾸미기", "");
+  check("오늘 수확 숫자 없음", await vPage.getByText(/오늘 수확/).count() === 0, "없음", "");
+  await vPage.getByRole("button", { name: "다음: 밭 꾸미기" }).click();
+  const panel = vPage.locator('section[aria-label="밭 꾸미기"]');
+  await panel.getByLabel("밭 이름").fill(FARM);
+  await panel.getByLabel("정식일").fill("2026-04-10");
+  await panel.getByRole("button", { name: "밭 등록하기" }).click();
+  await vPage.waitForTimeout(3500);
+  check("등록 후 내 밭 ‘밭 꾸미기’", await vPage.getByText("구역 저장").count() > 0, "구역 편집기", await vPage.locator("main").innerText());
   const opts = await farmOptions(vPage);
   check("내 밭이 선택 목록에", opts.some((o) => o.includes(FARM)), `‘${FARM} · 내 밭’`, opts.join(" | "));
   return `별명 ${NICK}, 밭 목록 ${opts.join(" | ")}`;
@@ -268,7 +277,7 @@ await step("S13", "증상 확인: 사진+문장 → 제안 → 탄저병 의심 
   await tab(vPage, "Clue");
   await mode(vPage, "증상 확인");
   await chat(vPage).locator("input[type=file]").nth(1).setInputFiles(photo);
-  await chat(vPage).getByText(/사진을 받았어요|체험 계정은 사진을/).waitFor({ timeout: 20_000 });
+  await chat(vPage).getByText(/사진을 받았어요|공용 예시 밭에서는 사진을/).waitFor({ timeout: 20_000 });
   await send(vPage, "열매에 움푹 들어간 둥근 반점이 생겼어요");
   const sug = await lastBot(vPage);
   const sugText = await sug.innerText();
@@ -285,7 +294,7 @@ await step("S13", "증상 확인: 사진+문장 → 제안 → 탄저병 의심 
   await reg.getByText(/조회 시각|아직 조회해 둔/).first().waitFor({ timeout: 30_000 }).catch(() => {});
   const regText = await reg.innerText().catch(() => "");
   check("판정된 병 약제 계통 펼침", /계통 · 제품 \d+개/.test(regText), "계통별 묶음 펼침", regText);
-  await chat(vPage).getByRole("button", { name: "이 확인 저장" }).last().click();
+  await chat(vPage).getByRole("button", { name: "기록하기", exact: true }).last().click();
   await chat(vPage).getByText("Record에서 보기").last().waitFor({ timeout: 30_000 });
   check("저장 완료", true, "저장했어요", "");
   const up = chat(vPage).locator("div", { hasText: "첨부한 사진도 사례에 저장할까요?" }).last();
@@ -348,7 +357,7 @@ await step("S18", "공용 밭으로 바꾸면 읽기 전용", "2·공용 밭", v
   await mode(vPage, "기록하기");
   await send(vPage, "오늘 물 줬어");
   const text = await (await lastBot(vPage)).innerText();
-  check("읽기 전용 안내", text.includes("읽기 전용"), "읽기 전용 안내", text);
+  check("공용 밭 기록 안 함 안내", /읽기 전용|기록을 남기지 않아요/.test(text), "기록 안 함 안내", text);
 });
 
 await step("S19", "휴대폰 폭 각 탭 가로 스크롤 없음", "3·가로 스크롤", vPage, async (check) => {

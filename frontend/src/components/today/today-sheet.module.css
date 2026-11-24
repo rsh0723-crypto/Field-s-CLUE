@@ -14,7 +14,7 @@
 .handle { width: 40px; height: 5px; border-radius: 3px; background: #c9cfbf; margin: 2px auto; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .date { font-size: 14px; color: var(--muted); margin: 0; }
-.title { font-size: 26px; line-height: 1.3; letter-spacing: -.035em; margin: 2px 0 0; }
+.title { font-size: 22px; line-height: 1.3; letter-spacing: -.035em; margin: 2px 0 0; }
 .iconButton {
   width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: #eef0e8; color: var(--leaf-ink);
   display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
@@ -44,6 +44,6 @@ label.send { cursor: pointer; display: flex; align-items: center; justify-conten
 
 .name { color: var(--leaf); overflow-wrap: anywhere; }
 .welcomeHint { display: grid; gap: 6px; margin: 14px 0 0; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface); border: 1.5px solid var(--leaf); }
-.welcomeHint b { font-size: 17px; }
-.welcomeHint span { color: var(--muted); font-size: 14px; }
+.welcomeHint b { font-size: 16px; }
+.welcomeHint span { color: var(--muted); font-size: 13px; }
 .welcomeLink { justify-self: start; margin-top: 4px; padding: 10px 16px; border-radius: 12px; background: var(--leaf); color: #fff; font-weight: 700; text-decoration: none; }

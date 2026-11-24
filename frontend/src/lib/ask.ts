@@ -40,3 +40,21 @@ export function citeNumbers(cites: number[], evidence: Evidence[]): number[] {
   const known = new Set(evidence.map((item) => item.id));
   return [...new Set(cites)].filter((cite) => known.has(cite)).sort((a, b) => a - b).map((cite) => cite + 1);
 }
+
+export type ClueRoute = "symptom" | "ask" | "record";
+// Something seen on the plant now: a part or sign word with an observed-state ending.
+const SIGN = /(잎|열매|과실|고추|줄기|밑동|뿌리|포기|꽃|반점|점이|점들|병반|무늬|포자|곰팡이|구멍)/;
+const OBSERVED = /(생겼|생겨|났어|났네|나요$|있어|있네|있음|보여|보이|됐어|되었|변했|변해|물러|무르|시들|썩었|썩어|말라|말랐|떨어졌|번졌|퍼졌|갈색|검게|검은|하얗|노랗)/;
+const WORK = /(물\s?줬|물\s?주|물을\s?줬|비료|방제|살포|뿌렸|심었|정식|수확했|따냈|김매|풀\s?뽑|기록할래|기록해|작업)/;
+
+/**
+ * One Clue box, like a doctor's first question: a description of the plant goes to the symptom
+ * check, a question to cited answers, anything else (work done) to a record draft.
+ */
+export function routeClue(text: string): ClueRoute {
+  const value = text.trim();
+  if (SIGN.test(value) && OBSERVED.test(value)) return "symptom";
+  if (looksLikeQuestion(value)) return "ask";
+  if (WORK.test(value)) return "record";
+  return SIGN.test(value) ? "symptom" : "record";
+}

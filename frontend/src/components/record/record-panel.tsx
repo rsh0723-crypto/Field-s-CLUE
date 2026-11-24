@@ -94,11 +94,13 @@ export function RecordPanel({ farmId }: { farmId: string }) {
       {loading && <p role="status">불러오는 중이에요.</p>}
       {!loading && !records.length && !error && <p className="hint">
         {canWrite ? "아직 기록이 없어요. 첫 기록을 남겨 보세요." : "아직 작업 기록이 없어요."}</p>}
-      <ul className={styles.list}>{records.map((item) => <li key={item.id} className={styles.item}>
-        <div className={styles.itemHead}>
-          <strong>{KINDS[item.kind] || "기타"}</strong>
+      <ul className={styles.list}>{records.map((item) => <li key={item.id} className={styles.item}><details>
+        <summary className={styles.row}>
+          <span className={styles.rowDate}>{item.recorded_on.slice(5).replace("-", ".")}</span>
+          <strong className={styles.rowKind}>{KINDS[item.kind] || "기타"}</strong>
+          <span className={styles.rowNote}>{item.notes}</span>
           <span className={`chip ${styles[`status_${item.status}`]}`}>{STATUSES[item.status]}</span>
-        </div>
+        </summary>
         <p className="hint">{item.recorded_on}</p>
         <p className="record-note">{item.notes}</p>
         {canWrite && <div className={styles.status} role="group" aria-label="작업 상태 변경">
@@ -106,7 +108,7 @@ export function RecordPanel({ farmId }: { farmId: string }) {
             aria-pressed={item.status === value} className={`${styles.statusButton} ${styles[`button_${value}`]}`}
             onClick={() => void updateStatus(item, value)}>{STATUSES[value]}</button>)}
         </div>}
-      </li>)}</ul>
+      </details></li>)}</ul>
     </section>
     {fixture && fixture.farm_id === farmId && <DemoCases fixture={fixture} />}
   </div>;
