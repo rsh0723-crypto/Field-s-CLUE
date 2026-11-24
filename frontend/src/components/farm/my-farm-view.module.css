@@ -6,7 +6,7 @@
 }
 .hud p { margin: 0; }
 .hudHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.hudHead strong { font-size: 18px; }
+.hudHead strong { font-size: 16px; }
 .toast { display: flex; align-items: center; gap: 8px; background: var(--leaf-ink); color: #fff; border-radius: 14px; padding: 8px 10px 8px 14px; font-size: 14px; }
 .toast span { flex: 1; }
 .toast button { min-height: 40px; padding: 0 12px; background: var(--clue); color: var(--leaf-ink); font-weight: 800; border-radius: 10px; }
@@ -15,14 +15,14 @@
 .acts button { font-weight: 800; }
 .secondary { background: var(--surface) !important; color: var(--leaf) !important; border: 1.5px solid var(--leaf) !important; }
 .edits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.edit { position: relative; min-height: 56px; background: #f1f4ea; color: var(--leaf-ink); border-radius: 14px; font-size: 14px; font-weight: 700; padding: 6px; }
+.edit { position: relative; min-height: 56px; background: #f1f4ea; color: var(--leaf-ink); border-radius: 14px; font-size: 13px; font-weight: 700; padding: 6px; }
 .pen {
   position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--leaf); color: #fff;
   font-size: 12px; line-height: 20px;
 }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 16px 16px; margin: 10px 0; scroll-margin-top: 80px; display: flex; flex-direction: column; gap: 12px; }
 .panelHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.panelHead h2 { margin: 0; font-size: 18px; }
+.panelHead h2 { margin: 0; font-size: 16px; }
 .close { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; background: #f1f4ea; color: var(--leaf-ink); font-size: 16px; }
 .edit[aria-pressed="true"] { background: var(--leaf); color: #fff; }
 .edit[aria-pressed="true"] .pen { background: #fff; color: var(--leaf); }

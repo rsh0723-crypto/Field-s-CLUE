@@ -5,13 +5,13 @@
 .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 16px; }
 .kind { padding: 6px 4px; background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); border-radius: var(--radius-sm); font-weight: 700; }
 .kind[aria-pressed="true"] { background: var(--leaf); color: #fff; }
-.title { font-size: 18px; margin: 16px 0 8px; }
+.title { font-size: 16px; margin: 16px 0 8px; }
 .list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 4px 14px; min-width: 0; }
 .item details[open] { padding-bottom: 10px; }
 .row { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; min-width: 0; }
 .row::-webkit-details-marker { display: none; }
-.rowDate { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.rowDate { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .rowKind { flex: 0 0 auto; }
 .rowNote { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .row :global(.chip) { flex: 0 0 auto; }
