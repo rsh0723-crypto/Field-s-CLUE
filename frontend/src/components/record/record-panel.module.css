@@ -25,9 +25,10 @@
 .button_done { color: var(--leaf); }
 .button_later { color: var(--later); }
 .button_unknown { color: var(--unsure); }
-.button_done[aria-pressed="true"] { background: var(--leaf); color: #fff; border-color: var(--leaf); }
+.button_done[aria-pressed="true"] { background: var(--sprout-pale); border-color: var(--leaf); }
 .button_later[aria-pressed="true"] { background: var(--later-pale); }
 .button_unknown[aria-pressed="true"] { background: var(--unsure-pale); }
 .kind[aria-pressed="true"] svg { background: #fff; border-radius: 8px; }
 .mark { flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); }
-.button_done[aria-pressed="true"] svg path { stroke: #fff; }
+/* 고른 표시는 연한 바탕에 표시가 그대로 보이고, 테두리를 두껍게 */
+.statusButton[aria-pressed="true"] { border-width: 2.5px; }

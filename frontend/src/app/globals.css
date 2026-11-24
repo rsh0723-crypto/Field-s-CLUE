@@ -161,3 +161,5 @@ textarea { resize: vertical; }
 /* O · △ · X 표시 */
 .state-mark { display: inline-grid; place-items: center; vertical-align: -3px; }
 .mark-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; }
+/* 고른 O·△·X는 진한 바탕 대신 연한 바탕에 표시가 보이게 */
+.status-buttons button[aria-pressed="true"]:has(.state-mark) { background: var(--sprout-pale); color: var(--green); border: 2.5px solid var(--green); }
