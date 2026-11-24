@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CasePhotoUpload } from "@/components/case-photo-upload";
 import { PesticideRegistry } from "@/components/clue/pesticide-registry";
 import { api } from "@/lib/api";
@@ -30,6 +30,15 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
   const [uploadId] = useState(() => crypto.randomUUID());
   const [alertsOn, setAlertsOn] = useState(false);
   const why = Object.fromEntries(data.suggestions.map((item) => [item.clue_id, item.why]));
+  // When the result appears, scroll the chat so its top (the verdict) is in view, not its end.
+  const resultRef = useRef<HTMLDivElement>(null);
+  const shownId = result ? `${result.judgment.status}-${result.saved?.case_id ?? ""}` : "";
+  useEffect(() => {
+    const el = resultRef.current;
+    const list = el?.closest<HTMLElement>('[aria-live="polite"]');
+    if (!el || !list || !shownId || shownId.endsWith("-") === false) return;
+    list.scrollTo({ top: list.scrollTop + el.getBoundingClientRect().top - list.getBoundingClientRect().top - 8, behavior: "smooth" });
+  }, [shownId]);
 
   if (data.signs.length === 0) {
     return <div className={styles.note}>
@@ -84,6 +93,7 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
       <button type="button" disabled={busy} onClick={() => void run(false)}>결과 보기</button>
     </>}
     {error && <p className={styles.unknown} role="alert">{error}</p>}
+    <div ref={resultRef} />
     {result && <SymptomResult result={result} farmId={farmId} record={<RecordCard
       result={result} canWrite={canWrite} busy={busy} alertsOn={alertsOn} farmId={farmId}
       onSave={(alertsToo) => void run(true, alertsToo)} onAlerts={async () => setAlertsOn(await turnOnAlerts(farmId))} />} />}

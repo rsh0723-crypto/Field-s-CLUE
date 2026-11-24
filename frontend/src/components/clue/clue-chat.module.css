@@ -109,7 +109,7 @@
 /* 말풍선 옆 얼굴: Clue는 식물 의사, 나는 My Farm에서 꾸민 농부 */
 .rowBot, .rowMe { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .rowMe { flex-direction: row-reverse; }
-.rowBot > svg, .rowMe > span { margin-top: 2px; flex: 0 0 auto; }
+.rowBot > span, .rowMe > span { margin-top: 2px; flex: 0 0 auto; }
 .rowBot > .bot, .rowMe > .me { max-width: calc(100% - 48px); }
 .rowBot > .bot:has(.note) { flex: 1 1 auto; max-width: calc(100% - 40px); }
 

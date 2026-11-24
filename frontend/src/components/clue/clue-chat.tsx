@@ -75,7 +75,15 @@ export function ClueChat({ farmId }: { farmId: string }) {
     setMessages((old) => [...old, { id: nextId.current++, from, body }]);
   }, []);
 
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [messages]);
+  // My message: show the bottom. An answer: show its top, so a long card is read from the start.
+  useEffect(() => {
+    const list = listRef.current;
+    const last = list?.lastElementChild as HTMLElement | null;
+    if (!list || !last) return;
+    const answer = messages.at(-1)?.from === "bot";
+    const top = answer ? list.scrollTop + last.getBoundingClientRect().top - list.getBoundingClientRect().top - 8 : list.scrollHeight;
+    list.scrollTo({ top, behavior: "smooth" });
+  }, [messages]);
 
   const confirm = useCallback(async (token: string, draft: NonNullable<DraftResponse["draft"]>) => {
     setBusy(true);
