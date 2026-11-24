@@ -188,7 +188,8 @@ def pattern_check(farm_id: UUID, request: Request):
     try:
         with Session(request.app.state.engine) as session, session.begin():
             farm_exists(session, farm_id)
+            rules = PatternRules(min_gap_days=request.app.state.settings.pattern_min_gap_days)
             return check(session, str(farm_id), request.app.state.weather_pattern,
-                         datetime.now(UTC))
+                         datetime.now(UTC), rules)
     except SQLAlchemyError:
         raise HTTPException(503, "날씨 비교를 하지 못했어요. 잠시 후 다시 시도해 주세요.") from None

@@ -1,9 +1,8 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useFarms } from "@/components/app/farm-context";
 import { useCanWrite } from "@/components/demo-access";
-import { DemoCases } from "@/components/demo-cases";
+import { SymptomCases } from "@/components/record/symptom-cases";
 import { api } from "@/lib/api";
 import styles from "./record-panel.module.css";
 
@@ -25,7 +24,6 @@ export function seoulToday() {
 /** Quick record buttons, the record form and the record list with three-way status. */
 export function RecordPanel({ farmId }: { farmId: string }) {
   const canWrite = useCanWrite();
-  const { fixture } = useFarms();
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [kind, setKind] = useState("watering");
   const [loading, setLoading] = useState(true);
@@ -110,6 +108,6 @@ export function RecordPanel({ farmId }: { farmId: string }) {
         </div>}
       </details></li>)}</ul>
     </section>
-    {fixture && fixture.farm_id === farmId && <DemoCases fixture={fixture} />}
+    <SymptomCases farmId={farmId} />
   </div>;
 }

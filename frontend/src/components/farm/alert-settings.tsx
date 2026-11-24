@@ -55,7 +55,7 @@ export function AlertSettings({ farmId }: { farmId: string }) {
         <span className="chip chip-synthetic">기본 켜짐</span></li>
       <li><div><b>강우 사건 점검</b><p className="hint">비 예보 전후로 밭을 살펴보도록 알려요.</p></div>
         <span className="chip chip-synthetic">기본 켜짐</span></li>
-      <li><div><b>우리 밭 기록 알림</b><p className="hint">내가 남긴 사례 기록을 바탕으로 다음 점검을 알려요.</p></div>
+      <li><div><b>우리 밭 기록 알림</b><p className="hint">내가 남긴 증상 기록 때와 비슷한 날씨(비·기온·습도)가 다시 예보되면 알려요. 공식 예측이 아니에요.</p></div>
         <button type="button" role="switch" aria-checked={Boolean(settings?.own_record_alerts)}
           disabled={!settings || !canWrite} onClick={() => void toggleOwn()} className={styles.switch}>
           {settings?.own_record_alerts ? "켜짐" : "꺼짐"}
@@ -65,8 +65,37 @@ export function AlertSettings({ farmId }: { farmId: string }) {
           {pushOn ? "켜짐 · 준비 중" : "꺼짐"}
         </button></li>
     </ul>
-    {!canWrite && <p className="hint">체험 계정은 우리 밭 기록 알림을 바꿀 수 없어요.</p>}
+    {canWrite && <PatternCheck farmId={farmId} />}
+    {!canWrite && <p className="hint">공용 예시 밭에서는 알림 설정을 바꿀 수 없어요.</p>}
     <p role="status" aria-live="polite">{message}</p>
     {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+type Check = { status: string; message: string; delivered: number; alerts_enabled: boolean;
+  matches: { message: string }[]; forecast?: { rain_hours: number; mean_temp: number; mean_humidity: number } };
+
+/** Compare the next 3 days of forecast with this farm's symptom records now (rules, no model). */
+function PatternCheck({ farmId }: { farmId: string }) {
+  const [result, setResult] = useState<Check | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setBusy(true); setError("");
+    try { setResult(await api<Check>(`/farms/${encodeURIComponent(farmId)}/alerts/pattern-check`, { method: "POST" })); }
+    catch (failure) { setError((failure as Error).message); }
+    finally { setBusy(false); }
+  };
+  return <div className={styles.patternCheck}>
+    <b>지난 증상 기록과 비슷한 날씨</b>
+    <p className="hint">앞으로 3일 기상청 예보를 내 밭의 증상 기록 때 날씨와 비교해요. 비가 있었던 기록은 비 시간을, 기온은 ±3℃, 습도는 ±10%를 기준으로 봐요(검증 전 기준).</p>
+    <button type="button" disabled={busy} onClick={() => void run()}>{busy ? "비교하는 중" : "지금 비교하기"}</button>
+    {error && <p role="alert">{error}</p>}
+    {result && <div role="status">
+      {result.forecast && <p className="hint">앞으로 3일 예보: 비 {result.forecast.rain_hours}시간 · 평균 {result.forecast.mean_temp}℃ · 습도 {result.forecast.mean_humidity}%</p>}
+      {result.matches.map((match, index) => <p key={index}>{match.message}</p>)}
+      {result.message && <p className="hint">{result.message}</p>}
+      {result.delivered > 0 && <p className="hint">알림함에 {result.delivered}건 보냈어요.</p>}
+    </div>}
   </div>;
 }
