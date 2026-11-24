@@ -139,3 +139,11 @@ textarea { resize: vertical; }
 .admin-login[open] { font-size: 15px; color: inherit; }
 .admin-login[open] summary { margin-bottom: 12px; }
 .demo-access.start { background: none; border: none; padding: 0; }
+.case-row { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 4px 14px; margin: 8px 0; background: var(--surface); }
+.case-row[open] { padding-bottom: 10px; }
+.case-row > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; min-width: 0; }
+.case-row > summary::-webkit-details-marker { display: none; }
+.case-season { color: var(--muted); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+.case-row > summary strong { flex: 0 0 auto; }
+.case-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
+.case-row > summary .chip { flex: 0 0 auto; }
