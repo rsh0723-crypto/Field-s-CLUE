@@ -186,7 +186,7 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
     context = tools.get_farm_context(session, farm_id)
     weather = tools.get_weather_summary(session, context["grid"])
     return {
-        "judgment": judge(ranking, knowledge, usable, labels, signs),
+        "judgment": with_cause(session, judge(ranking, knowledge, usable, labels, signs)),
         "outcome": ranking.outcome,
         "gate_reason": ranking.gate_reason,
         "gate_text": GATE_TEXT.get(ranking.gate_reason or "", ""),
@@ -205,6 +205,54 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         "notice": NOTICE,
         "reviewed_relation_count": len(knowledge),
     }
+
+
+# Plain-language "why" for a suspected disease. Each step is written from, and shown with, the
+# loaded official passage it summarizes; a step whose passage is not loaded is left out.
+CAUSES = {
+    "탄저병": [
+        ("균이 숨어 있어요",
+         "병든 종자나 지난해 병든 고추·부위에 남은 균이 겨울을 나고 시작점이 돼요.",
+         ["SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 1"]),
+        ("비·바람에 퍼져요",
+         "장마철 비와 바람에 포자가 튀어 옆 열매로 옮겨 가요. 하우스보다 노지에서 더 심해요.",
+         ["SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 3",
+          "SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 2"]),
+        ("이럴 때 많이 생겨요", "따뜻하고 비가 많은 7~9월, 특히 수확기에 많이 생겨요.",
+         ["D4 정렬번호 48 · 탄저병 · 등록일자 2014-05-26 · 특징",
+          "SVC05 sickKey D00000195 · 발생생태(developmentCondition) · 문단 4"]),
+    ],
+    "역병": [
+        ("흙 속에 균이 있어요",
+         "병든 포기에 남은 균이 겨울을 나고, 대부분 흙에서 옮아와요.",
+         ["NCPMS 병해충 상세(웹) D00000198 · 발생환경 · 문단 1"]),
+        ("물이 고이면 번져요",
+         "흙이 오래 축축하거나 물 빠짐이 나쁘고 물에 잠기면 심해져요. "
+         "같은 밭에 이어 지으면 더 많아요.",
+         ["NCPMS 병해충 상세(웹) D00000198 · 발생환경 · 문단 1",
+          "D4 정렬번호 14 · 역병 · 등록일자 2014-07-15 · 특징"]),
+        ("장마철에 많아요",
+         "노지에서는 6월 초순부터 생기고 장마철에 퍼져 8~9월에 가장 심해요.",
+         ["NCPMS 병해충 상세(웹) D00000198 · 발생환경 · 문단 1"]),
+    ],
+}
+WEATHER_NOTE = (
+    "날씨 중에서는 비가 공식 자료에 나온 원인이에요. 기록하면 그날 비·기온·습도 예보를 함께 "
+    "저장하고, 비슷한 날씨가 다시 예보되면 알려 드려요(내 기록 기반 비교, 공식 예측 아님)."
+)
+
+
+def cause_steps(session: Session, label: str) -> dict | None:
+    steps = []
+    for title, text, locators in CAUSES.get(label, []):
+        found = session.execute(
+            select(passages.c.locator, passages.c.text).where(passages.c.locator.in_(locators))
+        ).all()
+        found = sorted(found, key=lambda row: locators.index(row.locator))
+        if found:
+            steps.append({"title": title, "text": text,
+                          "sources": [{"locator": row.locator, "text": row.text} for row in found]})
+    return {"steps": steps, "weather_note": WEATHER_NOTE} if steps else None
 
 
 def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict) -> dict:
@@ -229,6 +277,12 @@ def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict) -> 
     return {"status": "suspected", "id": top.id, "label": label, "title": f"{label} 의심",
             "basis": basis, "note": JUDGED_NOTE,
             "more": GATE_TEXT.get(ranking.gate_reason or "", "")}
+
+
+def with_cause(session: Session, judgment: dict) -> dict:
+    if judgment.get("status") == "suspected":
+        judgment["cause"] = cause_steps(session, judgment["label"])
+    return judgment
 
 
 def linked_conditions(
@@ -282,7 +336,8 @@ def official_steps(session: Session, candidates: list[dict]) -> list[dict]:
 
 
 def save(session: Session, farm_id: str, text: str, observations: list[dict], keep_record: bool,
-         now: datetime | None = None) -> dict:
+         now: datetime | None = None, pattern: dict | None = None,
+         suspected: str | None = None) -> dict:
     """Store a new case with confirmed observations and the forecast snapshot; optional record."""
     now = now or datetime.now(UTC)
     crop, crop_id = crop_of(session, farm_id)
@@ -304,7 +359,7 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
         id=str(uuid4()), case_id=case_id, captured_at=now, grid_nx=grid[0], grid_ny=grid[1],
         issued_at=datetime.fromisoformat(weather["issued_at"]) if weather["issued_at"] else None,
         payload={"events": weather["events"], "official_prediction": False,
-                 "source": "stored_forecast"},
+                 "source": "stored_forecast", "pattern": pattern, "suspected": suspected},
     ))
     record_id = None
     if keep_record and text.strip():
@@ -316,10 +371,34 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
         record_id = record.id
     return {"case_id": case_id, "opened_at": now.isoformat(), "record_id": record_id,
             "saved_observations": len(usable),
-            "weather_saved": True, "crop": crop}
+            "weather_saved": True, "crop": crop, "pattern": pattern, "suspected": suspected}
 
 
 def sign_view(sign: dict) -> dict:
     return {"id": sign["id"], "label": sign["label"], "locator": sign["locator"],
             "quote": sign["quote"]}
 
+
+
+def symptom_cases(session: Session, farm_id: str, limit: int = 20) -> list[dict]:
+    """Cases saved by the symptom check (they carry a weather snapshot); synthetic rows excluded."""
+    rows = session.execute(
+        select(cases.c.id, cases.c.opened_at, case_weather_snapshots.c.payload)
+        .join(case_weather_snapshots, case_weather_snapshots.c.case_id == cases.c.id)
+        .where(cases.c.farm_id == farm_id, ~seeded("cases", cases.c.id))
+        .order_by(cases.c.opened_at.desc())
+        .limit(limit)
+    ).all()
+    labels = dict(session.execute(select(entities.c.id, entities.c.label)).all())
+    found = []
+    for case_id, opened_at, payload in rows:
+        signs = session.execute(
+            select(case_observations.c.clue_id).where(
+                case_observations.c.case_id == case_id, case_observations.c.state == "support")
+        ).scalars().all()
+        payload = payload if isinstance(payload, dict) else {}
+        opened = opened_at if opened_at.tzinfo else opened_at.replace(tzinfo=UTC)
+        found.append({"case_id": case_id, "opened_at": opened.isoformat(),
+                      "suspected": payload.get("suspected"), "pattern": payload.get("pattern"),
+                      "signs": [labels.get(clue, clue) for clue in signs]})
+    return found

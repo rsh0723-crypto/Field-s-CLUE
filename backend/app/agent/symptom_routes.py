@@ -1,6 +1,7 @@
 """Symptom check endpoints. GET paths compute without saving (reviewers too); POST paths are
 for admins and visitors in their own farms. The model is only used on POST suggest."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -19,8 +20,10 @@ from app.agent.symptoms import (
     observable_signs,
     rule_suggest,
     save,
+    symptom_cases,
 )
 from app.routes import farm_exists
+from app.weather.pattern import farm_grid
 
 router = APIRouter(prefix="/farms/{farm_id}/symptoms", tags=["symptom check"])
 ClueId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]{1,80}$")]
@@ -130,10 +133,28 @@ def save_check(request: Request, farm_id: UUID, body: SaveIn):
     observations = [item.model_dump() for item in body.observations]
     try:
         with _session(request, farm_id) as session:
-            saved = save(session, str(farm_id), body.text, observations, body.keep_record)
+            _, crop_id = crop_of(session, str(farm_id))
+            judgment = assess(session, str(farm_id), crop_id, observations)["judgment"]
+            grid = farm_grid(session, str(farm_id))
+            # Weather around this record (forecast, ~3 days), kept for later comparison.
+            source = request.app.state.weather_pattern
+            pattern = source.upcoming(grid, datetime.now(UTC)) if grid else None
+            saved = save(session, str(farm_id), body.text, observations, body.keep_record,
+                         pattern=pattern,
+                         suspected=judgment["label"] if judgment["status"] == "suspected" else None)
             session.commit()
             _, crop_id = crop_of(session, str(farm_id))
             result = assess(session, str(farm_id), crop_id, observations)
     except SQLAlchemyError:
         raise _failure() from None
-    return result | {"saved": saved}
+    return result | {"saved": saved | {"has_location": grid is not None}}
+
+
+@router.get("/cases")
+def recorded_cases(request: Request, farm_id: UUID):
+    """Symptom checks saved on this farm, newest first: date, suspected name, signs, weather."""
+    try:
+        with _session(request, farm_id) as session:
+            return {"cases": symptom_cases(session, str(farm_id))}
+    except SQLAlchemyError:
+        raise _failure() from None

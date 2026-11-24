@@ -247,7 +247,7 @@ class DemoAccess:
         if path.endswith("/location/address-search"):
             limits += [("geocode_minute", 60, 10),
                        ("geocode_day", 86400, self.settings.demo_geocode_daily_limit)]
-        elif path.endswith("/checklists/refresh"):
+        elif path.endswith("/checklists/refresh") or path.endswith("/alerts/pattern-check"):
             limits += [("forecast_minute", 60, 5),
                        ("forecast_day", 86400, self.settings.demo_forecast_daily_limit)]
         elif (path.endswith("/assistant/preview") or path.endswith("/ask")

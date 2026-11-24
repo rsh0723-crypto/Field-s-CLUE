@@ -30,6 +30,8 @@ from app.refresh import router as refresh_router
 from app.routes import router
 from app.soil import router as soil_router
 from app.weather.inbox import router as inbox_router
+from app.weather.pattern import KmaPattern
+from app.weather.pattern import router as pattern_router
 
 
 class HealthResponse(BaseModel):
@@ -59,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         OpenAISymptomProvider(api_key, model) if api_key and model else None
     )
     app.state.agent_draft_key = token_bytes(32)
+    app.state.weather_pattern = KmaPattern(settings.forecast_api_key.get_secret_value().strip())
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(demo_fixture_router)
@@ -75,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(layout_router)
     app.include_router(ask_router)
     app.include_router(symptom_router)
+    app.include_router(pattern_router)
     app.add_middleware(DemoAccessMiddleware, service=app.state.demo_access)
     app.add_middleware(JsonCharsetMiddleware)
     app.add_middleware(
