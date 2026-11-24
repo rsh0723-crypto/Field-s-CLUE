@@ -86,7 +86,7 @@ node demo.mjs
 
 - **앱 장면 자막**: Noto Sans KR 굵은 글씨, 배경 상자 없이 투명하고 글자에 검은 테두리를 둘러 어느 화면 위에서도 읽힌다. 왼쪽에 노란 ‘똬니’ 이름표가 붙는다. 애니메이션(A) 장면은 말풍선과 화면 아래 설명 카드가 자막 역할을 한다.
 - **목소리(`--voice`)**: 똬니의 말(앱 장면 자막의 큰 줄, 애니메이션 말풍선)을 음성으로 만들어 `demo.mp4`에 넣는다. 작은 줄과 애니메이션 설명 카드는 읽지 않는다.
-  - 음성 엔진은 무료 `edge-tts`(Microsoft 온라인 음성)다. 한 번 설치: `py -m pip install edge-tts`
+  - 음성 엔진은 무료 `edge-tts`(Microsoft 온라인 음성)다. 한 번 설치: `py -m pip install edge-tts`. `edge-tts` 명령이 PATH에 없어도 `py -m edge_tts`로 자동으로 찾는다(직접 지정: `$env:DEMO_EDGE_TTS="<edge-tts.exe 전체 경로>"`).
   - 기본 목소리는 `ko-KR-SunHiNeural`이다. 바꾸려면 `$env:DEMO_VOICE="ko-KR-InJoonNeural"` 같이 지정한다. 목록: `edge-tts --list-voices | findstr ko-KR`
   - 음성 길이에 맞춰 자막을 더 오래 띄운다. 만든 음성은 `scenario/voice-cache/`에 저장돼 다시 녹화할 때는 인터넷 없이 쓴다(git에 올라가지 않음).
   - ㅠㅠ·~ 같은 글자와 괄호 안 내용은 읽지 않는다.

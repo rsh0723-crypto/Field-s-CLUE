@@ -131,6 +131,23 @@ function seconds(file) {
   const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
   return Number.parseFloat(r.stdout) || 0;
 }
+// On Windows, pip often puts the edge-tts command outside PATH; the Python module works anyway.
+// DEMO_EDGE_TTS can name the command (e.g. a full path to edge-tts.exe).
+const EDGE_CANDIDATES = [
+  ...(process.env.DEMO_EDGE_TTS ? [[process.env.DEMO_EDGE_TTS]] : []),
+  ["edge-tts"], ["py", "-m", "edge_tts"], ["python", "-m", "edge_tts"], ["python3", "-m", "edge_tts"],
+];
+let edgeFound = null;
+function edgeTts(rest) {
+  for (const command of edgeFound ? [edgeFound] : EDGE_CANDIDATES) {
+    const r = spawnSync(command[0], [...command.slice(1), ...rest], { encoding: "utf8" });
+    if (r.error?.code === "ENOENT" || (r.status !== 0 && /No module named/.test(r.stderr || ""))) continue;
+    edgeFound = command;
+    return r;
+  }
+  return { error: new Error("edge-tts를 찾지 못했어요. `py -m pip install edge-tts` 후 PowerShell을 새로 열어 주세요.") };
+}
+
 function clip(text) {
   const say = spoken(text);
   if (!VOICE || !say) return null;
@@ -139,7 +156,7 @@ function clip(text) {
   if (!existsSync(file)) {
     const r = TTS === "sine"
       ? spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", `sine=frequency=440:duration=${Math.min(4, 0.12 * say.length).toFixed(2)}`, file])
-      : spawnSync("edge-tts", ["--voice", VOICE_NAME, "--rate=+8%", "--text", say, "--write-media", file], { encoding: "utf8" });
+      : edgeTts(["--voice", VOICE_NAME, "--rate=+8%", "--text", say, "--write-media", file]);
     if (r.error || r.status !== 0 || !existsSync(file)) {
       console.log(`목소리를 만들지 못했어요(${TTS}): ${say.slice(0, 30)} — ${r.error?.message || r.stderr || ""}`.slice(0, 200));
       return null;
