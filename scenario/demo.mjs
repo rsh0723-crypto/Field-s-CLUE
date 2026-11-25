@@ -8,13 +8,14 @@
 //   node demo.mjs --only=D01,D06  # selected scenes (each scene expects the ones before it)
 //   node demo.mjs --dry           # play everything without recording (check only)
 //   node demo.mjs --voice         # also speak 똬니's lines (edge-tts) and mix them into demo.mp4
+//   node demo.mjs --remix=out\demo-<time>   # only redo the voice mix of a finished recording
 //
 // Writes to production: one visitor (nickname 똬니 or a rehearsal name), one farm, two records, one
 // symptom case, one AI call. Shared demo data is only read. Story parts play /story (no sign-in).
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
@@ -22,6 +23,24 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, v] = a.replace(/^--/, "").split("=");
   return [k, v ?? true];
 }));
+// --remix: a recording finished (demo-silent.mp4) but the voice mix failed; mix again, no browser.
+if (args.remix) {
+  const dir = String(args.remix);
+  let list = existsSync(join(dir, "voices.json")) ? JSON.parse(readFileSync(join(dir, "voices.json"), "utf8")) : null;
+  if (!list) {
+    // Older runs: delays from voice-mix.txt, texts from voice-lines.txt, clips from voice-cache (same order).
+    const delays = [...readFileSync(join(dir, "voice-mix.txt"), "utf8").matchAll(/adelay=(\d+)\|/g)].map((m) => Number(m[1]));
+    const texts = readFileSync(join(dir, "voice-lines.txt"), "utf8").split(/\r?\n/).map((l) => l.replace(/^\d+:\d{2}\s+/, "").trim()).filter(Boolean);
+    const tts = process.env.DEMO_TTS || "edge", name = process.env.DEMO_VOICE || "ko-KR-SunHiNeural";
+    const files = texts.map((t) => join(process.cwd(), "voice-cache", `${createHash("sha1").update(`${tts}|${name}|${t}`).digest("hex").slice(0, 16)}.mp3`)).filter(existsSync);
+    if (files.length !== delays.length) { console.log(`목소리 ${delays.length}개 중 ${files.length}개만 찾았어요. 다시 녹화해 주세요.`); process.exit(1); }
+    list = delays.map((ms, i) => ({ ms, file: files[i] }));
+  }
+  const ok = mixVoices(dir, list);
+  console.log(ok ? `목소리를 넣었어요: ${join(dir, "demo.mp4")}` : "목소리 합치기에 실패했어요.");
+  process.exit(ok ? 0 : 1);
+}
+
 const BASE = (process.env.BASE_URL || "https://field-s-clue.vercel.app").replace(/\/$/, "");
 const ONLY = args.only ? new Set(String(args.only).split(",")) : null;
 const PC = Boolean(args.pc);
@@ -165,6 +184,17 @@ function clip(text) {
   return { file, ms: Math.round(seconds(file) * 1000) };
 }
 
+// The graph is passed inline (-filter_complex): -filter_complex_script is gone in recent ffmpeg (8.x).
+function mixVoices(dir, list) {
+  const graph = list.map((v, i) => `[${i + 1}:a]adelay=${v.ms}|${v.ms}[v${i}]`).join(";")
+    + `;${list.map((_, i) => `[v${i}]`).join("")}amix=inputs=${list.length}:normalize=0:dropout_transition=0[voice]`;
+  const mix = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "demo-silent.mp4", ...list.flatMap((v) => ["-i", v.file]),
+    "-filter_complex", graph, "-map", "0:v", "-map", "[voice]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "demo.mp4"],
+    { cwd: dir, encoding: "utf8" });
+  if (mix.error || mix.status !== 0) console.log(`목소리 합치기 실패: ${mix.error?.message || mix.stderr || ""}`.slice(0, 400));
+  return !mix.error && mix.status === 0;
+}
+
 async function caption(title, sub = "", hold = 2600) {
   const voice = clip(title);
   if (voice) hold = Math.max(hold, voice.ms + 500);
@@ -227,6 +257,8 @@ async function app(path = "/") {
 
 await scene("A1", "똬니의 텃밭 · 고추에 반점 · 밭의단서를 찾다", () => film("intro"));
 
+// 똬니 may already exist (an earlier or stopped recording): the same nickname and number log back in,
+// an existing 똬니s 텃밭 is reused (no second farm) and existing zones are shown instead of redrawn.
 await scene("D01", "똬니로 들어가기", async () => {
   await app("/");
   await page.getByLabel("별명").waitFor({ timeout: 120_000 });
@@ -234,20 +266,39 @@ await scene("D01", "똬니로 들어가기", async () => {
   await type(page.getByLabel("별명"), NICK);
   await type(page.getByLabel("숫자 4자리"), PIN);
   await page.getByRole("button", { name: "들어가기" }).click();
-  await nav().waitFor({ timeout: 60_000 }); await wait(1200);
+  await nav().waitFor({ timeout: 60_000 }); await wait(1500);
+  const chooser = page.getByRole("heading", { name: /어느 밭으로 갈까요/ });
+  if (await chooser.count()) {
+    const mine = page.getByRole("button", { name: new RegExp(FARM) });
+    await (await mine.count() ? mine.first() : page.locator('[class*="chooserCard"]').first()).click();
+    await wait(1500);
+  }
 });
 
 await scene("D02", "Today → 내 밭 꾸미기", async () => {
   await caption("“오늘은 무엇이 궁금하세요?” 나를 반겨 주네", "일단 내 밭부터 꾸며 볼까?");
-  await page.getByRole("link", { name: "내 밭 꾸미러 가기" }).click(); await wait(2200);
+  const first = page.getByRole("link", { name: "내 밭 꾸미러 가기" });
+  if (await first.count()) { await first.click(); await wait(2200); }
+  else {
+    await tab("My Farm");
+    await page.getByRole("button", { name: "나 꾸미기" }).click(); await wait(1200);
+  }
   await caption("나랑 똑 닮은 캐릭터!", "모자·상의·멜빵바지 색도 바꿀 수 있어요", 2400);
   await page.getByRole("button", { name: "다음: 밭 꾸미기" }).click(); await wait(800);
   const panel = page.locator('section[aria-label="밭 꾸미기"]');
-  await caption("밭 이름은… 똬니s 텃밭!", "이름만 적으면 등록 끝");
-  await type(panel.getByLabel("밭 이름"), FARM);
-  await panel.getByRole("button", { name: "밭 등록하기" }).click(); await wait(3000);
-  await caption("고추, 파, 바질, 양파, 가지까지 알록달록!", "심은 자리를 손가락으로 그려요");
+  const nameField = panel.getByLabel("밭 이름");
+  if (await nameField.count()) {
+    await caption("밭 이름은… 똬니s 텃밭!", "이름만 적으면 등록 끝");
+    await type(nameField, FARM);
+    await panel.getByRole("button", { name: "밭 등록하기" }).click(); await wait(3000);
+  } else {
+    await caption("내 밭, 똬니s 텃밭!", "이름만 적으면 등록 끝");
+  }
   const map = page.locator('svg[aria-label^="내 밭 구역 지도"]');
+  await map.waitFor({ timeout: 30_000 });
+  const zones = Number((await map.getAttribute("aria-label"))?.match(/구역 (\d+)개/)?.[1] || 0);
+  await caption("고추, 파, 바질, 양파, 가지까지 알록달록!", "심은 자리를 손가락으로 그려요");
+  if (zones > 0) { await show(map, 2200); return; }
   const picker = page.getByRole("group", { name: "그릴 작물" });
   const crops = ["고추", "파", "바질", "양파", "가지"];
   for (const [i, crop] of crops.entries()) {
@@ -372,13 +423,9 @@ const ffmpeg = !frames.length ? { status: 1 } : spawnSync("ffmpeg", ["-y", "-log
 let made = frames.length > 0 && !ffmpeg.error && ffmpeg.status === 0;
 // Voice: each clip delayed to the moment its line appeared, all mixed into one track.
 if (made && voices.length) {
-  const graph = voices.map((v, i) => { const ms = Math.max(0, v.at - (frames[0].at - started)); return `[${i + 1}:a]adelay=${ms}|${ms}[v${i}]`; });
-  graph.push(`${voices.map((_, i) => `[v${i}]`).join("")}amix=inputs=${voices.length}:normalize=0:dropout_transition=0[voice]`);
-  writeFileSync(join(OUT, "voice-mix.txt"), graph.join(";\n"));
-  const mix = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "demo-silent.mp4", ...voices.flatMap((v) => ["-i", v.file]),
-    "-filter_complex_script", "voice-mix.txt", "-map", "0:v", "-map", "[voice]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "demo.mp4"],
-    { cwd: OUT, stdio: "inherit" });
-  made = !mix.error && mix.status === 0;
+  const list = voices.map((v) => ({ ms: Math.max(0, v.at - (frames[0].at - started)), file: v.file }));
+  writeFileSync(join(OUT, "voices.json"), JSON.stringify(list, null, 1));
+  made = mixVoices(OUT, list);
 }
 const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const srtTime = (ms) => { const d = new Date(Math.max(0, ms)); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")},${String(d.getUTCMilliseconds()).padStart(3, "0")}`; };
