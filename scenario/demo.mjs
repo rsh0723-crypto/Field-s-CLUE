@@ -100,7 +100,7 @@ await context.addInitScript(() => {
   style.textContent = `
     nextjs-portal{display:none!important}
     #demo-cap{position:fixed;left:14px;right:14px;top:84px;z-index:99999;pointer-events:none;text-align:center;
-      background:transparent;color:#fff;padding:4px 6px;font:700 19px/1.45 "Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;
+      background:rgba(255,255,255,.28);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);border-radius:14px;color:#fff;padding:6px 8px;font:700 19px/1.45 "Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;
       text-shadow:0 0 3px #000,0 0 3px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 2px 6px rgba(0,0,0,.6);
       transition:opacity .3s;opacity:0}
     #demo-cap small{display:block;font-weight:500;font-size:14px;margin-top:4px}
