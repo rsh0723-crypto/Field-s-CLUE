@@ -9,13 +9,14 @@
 //   node demo.mjs --dry           # play everything without recording (check only)
 //   node demo.mjs --voice         # also speak 똬니's lines (edge-tts) and mix them into demo.mp4
 //   node demo.mjs --remix=out\demo-<time>   # only redo the voice mix of a finished recording
+//   node demo.mjs --rebuild=out\demo-<time> # make demo.mp4 again from frames/ (e.g. after a crash at the end)
 //
 // Writes to production: one visitor (nickname 똬니 or a rehearsal name), one farm, two records, one
 // symptom case, one AI call. Shared demo data is only read. Story parts play /story (no sign-in).
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
@@ -23,6 +24,37 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, v] = a.replace(/^--/, "").split("=");
   return [k, v ?? true];
 }));
+// --rebuild: the run stopped before writing the video (e.g. the browser closed badly at the end).
+// Frames and their times, voices and lines are written to disk while recording (frames/times.txt,
+// live.jsonl), so the video can be made again without recording. Old folders without times.txt
+// use each frame file's modified time and have no voice.
+if (args.rebuild) {
+  const dir = String(args.rebuild), fdir = join(dir, "frames");
+  let shots = existsSync(join(fdir, "times.txt"))
+    ? readFileSync(join(fdir, "times.txt"), "utf8").trim().split(/\r?\n/).map((l) => { const [name, at] = l.split(" "); return { name, at: Number(at) }; })
+    : readdirSync(fdir).filter((f) => f.endsWith(".jpg")).sort().map((name) => ({ name, at: statSync(join(fdir, name)).mtimeMs }));
+  shots = shots.filter((f) => existsSync(join(fdir, f.name)));
+  if (!shots.length) { console.log("frames 폴더에 화면이 없어요."); process.exit(1); }
+  const live = existsSync(join(dir, "live.jsonl")) ? readFileSync(join(dir, "live.jsonl"), "utf8").trim().split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)) : [];
+  const voiced = live.filter((e) => e.kind === "voice");
+  const end = shots.at(-1).at + 1500;
+  const list = shots.map((f, i) => `file '${f.name}'\nduration ${(((shots[i + 1]?.at ?? end) - f.at) / 1000).toFixed(3)}`);
+  list.push(`file '${shots.at(-1).name}'`);
+  writeFileSync(join(fdir, "list.txt"), list.join("\n") + "\n");
+  const out = voiced.length ? "demo-silent.mp4" : "demo.mp4";
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "list.txt",
+    "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-crf", "20", join("..", out)], { cwd: fdir, stdio: "inherit" });
+  if (r.error || r.status !== 0) { console.log("영상 만들기에 실패했어요."); process.exit(1); }
+  let ok = true;
+  if (voiced.length) {
+    const vlist = voiced.filter((v) => existsSync(v.file)).map((v) => ({ ms: Math.max(0, Math.round(v.wall - shots[0].at)), file: v.file }));
+    writeFileSync(join(dir, "voices.json"), JSON.stringify(vlist, null, 1));
+    ok = mixVoices(dir, vlist);
+  }
+  console.log(ok ? `영상을 다시 만들었어요: ${join(dir, "demo.mp4")}${voiced.length ? " (목소리 포함)" : " (목소리 정보가 없어 소리 없음)"}` : "목소리 합치기에 실패했어요.");
+  process.exit(ok ? 0 : 1);
+}
+
 // --remix: a recording finished (demo-silent.mp4) but the voice mix failed; mix again, no browser.
 if (args.remix) {
   const dir = String(args.remix);
@@ -123,6 +155,7 @@ const recorder = (async () => {
       const name = `${String(frames.length).padStart(6, "0")}.jpg`;
       writeFileSync(join(FRAMES, name), Buffer.from(data, "base64"));
       frames.push({ name, at });
+      appendFileSync(join(FRAMES, "times.txt"), `${name} ${at}\n`);
     } catch { /* navigation in progress; try again */ }
     const spent = Date.now() - at;
     if (spent < 50) await new Promise((done) => setTimeout(done, 50 - spent));
@@ -145,6 +178,8 @@ const VOICE_NAME = process.env.DEMO_VOICE || "ko-KR-SunHiNeural";
 const CACHE = join(process.cwd(), "voice-cache");
 const voices = [];
 const lines = [];
+// Written as it happens, so --rebuild can make the video even if the run stops before the end.
+const keep = (entry) => { try { appendFileSync(join(OUT, "live.jsonl"), JSON.stringify(entry) + "\n"); } catch { /* ignore */ } };
 const spoken = (text) => String(text).replace(/\([^)]*\)/g, "").replace(/[ㅠㅜㅎ~“”‘’"]/g, "").replace(/\s+/g, " ").trim();
 function seconds(file) {
   const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
@@ -199,7 +234,7 @@ async function caption(title, sub = "", hold = 2600) {
   const voice = clip(title);
   if (voice) hold = Math.max(hold, voice.ms + 500);
   const at = Date.now() - started;
-  if (voice) voices.push({ at, file: voice.file });
+  if (voice) { voices.push({ at, file: voice.file }); keep({ kind: "voice", wall: started + at, file: voice.file }); }
   lines.push({ at, text: spoken(title) });
   await page.evaluate(([t, s]) => window.__caption?.(t, s), [title, sub]).catch(() => {});
   cues.push({ from: at, to: at + hold, text: sub ? `${title}\n${sub}` : title });
@@ -246,7 +281,7 @@ async function film(name) {
     if (!beat.say) continue;
     lines.push({ at: beat.at - started, text: spoken(beat.say) });
     const voice = clip(beat.say);
-    if (voice) voices.push({ at: beat.at - started + 300, file: voice.file });
+    if (voice) { voices.push({ at: beat.at - started + 300, file: voice.file }); keep({ kind: "voice", wall: beat.at + 300, file: voice.file }); }
   }
   await wait(300);
 }
@@ -407,8 +442,9 @@ await wait(800);
 recording = false;
 await recorder;
 const ended = Date.now();
-await context.close();
-await browser.close();
+// Closing can fail when Chrome already went away; the frames are on disk, so keep going.
+await context.close().catch((e) => console.log(`브라우저 닫기 경고(무시): ${String(e.message).split("\n")[0]}`));
+await browser.close().catch(() => {});
 
 // ---------------- outputs ----------------
 // Each frame lasts until the next one was taken.
