@@ -189,7 +189,7 @@ function mixVoices(dir, list) {
   const graph = list.map((v, i) => `[${i + 1}:a]adelay=${v.ms}|${v.ms}[v${i}]`).join(";")
     + `;${list.map((_, i) => `[v${i}]`).join("")}amix=inputs=${list.length}:normalize=0:dropout_transition=0[voice]`;
   const mix = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "demo-silent.mp4", ...list.flatMap((v) => ["-i", v.file]),
-    "-filter_complex", graph, "-map", "0:v", "-map", "[voice]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "demo.mp4"],
+    "-filter_complex", graph, "-map", "0:v", "-map", "[voice]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "demo.mp4"],
     { cwd: dir, encoding: "utf8" });
   if (mix.error || mix.status !== 0) console.log(`목소리 합치기 실패: ${mix.error?.message || mix.stderr || ""}`.slice(0, 400));
   return !mix.error && mix.status === 0;
@@ -257,6 +257,8 @@ async function app(path = "/") {
 
 await scene("A1", "똬니의 텃밭 · 고추에 반점 · 밭의단서를 찾다", () => film("intro"));
 
+// 똬니 may already exist (an earlier or stopped recording): the same nickname and number log back in,
+// an existing 똬니s 텃밭 is reused (no second farm) and existing zones are shown instead of redrawn.
 await scene("D01", "똬니로 들어가기", async () => {
   await app("/");
   await page.getByLabel("별명").waitFor({ timeout: 120_000 });
@@ -264,20 +266,39 @@ await scene("D01", "똬니로 들어가기", async () => {
   await type(page.getByLabel("별명"), NICK);
   await type(page.getByLabel("숫자 4자리"), PIN);
   await page.getByRole("button", { name: "들어가기" }).click();
-  await nav().waitFor({ timeout: 60_000 }); await wait(1200);
+  await nav().waitFor({ timeout: 60_000 }); await wait(1500);
+  const chooser = page.getByRole("heading", { name: /어느 밭으로 갈까요/ });
+  if (await chooser.count()) {
+    const mine = page.getByRole("button", { name: new RegExp(FARM) });
+    await (await mine.count() ? mine.first() : page.locator('[class*="chooserCard"]').first()).click();
+    await wait(1500);
+  }
 });
 
 await scene("D02", "Today → 내 밭 꾸미기", async () => {
   await caption("“오늘은 무엇이 궁금하세요?” 나를 반겨 주네", "일단 내 밭부터 꾸며 볼까?");
-  await page.getByRole("link", { name: "내 밭 꾸미러 가기" }).click(); await wait(2200);
+  const first = page.getByRole("link", { name: "내 밭 꾸미러 가기" });
+  if (await first.count()) { await first.click(); await wait(2200); }
+  else {
+    await tab("My Farm");
+    await page.getByRole("button", { name: "나 꾸미기" }).click(); await wait(1200);
+  }
   await caption("나랑 똑 닮은 캐릭터!", "모자·상의·멜빵바지 색도 바꿀 수 있어요", 2400);
   await page.getByRole("button", { name: "다음: 밭 꾸미기" }).click(); await wait(800);
   const panel = page.locator('section[aria-label="밭 꾸미기"]');
-  await caption("밭 이름은… 똬니s 텃밭!", "이름만 적으면 등록 끝");
-  await type(panel.getByLabel("밭 이름"), FARM);
-  await panel.getByRole("button", { name: "밭 등록하기" }).click(); await wait(3000);
-  await caption("고추, 파, 바질, 양파, 가지까지 알록달록!", "심은 자리를 손가락으로 그려요");
+  const nameField = panel.getByLabel("밭 이름");
+  if (await nameField.count()) {
+    await caption("밭 이름은… 똬니s 텃밭!", "이름만 적으면 등록 끝");
+    await type(nameField, FARM);
+    await panel.getByRole("button", { name: "밭 등록하기" }).click(); await wait(3000);
+  } else {
+    await caption("내 밭, 똬니s 텃밭!", "이름만 적으면 등록 끝");
+  }
   const map = page.locator('svg[aria-label^="내 밭 구역 지도"]');
+  await map.waitFor({ timeout: 30_000 });
+  const zones = Number((await map.getAttribute("aria-label"))?.match(/구역 (\d+)개/)?.[1] || 0);
+  await caption("고추, 파, 바질, 양파, 가지까지 알록달록!", "심은 자리를 손가락으로 그려요");
+  if (zones > 0) { await show(map, 2200); return; }
   const picker = page.getByRole("group", { name: "그릴 작물" });
   const crops = ["고추", "파", "바질", "양파", "가지"];
   for (const [i, crop] of crops.entries()) {
