@@ -8,13 +8,14 @@
 //   node demo.mjs --only=D01,D06  # selected scenes (each scene expects the ones before it)
 //   node demo.mjs --dry           # play everything without recording (check only)
 //   node demo.mjs --voice         # also speak 똬니's lines (edge-tts) and mix them into demo.mp4
+//   node demo.mjs --remix=out\demo-<time>   # only redo the voice mix of a finished recording
 //
 // Writes to production: one visitor (nickname 똬니 or a rehearsal name), one farm, two records, one
 // symptom case, one AI call. Shared demo data is only read. Story parts play /story (no sign-in).
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
@@ -22,6 +23,24 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, v] = a.replace(/^--/, "").split("=");
   return [k, v ?? true];
 }));
+// --remix: a recording finished (demo-silent.mp4) but the voice mix failed; mix again, no browser.
+if (args.remix) {
+  const dir = String(args.remix);
+  let list = existsSync(join(dir, "voices.json")) ? JSON.parse(readFileSync(join(dir, "voices.json"), "utf8")) : null;
+  if (!list) {
+    // Older runs: delays from voice-mix.txt, texts from voice-lines.txt, clips from voice-cache (same order).
+    const delays = [...readFileSync(join(dir, "voice-mix.txt"), "utf8").matchAll(/adelay=(\d+)\|/g)].map((m) => Number(m[1]));
+    const texts = readFileSync(join(dir, "voice-lines.txt"), "utf8").split(/\r?\n/).map((l) => l.replace(/^\d+:\d{2}\s+/, "").trim()).filter(Boolean);
+    const tts = process.env.DEMO_TTS || "edge", name = process.env.DEMO_VOICE || "ko-KR-SunHiNeural";
+    const files = texts.map((t) => join(process.cwd(), "voice-cache", `${createHash("sha1").update(`${tts}|${name}|${t}`).digest("hex").slice(0, 16)}.mp3`)).filter(existsSync);
+    if (files.length !== delays.length) { console.log(`목소리 ${delays.length}개 중 ${files.length}개만 찾았어요. 다시 녹화해 주세요.`); process.exit(1); }
+    list = delays.map((ms, i) => ({ ms, file: files[i] }));
+  }
+  const ok = mixVoices(dir, list);
+  console.log(ok ? `목소리를 넣었어요: ${join(dir, "demo.mp4")}` : "목소리 합치기에 실패했어요.");
+  process.exit(ok ? 0 : 1);
+}
+
 const BASE = (process.env.BASE_URL || "https://field-s-clue.vercel.app").replace(/\/$/, "");
 const ONLY = args.only ? new Set(String(args.only).split(",")) : null;
 const PC = Boolean(args.pc);
@@ -163,6 +182,17 @@ function clip(text) {
     }
   }
   return { file, ms: Math.round(seconds(file) * 1000) };
+}
+
+// The graph is passed inline (-filter_complex): -filter_complex_script is gone in recent ffmpeg (8.x).
+function mixVoices(dir, list) {
+  const graph = list.map((v, i) => `[${i + 1}:a]adelay=${v.ms}|${v.ms}[v${i}]`).join(";")
+    + `;${list.map((_, i) => `[v${i}]`).join("")}amix=inputs=${list.length}:normalize=0:dropout_transition=0[voice]`;
+  const mix = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "demo-silent.mp4", ...list.flatMap((v) => ["-i", v.file]),
+    "-filter_complex", graph, "-map", "0:v", "-map", "[voice]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "demo.mp4"],
+    { cwd: dir, encoding: "utf8" });
+  if (mix.error || mix.status !== 0) console.log(`목소리 합치기 실패: ${mix.error?.message || mix.stderr || ""}`.slice(0, 400));
+  return !mix.error && mix.status === 0;
 }
 
 async function caption(title, sub = "", hold = 2600) {
@@ -372,13 +402,9 @@ const ffmpeg = !frames.length ? { status: 1 } : spawnSync("ffmpeg", ["-y", "-log
 let made = frames.length > 0 && !ffmpeg.error && ffmpeg.status === 0;
 // Voice: each clip delayed to the moment its line appeared, all mixed into one track.
 if (made && voices.length) {
-  const graph = voices.map((v, i) => { const ms = Math.max(0, v.at - (frames[0].at - started)); return `[${i + 1}:a]adelay=${ms}|${ms}[v${i}]`; });
-  graph.push(`${voices.map((_, i) => `[v${i}]`).join("")}amix=inputs=${voices.length}:normalize=0:dropout_transition=0[voice]`);
-  writeFileSync(join(OUT, "voice-mix.txt"), graph.join(";\n"));
-  const mix = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "demo-silent.mp4", ...voices.flatMap((v) => ["-i", v.file]),
-    "-filter_complex_script", "voice-mix.txt", "-map", "0:v", "-map", "[voice]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "demo.mp4"],
-    { cwd: OUT, stdio: "inherit" });
-  made = !mix.error && mix.status === 0;
+  const list = voices.map((v) => ({ ms: Math.max(0, v.at - (frames[0].at - started)), file: v.file }));
+  writeFileSync(join(OUT, "voices.json"), JSON.stringify(list, null, 1));
+  made = mixVoices(OUT, list);
 }
 const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const srtTime = (ms) => { const d = new Date(Math.max(0, ms)); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")},${String(d.getUTCMilliseconds()).padStart(3, "0")}`; };

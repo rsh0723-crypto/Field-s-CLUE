@@ -90,4 +90,5 @@ node demo.mjs
   - 기본 목소리는 `ko-KR-SunHiNeural`이다. 바꾸려면 `$env:DEMO_VOICE="ko-KR-InJoonNeural"` 같이 지정한다. 목록: `edge-tts --list-voices | findstr ko-KR`
   - 음성 길이에 맞춰 자막을 더 오래 띄운다. 만든 음성은 `scenario/voice-cache/`에 저장돼 다시 녹화할 때는 인터넷 없이 쓴다(git에 올라가지 않음).
   - ㅠㅠ·~ 같은 글자와 괄호 안 내용은 읽지 않는다.
+- **목소리 합치기만 실패했을 때**: 다시 녹화하지 않고 `node demo.mjs --remix=out\demo-<시각>`으로 그 폴더의 `demo-silent.mp4`에 목소리만 다시 넣는다. ffmpeg 8 이상에서도 동작한다.
 - **직접 녹음하려면**: `--voice` 없이 녹화하면 `voice-lines.txt`에 대사와 나오는 시각이 정리된다. 영상 편집기에서 그 시각에 맞춰 녹음을 얹는다.
