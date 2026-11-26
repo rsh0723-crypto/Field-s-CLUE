@@ -144,9 +144,13 @@ PHOTO_INSTRUCTIONS = (
     "the plant part is visible enough, 'unclear' when blurry, dark or too far, 'not_pepper' when "
     "it does not show a pepper plant. In 'seen' write one short Korean sentence of what is "
     "visible (part, colour, shape) without naming a disease. Only for a clear photo, mark "
-    "support or counter for signs the photo clearly shows. Every listed sign that your 'seen' "
-    "sentence describes must also be marked support."
+    "support or counter for signs the photo clearly shows. Keep 'seen' and the marks consistent: "
+    "describe a listed sign as present only when you are sure, and then mark it support. When "
+    "you are not sure (for example whether a dark stem is rotten), say so in 'seen' and mark that "
+    "sign unknown. Never guess."
 )
+# Words that make a sentence uncertain or negative; such a description adds no sign.
+UNSURE = re.compile(r"않|없|아니|불분명|확실하지|모르|애매|일\s*수|듯|같기도|보기\s*어렵")
 SEEN_WHY = "AI가 사진에서 본 문장에 이 단서 표현이 있어요: "
 VARIANTS = tuple(INSTRUCTIONS)
 
@@ -267,6 +271,8 @@ def from_seen(seen: str, signs: list[dict], have: set[str]) -> list[dict]:
     "줄기가 짙은 회갈색으로 썩어가고 있음" with no sign marked). The same wording rules as for a
     typed description map the sentence to listed signs; the person still confirms each one."""
     extra = []
+    if UNSURE.search(seen):
+        return extra  # "썩었는지 확실하지 않음", "반점은 없다": the model was not sure
     for item in rule_suggest_v1(seen, signs):
         clue = item["clue_id"]
         if clue in have or part_conflict(seen, clue) or colour_conflict(seen, clue):
