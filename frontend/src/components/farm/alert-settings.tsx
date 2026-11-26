@@ -88,7 +88,7 @@ function PatternCheck({ farmId }: { farmId: string }) {
   };
   return <div className={styles.patternCheck}>
     <b>지난 증상 기록과 비슷한 날씨</b>
-    <p className="hint">앞으로 3일 기상청 예보를 내 밭의 증상 기록 때 날씨와 비교해요. 비가 있었던 기록은 비 시간을, 기온은 ±3℃, 습도는 ±10%를 기준으로 봐요(검증 전 기준).</p>
+    <p className="hint">앞으로 3일 기상청 예보를 내 밭의 증상 기록 때 날씨와 비교해요. 비가 있었던 기록은 비 시간을, 기온은 ±3℃, 습도는 ±10%를 기준으로 봐요(검증 전 기준). 매일 아침 자동으로도 비교해 알림함에 넣어요.</p>
     <button type="button" disabled={busy} onClick={() => void run()}>{busy ? "비교하는 중" : "지금 비교하기"}</button>
     {error && <p role="alert">{error}</p>}
     {result && <div role="status">

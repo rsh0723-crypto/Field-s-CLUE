@@ -31,6 +31,7 @@ from app.routes import router
 from app.soil import router as soil_router
 from app.weather.inbox import router as inbox_router
 from app.weather.pattern import KmaPattern
+from app.weather.pattern import jobs_router as pattern_jobs_router
 from app.weather.pattern import router as pattern_router
 
 
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ask_router)
     app.include_router(symptom_router)
     app.include_router(pattern_router)
+    app.include_router(pattern_jobs_router)
     app.add_middleware(DemoAccessMiddleware, service=app.state.demo_access)
     app.add_middleware(JsonCharsetMiddleware)
     app.add_middleware(

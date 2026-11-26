@@ -1,0 +1,44 @@
+name: Daily weather pattern alerts
+
+# Once a day, ask the API to compare the next 3 days of forecast with every farm's recorded
+# symptom weather and put matches in the farms' alert inboxes (docs/weather-pattern-job.md).
+# Needs the repository secret PATTERN_JOB_TOKEN, equal to PATTERN_JOB_TOKEN on Render.
+# The first request also wakes a sleeping Render instance, so it retries with long timeouts.
+
+on:
+  schedule:
+    - cron: '20 21 * * *'   # 06:20 KST every day
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weather-pattern
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API_URL: ${{ vars.API_URL || 'https://field-s-clue.onrender.com' }}
+      PATTERN_JOB_TOKEN: ${{ secrets.PATTERN_JOB_TOKEN }}
+    steps:
+      - name: Check the secret
+        run: |
+          if [ -z "$PATTERN_JOB_TOKEN" ]; then
+            echo "::error::Repository secret PATTERN_JOB_TOKEN is not set (see docs/weather-pattern-job.md)."
+            exit 1
+          fi
+      - name: Wake the API
+        run: |
+          curl --silent --show-error --fail --retry 6 --retry-delay 20 --retry-all-errors \
+            --max-time 90 "$API_URL/health" > /dev/null
+      - name: Compare forecasts with recorded symptom weather
+        run: |
+          curl --silent --show-error --fail-with-body --retry 3 --retry-delay 30 --retry-all-errors \
+            --max-time 240 -X POST -H "X-Job-Token: $PATTERN_JOB_TOKEN" \
+            "$API_URL/jobs/weather-pattern" | tee result.json
+          echo
+          python3 -c "import json; r=json.load(open('result.json')); print(f\"farms {r['farms']}, matched {r['matched_farms']}, delivered {r['delivered']}, failed {r['failed']}\")" >> "$GITHUB_STEP_SUMMARY"
