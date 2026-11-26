@@ -32,7 +32,7 @@ EVERYDAY: dict[str, list[list[str]]] = {
          r"썩|물러|물렁|짓물|무너|문드러"],
     ],
     "CLUE_WHOLE_PLANT_WILT": [
-        [r"포기|그루|전체|통째|통으로",
+        [r"포기|그루|전체|통째|통으로|식물",
          r"시들|시드|처져|처지|말라|말랐|죽었|죽어|고개를\s?숙|축\s?늘어"],
     ],
     "CLUE_STEM_INNER_BROWN_ROT": [
@@ -50,7 +50,7 @@ PARTS: dict[str, str] = {
     "CLUE_FRUIT_CONCENTRIC_RINGS": FRUIT,
     "CLUE_FRUIT_SPORE_MASS": FRUIT + r"|패인|꺼진",
     "CLUE_STEM_BASE_DARK_ROT": r"줄기|밑동|땅|흙|뿌리|지제부",
-    "CLUE_WHOLE_PLANT_WILT": r"포기|그루|전체|통째",
+    "CLUE_WHOLE_PLANT_WILT": r"포기|그루|전체|통째|식물",
     "CLUE_STEM_INNER_BROWN_ROT": r"줄기|껍질",
     "CLUE_WHITE_SPORE_MASS": r"줄기|밑동|썩|물러|무른",
 }

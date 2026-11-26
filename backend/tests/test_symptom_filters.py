@@ -88,3 +88,43 @@ def test_photo_description_cannot_name_a_disease():
 def test_photo_without_model_says_so():
     out = suggest("", SIGNS, None, image=b"\xff\xd8x")
     assert out["mode"] == "rules" and "문장" in out["note"]
+
+
+def test_lesion_words_are_not_disease_names():
+    for text in ("과실에 병반이 있어요.", "병든 열매가 보여요.", "병들어 시든 포기예요."):
+        clear = Photo({"observations": [{"clue": 0, "state": "support", "why": "병반이 보여요"}],
+                       "photo": "clear", "seen": text})
+        assert suggest("", SIGNS, clear, image=b"\xff\xd8x")["mode"] == "model"
+    for text in ("탄저병 같아요.", "역병이 의심돼요.", "병이 생겼어요."):
+        named = Photo({"observations": [], "photo": "clear", "seen": text})
+        assert suggest("", SIGNS, named, image=b"\xff\xd8x")["mode"] == "rules"
+        assert "병명" in named.last_reject
+
+
+def test_signs_the_model_described_but_did_not_mark_are_suggested():
+    said = Photo({"observations": [], "photo": "clear",
+                  "seen": "땅 가까운 줄기가 짙은 회갈색으로 썩어가고 있음."})
+    out = suggest("", SIGNS, said, image=b"\xff\xd8x")
+    assert [s["clue_id"] for s in out["suggestions"]] == [BASE]
+    assert out["suggestions"][0]["why"].startswith("AI가 사진에서 본 문장")
+    wilt = Photo({"observations": [], "photo": "clear", "seen": "식물이 마르고 시들어 있다."})
+    assert [s["clue_id"] for s in suggest("", SIGNS, wilt, image=b"\xff\xd8x")["suggestions"]] \
+        == [WILT]
+    plain = Photo({"observations": [], "photo": "clear", "seen": "붉은 고추가 잘 익었다."})
+    assert suggest("", SIGNS, plain, image=b"\xff\xd8x")["suggestions"] == []
+    leaf = Photo({"observations": [], "photo": "clear", "seen": "잎에 흰 곰팡이 같은 게 있다."})
+    assert suggest("", SIGNS, leaf, image=b"\xff\xd8x")["suggestions"] == []
+
+
+def test_unsure_or_negative_descriptions_add_no_sign():
+    for seen in ("줄기가 짙은 회갈색인데 썩었는지 확실하지 않음.",
+                 "땅 가까운 줄기가 썩은 흔적은 없다.",
+                 "식물이 시든 것 같기도 하지만 불분명하다."):
+        unsure = Photo({"observations": [], "photo": "clear", "seen": seen})
+        assert suggest("", SIGNS, unsure, image=b"\xff\xd8x")["suggestions"] == []
+    marked_unknown = Photo({"observations": [{"clue": 3, "state": "unknown", "why": "애매함"}],
+                            "photo": "clear",
+                            "seen": "땅 가까운 줄기가 짙은 회갈색으로 썩어 있다."})
+    out = suggest("", SIGNS, marked_unknown, image=b"\xff\xd8x")["suggestions"]
+    # The model's 'unknown' is kept; the description does not turn it into 'support'.
+    assert [(s["clue_id"], s["state"]) for s in out] == [(BASE, "unknown")]

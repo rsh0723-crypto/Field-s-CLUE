@@ -32,6 +32,16 @@ class ProviderError(Exception):
         self.detail = detail
 
 
+REASONING_EFFORT = "low"
+REASONING_OUTPUT_TOKENS = 3000
+
+
+def is_reasoning(model: str) -> bool:
+    """OpenAI models that think before answering (gpt-5 family, o-series)."""
+    name = model.strip().lower()
+    return name.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4"))
+
+
 KEYISH = re.compile(r"sk-[A-Za-z0-9*_\-]+")
 
 
@@ -58,7 +68,8 @@ class FakeProvider:
 
 def responses_json(key: str, model: str, instructions: str, payload: object, name: str,
                    schema: dict, max_output_tokens: int = 512,
-                   image_jpeg_b64: str | None = None, timeout: float = 12) -> object:
+                   image_jpeg_b64: str | None = None, timeout: float = 12,
+                   usage: dict | None = None) -> object:
     """One bounded Responses API call that must return a single strict JSON object.
 
     With `image_jpeg_b64`, the request carries one re-encoded JPEG (no EXIF) next to the text.
@@ -79,6 +90,10 @@ def responses_json(key: str, model: str, instructions: str, payload: object, nam
         "max_output_tokens": max_output_tokens,
         "text": {"format": {"type": "json_schema", "name": name, "strict": True, "schema": schema}},
     }
+    if is_reasoning(model):
+        # Reasoning models spend output tokens on thinking first: keep it short and leave room.
+        body["reasoning"] = {"effort": REASONING_EFFORT}
+        body["max_output_tokens"] = max(max_output_tokens, REASONING_OUTPUT_TOKENS)
     try:
         request = Request(
             RESPONSES_URL,
@@ -90,8 +105,18 @@ def responses_json(key: str, model: str, instructions: str, payload: object, nam
         if len(data) > MAX_RESPONSE_BYTES:
             raise ValueError
         result = json.loads(data)
+        if usage is not None:
+            spent = result.get("usage") or {}
+            usage.update({
+                "model": model,
+                "input_tokens": spent.get("input_tokens", 0),
+                "output_tokens": spent.get("output_tokens", 0),
+                "reasoning_tokens": (spent.get("output_tokens_details") or {}).get(
+                    "reasoning_tokens", 0),
+            })
         if result["status"] != "completed":
-            raise ValueError
+            reason = (result.get("incomplete_details") or {}).get("reason", result["status"])
+            raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.", f"응답 미완료: {reason}")
         texts = [
             part["text"]
             for item in result["output"]

@@ -169,7 +169,9 @@ export function ClueChat({ farmId }: { farmId: string }) {
       // Admins and visitors in their own farm may use the model (counted against the AI limit).
       const data = canWrite
         ? await api<SuggestResponse>(`/farms/${farmId}/symptoms/suggest`, { method: "POST", body: JSON.stringify({
-          text: sentence, image_jpeg_b64: photo ? await blobToBase64(photo) : null }) })
+          text: sentence, image_jpeg_b64: photo ? await blobToBase64(photo) : null }),
+          // A photo check can take ~10 s with a larger vision model; the server gives up at 45 s.
+          signal: AbortSignal.timeout(photo ? 60000 : 20000) })
         : await api<SuggestResponse>(`/farms/${farmId}/symptoms/suggest?text=${encodeURIComponent(sentence)}`);
       push("bot", <SymptomCheck farmId={farmId} text={sentence} data={data} canWrite={canWrite} photo={photo} />);
     } catch (failure) {
@@ -192,7 +194,7 @@ export function ClueChat({ farmId }: { farmId: string }) {
     // The photo is checked right away; the AI only says what it sees and which reviewed signs
     // it may show. The person confirms each sign and the rules decide.
     symptomPhoto.current = prepared.bytes;
-    push("bot", "사진을 받았어요. 사진에 보이는 단서를 살펴볼게요.");
+    push("bot", "사진을 받았어요. 사진에 보이는 단서를 자세히 살펴볼게요. 10초쯤 걸릴 수 있어요.");
     await checkSymptoms("");
   }, [canWrite, push, checkSymptoms]);
 

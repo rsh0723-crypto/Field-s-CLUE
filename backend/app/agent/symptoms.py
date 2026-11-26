@@ -102,7 +102,18 @@ PHOTO_NOTE = {
     "no_model": "사진을 AI로 확인하지 못했어요. 본 모습을 문장으로 적어 주시면 문장으로 "
                 "살펴볼게요.",
 }
-DISEASE_WORD = re.compile(r"탄저|역병|병")
+# Disease names in what the model says it sees. "병반"(lesion) and "병든"(diseased) are plain
+# descriptions used by the official text, so they are allowed (seen with a real model 2026-11-26).
+DISEASE_WORD = re.compile(r"탄저|역병|병명|병(?![반든들])")
+
+
+def _reject(provider, reason: str) -> None:
+    """Note why a model answer was not used (for logs and the photo evaluation)."""
+    logger.warning("symptom model answer not used: %s", reason)
+    try:
+        provider.last_reject = reason
+    except AttributeError:
+        pass
 
 
 class SymptomProvider(Protocol):
@@ -133,15 +144,23 @@ PHOTO_INSTRUCTIONS = (
     "the plant part is visible enough, 'unclear' when blurry, dark or too far, 'not_pepper' when "
     "it does not show a pepper plant. In 'seen' write one short Korean sentence of what is "
     "visible (part, colour, shape) without naming a disease. Only for a clear photo, mark "
-    "support or counter for signs the photo clearly shows."
+    "support or counter for signs the photo clearly shows. Keep 'seen' and the marks consistent: "
+    "describe a listed sign as present only when you are sure, and then mark it support. When "
+    "you are not sure (for example whether a dark stem is rotten), say so in 'seen' and mark that "
+    "sign unknown. Never guess."
 )
+# Words that make a sentence uncertain or negative; such a description adds no sign.
+UNSURE = re.compile(r"않|없|아니|불분명|확실하지|모르|애매|일\s*수|듯|같기도|보기\s*어렵")
+SEEN_WHY = "AI가 사진에서 본 문장에 이 단서 표현이 있어요: "
 VARIANTS = tuple(INSTRUCTIONS)
 
 
 class OpenAISymptomProvider:
-    def __init__(self, key: str, model: str, variant: str = "v1"):
+    def __init__(self, key: str, model: str, variant: str = "v1", vision_model: str = ""):
         self._key, self._model = key, model
+        self.vision_model = vision_model or model  # the photo check may use a stronger model
         self._instructions = INSTRUCTIONS[variant]
+        self.last_usage: dict = {}
 
     def extract(self, payload: dict, image_jpeg_b64: str | None) -> object:
         if image_jpeg_b64 is None:
@@ -149,10 +168,11 @@ class OpenAISymptomProvider:
                 self._key, self._model, self._instructions,
                 payload, "symptom_signs", Extraction.model_json_schema(), max_output_tokens=300,
             )
+        self.last_usage = {}
         return responses_json(
-            self._key, self._model, self._instructions + PHOTO_INSTRUCTIONS,
+            self._key, self.vision_model, self._instructions + PHOTO_INSTRUCTIONS,
             payload, "symptom_photo", photo_schema(), max_output_tokens=400,
-            image_jpeg_b64=image_jpeg_b64, timeout=30,
+            image_jpeg_b64=image_jpeg_b64, timeout=45, usage=self.last_usage,
         )
 
 
@@ -235,6 +255,8 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
         found, photo = read
         if photo and photo["quality"] != "clear":
             note = PHOTO_NOTE[photo["quality"]]
+        elif photo and variant == "v1":
+            found = found + from_seen(photo["seen"], signs, {f["clue_id"] for f in found})
     if found is None:
         found = rule_suggest_v1(text, signs) if variant == "v1" else rule_suggest(text, signs)
     if variant == "v1" and image is None:
@@ -242,6 +264,21 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
                  if not (f["state"] == "support" and (part_conflict(text, f["clue_id"])
                                                       or colour_conflict(text, f["clue_id"])))]
     return {"mode": mode, "suggestions": found, "note": note, "photo": photo}
+
+
+def from_seen(seen: str, signs: list[dict], have: set[str]) -> list[dict]:
+    """Signs the model described in its own words but did not mark (seen with real photos:
+    "줄기가 짙은 회갈색으로 썩어가고 있음" with no sign marked). The same wording rules as for a
+    typed description map the sentence to listed signs; the person still confirms each one."""
+    extra = []
+    if UNSURE.search(seen):
+        return extra  # "썩었는지 확실하지 않음", "반점은 없다": the model was not sure
+    for item in rule_suggest_v1(seen, signs):
+        clue = item["clue_id"]
+        if clue in have or part_conflict(seen, clue) or colour_conflict(seen, clue):
+            continue
+        extra.append({"clue_id": clue, "state": "support", "why": SEEN_WHY + seen})
+    return extra
 
 
 def model_suggest(provider: SymptomProvider, text: str, signs: list[dict],
@@ -263,21 +300,24 @@ def model_read(provider: SymptomProvider, text: str, signs: list[dict],
         logger.warning("symptom model unavailable: %s", error.detail or "unknown")
         return None
     except (ValidationError, ValueError, TypeError):
-        logger.warning("symptom model answer did not match the schema")
-        return None
+        return _reject(provider, "답 형식이 약속과 다름")
     photo = None
     if isinstance(parsed, PhotoExtraction):
         described = parsed.seen.strip()[:120]
         if FORBIDDEN.search(described) or DISEASE_WORD.search(described):
-            return None
+            return _reject(provider, f"사진 설명에 병명·금지어: {described}")
         photo = {"quality": parsed.photo, "seen": described}
         if parsed.photo != "clear":
             return [], photo
     found, seen = [], set()
     for item in parsed.observations:
         why = item.why.strip()[:120]
-        if not 0 <= item.clue < len(signs) or item.clue in seen or FORBIDDEN.search(why):
-            return None
+        if not 0 <= item.clue < len(signs):
+            return _reject(provider, "목록에 없는 단서 번호")
+        if item.clue in seen:
+            return _reject(provider, "같은 단서를 두 번 고름")
+        if FORBIDDEN.search(why) or DISEASE_WORD.search(why):
+            return _reject(provider, f"제안 이유에 병명·금지어: {why}")
         seen.add(item.clue)
         found.append({"clue_id": signs[item.clue]["id"], "state": item.state, "why": why})
     return found, photo

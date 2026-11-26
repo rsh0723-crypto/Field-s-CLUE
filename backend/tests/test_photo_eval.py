@@ -117,3 +117,46 @@ def test_http_error_detail_hides_key_like_text():
     error = HTTPError("u", 401, "x", Message(), io.BytesIO(body))
     detail = _http_detail(error)
     assert detail.startswith("HTTP 401") and "sk-" not in detail
+
+
+def test_reasoning_models_get_effort_and_room_and_usage_is_kept(monkeypatch):
+    from app.agent import provider as transport
+    from app.agent.symptoms import OpenAISymptomProvider
+
+    seen = []
+
+    def answer(status="completed", extra=None):
+        text = json.dumps({"observations": [], "photo": "clear", "seen": "빨간 열매"})
+        body = {"status": status, "usage": {"input_tokens": 1200, "output_tokens": 640,
+                                            "output_tokens_details": {"reasoning_tokens": 500}},
+                "output": [{"type": "message",
+                            "content": [{"type": "output_text", "text": text}]}]}
+        return json.dumps(body | (extra or {})).encode()
+
+    class Opener:
+        def __init__(self, data):
+            self.data = data
+
+        def open(self, request, timeout):
+            seen.append((json.loads(request.data), timeout))
+            return io.BytesIO(self.data)
+
+    monkeypatch.setattr(transport, "build_opener", lambda handler: Opener(answer()))
+    model = OpenAISymptomProvider("k", "gpt-4o-mini", vision_model="gpt-5.4-mini")
+    model.extract({"description": "", "signs": []}, "AAAA")
+    body, timeout = seen[-1]
+    assert body["model"] == "gpt-5.4-mini" and body["reasoning"] == {"effort": "low"}
+    assert body["max_output_tokens"] >= 3000 and timeout == 45
+    assert model.last_usage == {"model": "gpt-5.4-mini", "input_tokens": 1200,
+                                "output_tokens": 640, "reasoning_tokens": 500}
+    model.extract({"description": "글", "signs": []}, None)  # text stays on the main model
+    assert seen[-1][0]["model"] == "gpt-4o-mini" and "reasoning" not in seen[-1][0]
+
+    cut = answer("incomplete", {"incomplete_details": {"reason": "max_output_tokens"}})
+    monkeypatch.setattr(transport, "build_opener", lambda handler: Opener(cut))
+    try:
+        model.extract({"description": "", "signs": []}, "AAAA")
+    except transport.ProviderError as error:
+        assert "max_output_tokens" in error.detail
+    else:
+        raise AssertionError("an incomplete answer must fail with its reason")
