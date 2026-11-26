@@ -144,8 +144,10 @@ PHOTO_INSTRUCTIONS = (
     "the plant part is visible enough, 'unclear' when blurry, dark or too far, 'not_pepper' when "
     "it does not show a pepper plant. In 'seen' write one short Korean sentence of what is "
     "visible (part, colour, shape) without naming a disease. Only for a clear photo, mark "
-    "support or counter for signs the photo clearly shows."
+    "support or counter for signs the photo clearly shows. Every listed sign that your 'seen' "
+    "sentence describes must also be marked support."
 )
+SEEN_WHY = "AI가 사진에서 본 문장에 이 단서 표현이 있어요: "
 VARIANTS = tuple(INSTRUCTIONS)
 
 
@@ -249,6 +251,8 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
         found, photo = read
         if photo and photo["quality"] != "clear":
             note = PHOTO_NOTE[photo["quality"]]
+        elif photo and variant == "v1":
+            found = found + from_seen(photo["seen"], signs, {f["clue_id"] for f in found})
     if found is None:
         found = rule_suggest_v1(text, signs) if variant == "v1" else rule_suggest(text, signs)
     if variant == "v1" and image is None:
@@ -256,6 +260,19 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
                  if not (f["state"] == "support" and (part_conflict(text, f["clue_id"])
                                                       or colour_conflict(text, f["clue_id"])))]
     return {"mode": mode, "suggestions": found, "note": note, "photo": photo}
+
+
+def from_seen(seen: str, signs: list[dict], have: set[str]) -> list[dict]:
+    """Signs the model described in its own words but did not mark (seen with real photos:
+    "줄기가 짙은 회갈색으로 썩어가고 있음" with no sign marked). The same wording rules as for a
+    typed description map the sentence to listed signs; the person still confirms each one."""
+    extra = []
+    for item in rule_suggest_v1(seen, signs):
+        clue = item["clue_id"]
+        if clue in have or part_conflict(seen, clue) or colour_conflict(seen, clue):
+            continue
+        extra.append({"clue_id": clue, "state": "support", "why": SEEN_WHY + seen})
+    return extra
 
 
 def model_suggest(provider: SymptomProvider, text: str, signs: list[dict],

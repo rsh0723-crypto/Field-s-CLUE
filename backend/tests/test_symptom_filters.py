@@ -99,3 +99,18 @@ def test_lesion_words_are_not_disease_names():
         named = Photo({"observations": [], "photo": "clear", "seen": text})
         assert suggest("", SIGNS, named, image=b"\xff\xd8x")["mode"] == "rules"
         assert "병명" in named.last_reject
+
+
+def test_signs_the_model_described_but_did_not_mark_are_suggested():
+    said = Photo({"observations": [], "photo": "clear",
+                  "seen": "땅 가까운 줄기가 짙은 회갈색으로 썩어가고 있음."})
+    out = suggest("", SIGNS, said, image=b"\xff\xd8x")
+    assert [s["clue_id"] for s in out["suggestions"]] == [BASE]
+    assert out["suggestions"][0]["why"].startswith("AI가 사진에서 본 문장")
+    wilt = Photo({"observations": [], "photo": "clear", "seen": "식물이 마르고 시들어 있다."})
+    assert [s["clue_id"] for s in suggest("", SIGNS, wilt, image=b"\xff\xd8x")["suggestions"]] \
+        == [WILT]
+    plain = Photo({"observations": [], "photo": "clear", "seen": "붉은 고추가 잘 익었다."})
+    assert suggest("", SIGNS, plain, image=b"\xff\xd8x")["suggestions"] == []
+    leaf = Photo({"observations": [], "photo": "clear", "seen": "잎에 흰 곰팡이 같은 게 있다."})
+    assert suggest("", SIGNS, leaf, image=b"\xff\xd8x")["suggestions"] == []
