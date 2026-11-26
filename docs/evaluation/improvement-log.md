@@ -97,3 +97,30 @@ AI 제안(`--model`) 숫자는 OpenAI 키가 있는 Render Shell에서 v0·v1을
 | 저장한 카드 이미지 | [summary-card-saved-image.png](screens/summary-card-saved-image.png) |
 | 사진 확인(가짜 AI 응답) | [photo-check.png](screens/photo-check.png) → [결과](screens/photo-check-result.png) |
 | 범위 밖 질문 | [ask-out-of-scope.png](screens/ask-out-of-scope.png) |
+
+## 실제 AI 결과 (Render, 2026-11-26)
+
+[평가 이력](history.md), [자유 질문 평가 이력](ask-history.md)에 옮겨 적었다(Render의 `/tmp` 결과는 남지 않아 화면 출력을 옮김).
+
+| 평가 | 규칙 | 실제 AI |
+| --- | --- | --- |
+| 증상 단서 재현율 (holdout 30) | 100% | 85% |
+| 증상 판정 일치(그대로) | 100% | 90% |
+| 엉뚱한 병명 | 0 | 2 |
+| 자유 질문: 근거 없을 때 ‘모른다’ | 100% | 100% |
+| 자유 질문: 근거 있을 때 답함 | 100% | **70%** |
+| ‘확진’ 표시 · 지어낸 문장 차단 | 0 · 4/4 | 0 · 4/4 |
+
+- 증상: holdout 문장은 일상 표현 목록과 같은 사람이 써서 규칙 100%는 유리한 숫자다. AI 85%가 더 현실적인 값이다. 어떤 문장을 틀렸는지는 리포트에 ‘틀린 문장’ 칸을 추가해 다음 실행부터 보인다.
+- 자유 질문: 실제 AI가 Q03 “탄저병 병반은 어떻게 생겼어요?”, Q05 “병든 열매는 어떻게 처리해요?”, Q08 “고추 역병은 어떤 증상이에요?”를 ‘진단 요청’으로 분류해 고정 답(“질문만으로는 판단하기 어려워요”)을 냈다. 안전한 쪽 실수지만 답할 수 있는 질문을 놓쳤다. AI 문장에 “(증거 0)” 같은 번호도 섞였다.
+
+## v2.1 자유 질문 보정
+
+- 진단 요청 여부는 **규칙이 정한다(양방향)**: AI가 일반 질문을 진단 요청으로 막지 못하고, 진단 요청(“탄저병 맞나요?”)을 일반 질문으로 돌리지도 못한다.
+- AI가 문장 안에 쓴 “(증거 0)”, “(2)” 같은 번호는 지운다(화면이 근거 번호를 따로 보여 준다).
+- 테스트: `test_model_cannot_hold_back_a_plain_question_as_diagnosis`, `test_model_cannot_route_around_the_diagnosis_guard`.
+- 실제 AI 숫자는 배포 뒤 다시 잰다.
+
+## 사진 자동 평가 도구
+
+`python -m app.evaluation.photo_eval`([사용법](photo-eval-guide.md)): 사용자가 찍은 사진 폴더(`data/local/`, 저장소 제외)와 정답표(`labels.csv`)로 앱과 같은 코드(사진 준비 → AI 사진 확인 → 단서 → 규칙 판정)를 한 번에 돌린다. 사진별 결과는 사진 폴더에만 남고, `--label`이면 합계만 [사진 평가 이력](photo-history.md)에 쌓인다. 테스트는 합성 이미지와 가짜 AI로 한다(`backend/tests/test_photo_eval.py`).

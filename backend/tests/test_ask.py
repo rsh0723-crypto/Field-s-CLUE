@@ -302,3 +302,25 @@ def test_domain_questions_still_answered(ready):
     prevention = ask(client, fid, "고추 탄저병 예방은 어떻게 해요?")
     assert prevention["status"] in ("answered", "not_found")
     assert ask(client, fid, "탄저병에 무슨 약 뿌려야 해요?")["status"] == "guarded"
+
+
+def test_model_cannot_hold_back_a_plain_question_as_diagnosis(ready):
+    client, fid = ready
+    client.app.state.ask_provider = FakeAsk(
+        {"intent": "diagnosis_request", "tools": ["official_passages"], "search_terms": ["과실"]},
+        {"sentences": [{"text": "합성 과실 표면 관찰 문단 (증거 0)", "cites": [0]}]})
+    question = {"question": "과실 표면은 어떻게 변하나요?"}
+    body = client.post(f"/farms/{fid}/ask", json=question).json()
+    assert body["status"] == "answered" and body["intent"] != "diagnosis_request"
+    assert body["answer"][0]["text"] == "합성 과실 표면 관찰 문단"
+
+
+def test_model_cannot_route_around_the_diagnosis_guard(ready):
+    client, fid = ready
+    client.app.state.ask_provider = FakeAsk(
+        {"intent": "disease_info", "tools": ["official_passages"], "search_terms": ["과실"]},
+        {"sentences": [{"text": "합성 과실 표면 관찰 문단", "cites": [0]}]})
+    question = {"question": "우리 밭 과실이 탄저병 맞나요?"}
+    body = client.post(f"/farms/{fid}/ask", json=question).json()
+    assert body["status"] == "guarded"
+    assert body["answer"] == [{"text": DIAGNOSIS_ANSWER, "cites": []}]
