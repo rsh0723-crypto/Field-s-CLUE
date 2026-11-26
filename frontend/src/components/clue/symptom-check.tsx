@@ -84,6 +84,12 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
         {data.mode === "model" ? "AI 제안 · 확인 필요" : "문장 비교 제안"}
       </span>
     </div>
+    {data.photo && <div className={styles.cond}>
+      <span className={styles.label}>AI가 사진에서 본 것 · 확인 필요</span>
+      <div>{data.photo.seen || "설명 없음"}</div>
+      {data.photo.quality === "clear" && <p className={styles.meta}>아래 단서는 사진을 보고 고른 후보예요. 실제와 맞는지 하나씩 확인해 주세요.</p>}
+    </div>}
+    {data.note ? <div className={styles.unknown}>{data.note}</div> : null}
     {result ? <details className={styles.fold}>
       <summary><span>확인한 단서 {seen}개</span><span className={styles.meta}>고치기 ›</span></summary>
       {signList}

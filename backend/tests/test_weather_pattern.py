@@ -74,6 +74,9 @@ def test_save_keeps_the_pattern_and_suspected_name_and_explains_the_cause(app_ur
     assert "공식 예측 아님" in cause["weather_note"]
     assert listed[0]["suspected"] == "탄저병"
     assert listed[0]["signs"] == ["과실에 약간 움푹 들어간 원형 반점"]
+    # Summary card data: absent signs, photo count, the passages behind the cause steps.
+    assert listed[0]["absent"] == [] and listed[0]["photos"] == 0 and listed[0]["crop"]
+    assert listed[0]["sources"] and all(" · " in locator for locator in listed[0]["sources"])
     assert listed[0]["pattern"]["mean_humidity"] == 88 and listed[1]["pattern"] is None
 
 

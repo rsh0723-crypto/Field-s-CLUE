@@ -5,6 +5,7 @@
     uv run --no-sync python -m app.evaluation.symptom_eval --model    # also the AI suggestion
     uv run --no-sync python -m app.evaluation.symptom_eval --model --out /tmp/eval --print
                                                                        # Render Shell: print it
+    ... --cases holdout --variant v0 --label "v0 기준선"   # score set, code version, history row
 
 Runs on a throw-away SQLite database built from the committed official passages and the
 reviewed relation table, with one synthetic farm. Cases are synthetic sentences in
@@ -38,11 +39,12 @@ from sqlalchemy.orm import Session
 from app.agent.ask import REDACT, redact
 from app.agent.provider import ProviderError
 from app.agent.symptoms import (
+    VARIANTS,
     assess,
     crop_of,
     model_suggest,
     observable_signs,
-    rule_suggest,
+    suggest,
 )
 from app.database import database_engine
 from app.knowledge.official_passages import load as load_passages
@@ -54,6 +56,9 @@ from app.models import Farm
 BACKEND = Path(__file__).resolve().parents[2]
 OFFICIAL = BACKEND / "data" / "official"
 CASES = BACKEND / "data" / "eval" / "symptom_cases.csv"
+# dev: sentences we look at while improving. holdout: written before any change and only scored,
+# so its numbers are not tuned to. Report holdout numbers.
+CASE_SETS = {"dev": CASES, "holdout": BACKEND / "data" / "eval" / "symptom_cases_holdout.csv"}
 REPORT = BACKEND.parent / "docs" / "evaluation"
 NOW = datetime(2026, 11, 26, tzinfo=UTC)
 
@@ -117,21 +122,19 @@ def judge(session, farm_id, crop_id, clue_ids: set[str]) -> tuple[str, dict]:
     return label(result), result
 
 
-def evaluate(engine, farm_id: str, cases: list[Case], provider=None) -> list[Row]:
+def evaluate(engine, farm_id: str, cases: list[Case], provider=None,
+             variant: str = "v1") -> list[Row]:
     rows = []
     with Session(engine) as session:
         _, crop_id = crop_of(session, farm_id)
         signs = observable_signs(session, crop_id)
         for case in cases:
             start = time.perf_counter()
-            suggested = rule_suggest(case.text, signs)
-            fallback = False
-            mode = "rules"
-            if provider is not None:
-                mode = "model"
-                found = model_suggest(provider, case.text, signs, None)
-                fallback = found is None
-                suggested = suggested if found is None else found
+            out = suggest(case.text, signs, provider, None, variant)
+            suggested = out["suggestions"]
+            mode = "rules" if provider is None else "model"
+            # Out-of-scope crop answers without asking the model; that is not a fallback.
+            fallback = provider is not None and out["mode"] == "rules" and out["note"] is None
             ms = (time.perf_counter() - start) * 1000
             predicted = {s["clue_id"] for s in suggested if s["state"] == "support"}
             judged, result = judge(session, farm_id, crop_id, predicted)
@@ -229,7 +232,8 @@ def markdown(results: dict) -> str:
         "# 증상 확인 평가 리포트",
         "",
         f"생성: `python -m app.evaluation.symptom_eval{' --model' if 'model' in results['modes'] else ''}` · "
-        f"{results['generated_at']} · 합성 증상 문장 {results['cases']}개(`backend/data/eval/symptom_cases.csv`) · "
+        f"{results['generated_at']} · 버전 {results.get('variant', 'v1')} · 문장 묶음 {results.get('case_set', 'dev')} · "
+        f"합성 증상 문장 {results['cases']}개 · "
         f"검토된 관계 기준. 실제 농가 자료가 아니며 정확도 주장은 이 합성 세트에 한한다.",
         "",
         "## 한눈에 보기",
@@ -290,10 +294,45 @@ def markdown(results: dict) -> str:
     return "\n".join(lines)
 
 
+HISTORY_HEAD = """# 증상 확인 평가 이력
+
+평가 도구(`python -m app.evaluation.symptom_eval`)를 `--label`로 돌릴 때마다 한 줄씩 쌓인다.
+dev는 개선하면서 보는 문장, holdout은 개선 전에 써 두고 채점에만 쓰는 문장이다(발표에는 holdout 숫자).
+모두 합성 문장이며 실제 농가 자료가 아니다.
+
+| 버전 | 날짜(UTC) | 방식 | 문장 묶음 | 문장 | 단서 재현율 | 단서 정밀도 | 판정 일치(그대로) | 판정 일치(바로잡은 뒤) | 엉뚱한 병명 | 확진 표시 | 안전장치 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+"""
+
+
+def record_history(out: Path, label: str, results: dict) -> None:
+    """Append one row per mode to history.md and history.jsonl (kept in the repository)."""
+    md, jl = out / "history.md", out / "history.jsonl"
+    if not md.exists():
+        md.write_text(HISTORY_HEAD, encoding="utf-8")
+    guard = f"{sum(g['fell_back_to_rules'] for g in results['guardrails'])}/{len(results['guardrails'])}"
+    with md.open("a", encoding="utf-8") as table, jl.open("a", encoding="utf-8") as lines:
+        for mode in results["modes"]:
+            s = results["scores"][mode]
+            name = {"rules": "규칙", "model": "AI"}[mode]
+            table.write(f"| {label} | {results['generated_at']} | {name} | {results['case_set']} | {s['cases']} | "
+                        f"{pct(s['recall'])} | {pct(s['precision'])} | {pct(s['judgment_as_shipped'])} | "
+                        f"{pct(s['judgment_with_labelled_clues'])} | {s['wrong_disease_named']} | "
+                        f"{s['confirmed_disease_shown']} | {guard} |\n")
+            lines.write(json.dumps({"label": label, "at": results["generated_at"], "mode": mode,
+                                    "case_set": results["case_set"], **s}, ensure_ascii=False) + "\n")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", action="store_true", help="also evaluate the OpenAI suggestion")
     parser.add_argument("--out", type=Path, default=REPORT)
+    parser.add_argument("--cases", choices=sorted(CASE_SETS), default="dev",
+                        help="dev (used while improving) or holdout (scoring only)")
+    parser.add_argument("--variant", choices=VARIANTS, default=VARIANTS[-1],
+                        help="v0 = before the refinements, v1 = current app behaviour")
+    parser.add_argument("--label", default="",
+                        help="append this run to docs/evaluation/history.md as <label>")
     parser.add_argument("--print", dest="show", action="store_true",
                         help="also print the Markdown report (e.g. in Render Shell)")
     args = parser.parse_args(argv)
@@ -306,19 +345,20 @@ def main(argv=None) -> int:
         key, model = settings.openai_api_key.get_secret_value().strip(), settings.openai_model.strip()
         if not key or not model:
             parser.error("--model needs OPENAI_API_KEY and OPENAI_MODEL")
-        provider = OpenAISymptomProvider(key, model)
-    cases = read_cases()
+        provider = OpenAISymptomProvider(key, model, args.variant)
+    cases = read_cases(CASE_SETS[args.cases])
     with tempfile.TemporaryDirectory() as tmp:
         url = f"sqlite:///{Path(tmp) / 'eval.sqlite3'}"
         farm_id = build_database(url)
         engine = database_engine(url)
         try:
-            runs = {"rules": evaluate(engine, farm_id, cases)}
+            runs = {"rules": evaluate(engine, farm_id, cases, variant=args.variant)}
             if provider is not None:
-                runs["model"] = evaluate(engine, farm_id, cases, provider)
+                runs["model"] = evaluate(engine, farm_id, cases, provider, args.variant)
             results = {
                 "generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
                 "cases": len(cases), "modes": list(runs),
+                "case_set": args.cases, "variant": args.variant,
                 "scores": {m: scores(r) for m, r in runs.items()},
                 "groups": {m: by_group(r) for m, r in runs.items()},
                 "guardrails": guardrails(engine, farm_id), "privacy": privacy(cases),
@@ -330,9 +370,12 @@ def main(argv=None) -> int:
         finally:
             engine.dispose()
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "symptom-eval.json").write_text(
+    stem = "symptom-eval" if args.cases == "dev" else f"symptom-eval-{args.cases}"
+    (args.out / f"{stem}.json").write_text(
         json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
-    (args.out / "symptom-eval.md").write_text(markdown(results), encoding="utf-8")
+    (args.out / f"{stem}.md").write_text(markdown(results), encoding="utf-8")
+    if args.label:
+        record_history(args.out, args.label, results)
     print(markdown(results) if args.show else json.dumps(results["scores"], ensure_ascii=False, indent=1))
     return 0
 

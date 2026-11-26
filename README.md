@@ -40,7 +40,7 @@ Android 앱 껍데기와 카메라 미리보기 소스가 있다. 에뮬레이�
 OpenAI(Responses API)는 질문 도구 선택·근거 인용 설명·보이는 단서 번호 선택만 한다. 인용이 근거와 맞지 않거나 형식이 틀리면 규칙 응답으로 대체한다. 관리자와 자기 밭의 방문자만 호출하고, 한도가 있다.
 알림은 앱 내 알림함(지역 예보·강우 사건·사례)으로 제공한다. 기기 Push(FCM·APNs)는 구현하지 않았다(설정 화면은 ‘준비 중’).
 [비슷한 날씨 알림 자동 실행](docs/weather-pattern-job.md): 매일 06:20 KST GitHub Actions가 증상 기록 때 저장한 날씨와 새 3일 예보를 모든 밭에서 비교해 알림함에 넣는다(토큰 설정 필요, 내 기록 기반 비교·공식 예측 아님).
-[증상 확인 평가 리포트](docs/evaluation/symptom-eval.md): 합성 증상 문장 36개로 단서 제안(규칙·AI)·판정·안전장치를 잰다. `uv run --no-sync python -m app.evaluation.symptom_eval [--model]`.
+[증상 확인 평가 리포트](docs/evaluation/symptom-eval.md): 합성 증상 문장(dev 36·holdout 30)으로 단서 제안(규칙·AI)·판정·안전장치를 잰다. `uv run --no-sync python -m app.evaluation.symptom_eval [--model] [--cases holdout] [--variant v0|v1] [--label 이름]`. 버전별 점수는 [평가 이력](docs/evaluation/history.md), 바꾼 이유는 [개선 기록](docs/evaluation/improvement-log.md). 자유 질문이 근거 없을 때 ‘모른다’고 하는지는 `python -m app.evaluation.ask_eval`([이력](docs/evaluation/ask-history.md)).
 사례 사진은 위치 정보(EXIF)를 지우고 Render 영구 디스크(`PHOTO_UPLOAD_DIR`)에 저장한다. 사진으로 병명을 판정하지 않는다.
 위험 등급·병명 확정·약제 추천은 하지 않는다. 병별 기상 조건의 정량 임계값은 검증된 출처가 생길 때까지 쓰지 않는다.
 

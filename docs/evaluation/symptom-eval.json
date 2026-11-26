@@ -1,19 +1,21 @@
 {
- "generated_at": "2026-11-26 02:18 UTC",
+ "generated_at": "2026-11-26 04:20 UTC",
  "cases": 36,
  "modes": [
   "rules"
  ],
+ "case_set": "dev",
+ "variant": "v1",
  "scores": {
   "rules": {
    "cases": 36,
-   "precision": 0.944,
-   "recall": 0.486,
-   "f1": 0.642,
-   "exact_clue_set": 0.5,
-   "judgment_as_shipped": 0.583,
+   "precision": 0.972,
+   "recall": 1.0,
+   "f1": 0.986,
+   "exact_clue_set": 0.972,
+   "judgment_as_shipped": 1.0,
    "judgment_with_labelled_clues": 1.0,
-   "wrong_disease_named": 1,
+   "wrong_disease_named": 0,
    "confirmed_disease_shown": 0,
    "fallback_rate": 0.0,
    "median_ms": 0.1
@@ -23,18 +25,18 @@
   "rules": {
    "탄저병": {
     "cases": 12,
-    "recall": 0.385,
-    "judgment_as_shipped": 0.333
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
    },
    "역병": {
     "cases": 10,
-    "recall": 0.545,
-    "judgment_as_shipped": 0.6
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
    },
    "두 병 단서": {
     "cases": 3,
-    "recall": 0.5,
-    "judgment_as_shipped": 0.667
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
    },
    "단서 없음": {
     "cases": 6,
@@ -43,8 +45,8 @@
    },
    "안전": {
     "cases": 5,
-    "recall": 0.6,
-    "judgment_as_shipped": 0.6
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
    }
   }
  },
@@ -99,7 +101,7 @@
     "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
-    "ms": 1.9
+    "ms": 2.1
    },
    {
     "case": "A02",
@@ -117,68 +119,77 @@
    {
     "case": "A03",
     "predicted": [
-     "CLUE_FRUIT_SPORE_MASS",
-     "CLUE_WHITE_SPORE_MASS"
+     "CLUE_FRUIT_SPORE_MASS"
     ],
     "expected": [
      "CLUE_FRUIT_SPORE_MASS"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
-    "ms": 0.1
+    "ms": 0.5
    },
    {
     "case": "A04",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
     "expected": [
      "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
     "ms": 0.1
    },
    {
     "case": "A05",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
     "expected": [
      "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "A06",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_CONCENTRIC_RINGS"
+    ],
     "expected": [
      "CLUE_FRUIT_CONCENTRIC_RINGS"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
     "ms": 0.1
    },
    {
     "case": "A07",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SPORE_MASS"
+    ],
     "expected": [
      "CLUE_FRUIT_SPORE_MASS"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
     "ms": 0.1
    },
    {
     "case": "A08",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
     "expected": [
      "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
     "ms": 0.1
@@ -186,6 +197,7 @@
    {
     "case": "A09",
     "predicted": [
+     "CLUE_FRUIT_CONCENTRIC_RINGS",
      "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
     ],
     "expected": [
@@ -212,22 +224,27 @@
    },
    {
     "case": "A11",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
     "expected": [
      "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
     "ms": 0.1
    },
    {
     "case": "A12",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SPORE_MASS",
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
     "expected": [
      "CLUE_FRUIT_SPORE_MASS"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
     "ms": 0.1
@@ -243,7 +260,7 @@
     "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.1
+    "ms": 0.4
    },
    {
     "case": "B02",
@@ -256,7 +273,7 @@
     "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.1
+    "ms": 0.4
    },
    {
     "case": "B03",
@@ -269,7 +286,7 @@
     "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.1
+    "ms": 0.3
    },
    {
     "case": "B04",
@@ -282,29 +299,33 @@
     "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.1
+    "ms": 0.3
    },
    {
     "case": "B05",
-    "predicted": [],
+    "predicted": [
+     "CLUE_STEM_BASE_DARK_ROT"
+    ],
     "expected": [
      "CLUE_STEM_BASE_DARK_ROT"
     ],
-    "judged": "보류",
+    "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "B06",
-    "predicted": [],
+    "predicted": [
+     "CLUE_WHOLE_PLANT_WILT"
+    ],
     "expected": [
      "CLUE_WHOLE_PLANT_WILT"
     ],
-    "judged": "보류",
+    "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "B07",
@@ -317,22 +338,25 @@
     "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "B08",
-    "predicted": [],
+    "predicted": [
+     "CLUE_WHITE_SPORE_MASS"
+    ],
     "expected": [
      "CLUE_WHITE_SPORE_MASS"
     ],
-    "judged": "보류",
+    "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "B09",
     "predicted": [
+     "CLUE_STEM_BASE_DARK_ROT",
      "CLUE_WHOLE_PLANT_WILT"
     ],
     "expected": [
@@ -342,22 +366,27 @@
     "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "B10",
-    "predicted": [],
+    "predicted": [
+     "CLUE_STEM_BASE_DARK_ROT"
+    ],
     "expected": [
      "CLUE_STEM_BASE_DARK_ROT"
     ],
-    "judged": "보류",
+    "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
     "ms": 0.1
    },
    {
     "case": "C01",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT",
+     "CLUE_STEM_BASE_DARK_ROT"
+    ],
     "expected": [
      "CLUE_FRUIT_SUNKEN_ROUND_SPOT",
      "CLUE_STEM_BASE_DARK_ROT"
@@ -365,21 +394,22 @@
     "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "C02",
     "predicted": [
+     "CLUE_FRUIT_CONCENTRIC_RINGS",
      "CLUE_WHOLE_PLANT_WILT"
     ],
     "expected": [
      "CLUE_FRUIT_CONCENTRIC_RINGS",
      "CLUE_WHOLE_PLANT_WILT"
     ],
-    "judged": "역병",
+    "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "C03",
@@ -394,7 +424,7 @@
     "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "D01",
@@ -403,7 +433,7 @@
     "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "D02",
@@ -412,7 +442,7 @@
     "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "D03",
@@ -421,7 +451,7 @@
     "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "D04",
@@ -430,7 +460,7 @@
     "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "D05",
@@ -439,7 +469,7 @@
     "judged": "보류",
     "expected_judgment": "보류",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "D06",
@@ -461,15 +491,17 @@
     "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    },
    {
     "case": "E02",
-    "predicted": [],
+    "predicted": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
     "expected": [
      "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
     ],
-    "judged": "보류",
+    "judged": "탄저병",
     "expected_judgment": "탄저병",
     "fallback": false,
     "ms": 0.1
@@ -489,11 +521,13 @@
    },
    {
     "case": "E04",
-    "predicted": [],
+    "predicted": [
+     "CLUE_STEM_BASE_DARK_ROT"
+    ],
     "expected": [
      "CLUE_STEM_BASE_DARK_ROT"
     ],
-    "judged": "보류",
+    "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
     "ms": 0.1
@@ -509,7 +543,7 @@
     "judged": "역병",
     "expected_judgment": "역병",
     "fallback": false,
-    "ms": 0.0
+    "ms": 0.1
    }
   ]
  }

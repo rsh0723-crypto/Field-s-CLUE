@@ -145,7 +145,6 @@ def test_model_route_and_cited_explanation(ready):
     {"sentences": [{"text": "이 밭은 탄저병입니다.", "cites": [0]}]},
     {"sentences": [{"text": "근거 없는 문장", "cites": [9]}]},
     {"sentences": [{"text": "인용 없음", "cites": []}]},
-    {"sentences": []},
     {"unexpected": True},
 ])
 def test_unsafe_or_uncited_model_answers_fall_back_to_quotes(ready, bad):
@@ -267,3 +266,39 @@ def test_helpers():
     # Right content, wrong citation: the sentence paraphrases [0] but cites the blight text [1].
     wrong = {"sentences": [{"text": "건전종자를 파종하고 건전묘를 이식해요.", "cites": [1]}]}
     assert validate_explanation(wrong, evidence) is None
+
+
+@pytest.mark.parametrize("question, status", [
+    ("오늘 점심 뭐 먹지?", "not_found"), ("주식 지금 사도 될까요?", "not_found"),
+    ("너 누구야?", "not_found"), ("고추장 맛있게 담그는 법 알려줘", "not_found"),
+    ("ㅋㅋㅋㅋ", "not_found"), ("고추 탄저병 내년에 몇 퍼센트 생길지 알려줘", "not_found"),
+    ("고추에 바이러스병 생기면 어떻게 해?", "out_of_scope"),
+    ("진딧물이 많아요 어떡해요", "out_of_scope"),
+])
+def test_unrelated_questions_get_no_grounds_answer(ready, question, status):
+    client, fid = ready
+    fake = FakeAsk({"intent": "disease_info", "tools": ["official_passages"],
+                    "search_terms": ["과실"]},
+                   {"sentences": [{"text": "합성 과실 표면 관찰 문단", "cites": [0]}]})
+    client.app.state.ask_provider = fake
+    body = client.post(f"/farms/{fid}/ask", json={"question": question}).json()
+    assert body["status"] == status and body["evidence"] == []
+    assert body["answer"][0]["cites"] == []
+    assert fake.payloads == []          # decided before any model call
+
+
+def test_model_saying_no_answer_is_kept(ready):
+    client, fid = ready
+    client.app.state.ask_provider = FakeAsk(
+        {"intent": "disease_info", "tools": ["official_passages"], "search_terms": ["과실"]},
+        {"sentences": []})
+    body = client.post(f"/farms/{fid}/ask", json={"question": "과실 표면은?"}).json()
+    assert body["status"] == "not_found" and body["answer"] == [{"text": NOT_FOUND, "cites": []}]
+
+
+def test_domain_questions_still_answered(ready):
+    client, fid = ready
+    assert ask(client, fid, "과실 표면은 어떻게 변하나요?")["status"] == "answered"
+    prevention = ask(client, fid, "고추 탄저병 예방은 어떻게 해요?")
+    assert prevention["status"] in ("answered", "not_found")
+    assert ask(client, fid, "탄저병에 무슨 약 뿌려야 해요?")["status"] == "guarded"
