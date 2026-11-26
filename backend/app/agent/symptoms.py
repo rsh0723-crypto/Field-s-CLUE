@@ -102,7 +102,18 @@ PHOTO_NOTE = {
     "no_model": "사진을 AI로 확인하지 못했어요. 본 모습을 문장으로 적어 주시면 문장으로 "
                 "살펴볼게요.",
 }
-DISEASE_WORD = re.compile(r"탄저|역병|병")
+# Disease names in what the model says it sees. "병반"(lesion) and "병든"(diseased) are plain
+# descriptions used by the official text, so they are allowed (seen with a real model 2026-11-26).
+DISEASE_WORD = re.compile(r"탄저|역병|병명|병(?![반든들])")
+
+
+def _reject(provider, reason: str) -> None:
+    """Note why a model answer was not used (for logs and the photo evaluation)."""
+    logger.warning("symptom model answer not used: %s", reason)
+    try:
+        provider.last_reject = reason
+    except AttributeError:
+        pass
 
 
 class SymptomProvider(Protocol):
@@ -266,21 +277,24 @@ def model_read(provider: SymptomProvider, text: str, signs: list[dict],
         logger.warning("symptom model unavailable: %s", error.detail or "unknown")
         return None
     except (ValidationError, ValueError, TypeError):
-        logger.warning("symptom model answer did not match the schema")
-        return None
+        return _reject(provider, "답 형식이 약속과 다름")
     photo = None
     if isinstance(parsed, PhotoExtraction):
         described = parsed.seen.strip()[:120]
         if FORBIDDEN.search(described) or DISEASE_WORD.search(described):
-            return None
+            return _reject(provider, f"사진 설명에 병명·금지어: {described}")
         photo = {"quality": parsed.photo, "seen": described}
         if parsed.photo != "clear":
             return [], photo
     found, seen = [], set()
     for item in parsed.observations:
         why = item.why.strip()[:120]
-        if not 0 <= item.clue < len(signs) or item.clue in seen or FORBIDDEN.search(why):
-            return None
+        if not 0 <= item.clue < len(signs):
+            return _reject(provider, "목록에 없는 단서 번호")
+        if item.clue in seen:
+            return _reject(provider, "같은 단서를 두 번 고름")
+        if FORBIDDEN.search(why) or DISEASE_WORD.search(why):
+            return _reject(provider, f"제안 이유에 병명·금지어: {why}")
         seen.add(item.clue)
         found.append({"clue_id": signs[item.clue]["id"], "state": item.state, "why": why})
     return found, photo

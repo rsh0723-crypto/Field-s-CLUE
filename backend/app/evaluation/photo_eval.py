@@ -106,9 +106,10 @@ class Recorder:
 
     def __init__(self, provider):
         self.provider, self.error, self.seconds, self.usage = provider, "", 0.0, {}
+        self.last_reject = ""
 
     def extract(self, payload, image):
-        self.error, self.usage = "", {}
+        self.error, self.usage, self.last_reject = "", {}, ""
         start = time.perf_counter()
         try:
             return self.provider.extract(payload, image)
@@ -140,7 +141,8 @@ def evaluate(engine, farm_id: str, folder: Path, rows: list[dict], provider) -> 
             judged, _ = judge(session, farm_id, crop_id, predicted)
             failure = ""
             if provider and (result or {}).get("mode") != "model":
-                failure = provider.error or "AI 답이 형식에 맞지 않거나 금지어(병명 등)가 있어 버림"
+                failure = provider.error or (f"AI 답을 버림: {provider.last_reject}"
+                                             if provider.last_reject else "AI 답을 버림")
             out.append({
                 "error": failure,
                 "id": f"P{index:02d}", "file": row["file"], "kind": row["kind"], "kind_name": kind_name,

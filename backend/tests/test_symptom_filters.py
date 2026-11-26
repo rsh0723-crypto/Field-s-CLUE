@@ -88,3 +88,14 @@ def test_photo_description_cannot_name_a_disease():
 def test_photo_without_model_says_so():
     out = suggest("", SIGNS, None, image=b"\xff\xd8x")
     assert out["mode"] == "rules" and "문장" in out["note"]
+
+
+def test_lesion_words_are_not_disease_names():
+    for text in ("과실에 병반이 있어요.", "병든 열매가 보여요.", "병들어 시든 포기예요."):
+        clear = Photo({"observations": [{"clue": 0, "state": "support", "why": "병반이 보여요"}],
+                       "photo": "clear", "seen": text})
+        assert suggest("", SIGNS, clear, image=b"\xff\xd8x")["mode"] == "model"
+    for text in ("탄저병 같아요.", "역병이 의심돼요.", "병이 생겼어요."):
+        named = Photo({"observations": [], "photo": "clear", "seen": text})
+        assert suggest("", SIGNS, named, image=b"\xff\xd8x")["mode"] == "rules"
+        assert "병명" in named.last_reject
