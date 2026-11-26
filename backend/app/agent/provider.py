@@ -106,7 +106,8 @@ def responses_json(key: str, model: str, instructions: str, payload: object, nam
         raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.", _http_detail(error)) from None
     except (URLError, OSError) as error:
         reason = "시간 초과" if "timed out" in str(error) else type(error).__name__
-        raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.", f"연결 실패: {reason}") from None
+        raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.",
+                            f"연결 실패: {reason}") from None
     except (ValueError, KeyError, TypeError) as error:
         raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.",
                             f"응답 형식 오류: {type(error).__name__}") from None
