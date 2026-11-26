@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     kakao_rest_api_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = ""
+    # Optional: a different model for the photo check only (empty = OPENAI_MODEL).
+    openai_vision_model: str = ""
     demo_auth_enabled: bool = Field(
         default_factory=lambda: os.environ.get("RENDER", "").lower() == "true"
     )

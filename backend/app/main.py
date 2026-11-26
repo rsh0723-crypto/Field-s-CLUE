@@ -59,7 +59,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.agent_provider = OpenAIProvider(api_key, model) if api_key and model else None
     app.state.ask_provider = OpenAIAskProvider(api_key, model) if api_key and model else None
     app.state.symptom_provider = (
-        OpenAISymptomProvider(api_key, model) if api_key and model else None
+        OpenAISymptomProvider(api_key, model, vision_model=settings.openai_vision_model.strip())
+        if api_key and model else None
     )
     app.state.agent_draft_key = token_bytes(32)
     app.state.weather_pattern = KmaPattern(settings.forecast_api_key.get_secret_value().strip())

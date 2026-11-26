@@ -45,3 +45,16 @@ mkdir backend\data\local\photo-eval
 - `backend\data\local\photo-eval\photo-eval.md`: 사진별로 AI가 본 상태·문장·단서·판정. 내 컴퓨터에만 있다.
 - `docs/evaluation/photo-history.md`: 합계 한 줄(사진 상태 맞힘, 판정 일치, 병든 사진 맞힘, 멀쩡한 사진 보류, 다시 찍기 안내, 엉뚱한 병명). 이 파일만 커밋한다.
 - 판정은 사람이 단서를 고치기 전, AI 제안을 그대로 둔 값이다.
+
+## 다른 모델로 비교하기
+
+사진 확인에만 쓸 모델을 `OPENAI_VISION_MODEL`로 바꿔 같은 사진을 다시 돌린다(비우면 `OPENAI_MODEL`). 이름표에 모델을 적을 필요는 없다. 이력 표에 모델·응답 시간·1장당 추정 비용이 함께 남는다.
+
+```powershell
+$env:OPENAI_VISION_MODEL = "gpt-5.4-mini"
+py -m uv run --directory backend --no-sync python -m app.evaluation.photo_eval --dir data/local/photo-eval --label "사진 1차"
+```
+
+- 생각(추론)형 모델(gpt-5 계열, o 계열)은 생각 단계 ‘낮음’과 넉넉한 답 길이로 부른다. 답이 잘리면 `응답 미완료: max_output_tokens`가 실패 이유로 나온다.
+- 추정 비용은 실제 토큰 수에 가격표(2026-11-26 확인, 1달러 1,400원)를 곱한 값이다. 정확한 금액은 OpenAI 사용량 화면에서 확인한다.
+- 앱에 적용하려면 Render 환경변수에 `OPENAI_VISION_MODEL`을 넣는다. 글 단서 제안·자유 질문은 `OPENAI_MODEL`을 그대로 쓴다.

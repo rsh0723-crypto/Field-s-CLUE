@@ -139,9 +139,11 @@ VARIANTS = tuple(INSTRUCTIONS)
 
 
 class OpenAISymptomProvider:
-    def __init__(self, key: str, model: str, variant: str = "v1"):
+    def __init__(self, key: str, model: str, variant: str = "v1", vision_model: str = ""):
         self._key, self._model = key, model
+        self.vision_model = vision_model or model  # the photo check may use a stronger model
         self._instructions = INSTRUCTIONS[variant]
+        self.last_usage: dict = {}
 
     def extract(self, payload: dict, image_jpeg_b64: str | None) -> object:
         if image_jpeg_b64 is None:
@@ -149,10 +151,11 @@ class OpenAISymptomProvider:
                 self._key, self._model, self._instructions,
                 payload, "symptom_signs", Extraction.model_json_schema(), max_output_tokens=300,
             )
+        self.last_usage = {}
         return responses_json(
-            self._key, self._model, self._instructions + PHOTO_INSTRUCTIONS,
+            self._key, self.vision_model, self._instructions + PHOTO_INSTRUCTIONS,
             payload, "symptom_photo", photo_schema(), max_output_tokens=400,
-            image_jpeg_b64=image_jpeg_b64, timeout=30,
+            image_jpeg_b64=image_jpeg_b64, timeout=45, usage=self.last_usage,
         )
 
 
