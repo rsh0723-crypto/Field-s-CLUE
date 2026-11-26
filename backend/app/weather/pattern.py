@@ -8,12 +8,13 @@ configurable tolerances (not validated thresholds). Reminders follow the farm's 
 setting and go to the in-app inbox only.
 """
 
+import hmac
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -26,7 +27,7 @@ from app.forecast import ForecastError, fetch_forecast, release_time
 from app.routes import farm_exists
 from app.weather.alert_policy import DEFAULT_POLICY
 from app.weather.farm_alerts import own_records_enabled
-from app.weather.models import alerts
+from app.weather.models import alerts, farm_settings
 from app.weather.summary import KST, RAIN_TYPES, parse_forecast
 
 RULE_VERSION = "weather-pattern-1"
@@ -195,3 +196,69 @@ def pattern_check(farm_id: UUID, request: Request):
                          datetime.now(UTC), rules)
     except SQLAlchemyError:
         raise HTTPException(503, "날씨 비교를 하지 못했어요. 잠시 후 다시 시도해 주세요.") from None
+
+
+class CachedSource:
+    """One forecast call per grid in a run: neighbouring farms share a 5 km grid."""
+
+    def __init__(self, source: PatternSource):
+        self.source, self.seen = source, {}
+
+    def upcoming(self, grid, now):
+        if grid not in self.seen:
+            self.seen[grid] = self.source.upcoming(grid, now)
+        return self.seen[grid]
+
+
+def farms_to_check(session: Session, limit: int) -> list[str]:
+    """Farms with own-record alerts on that kept at least one symptom weather snapshot."""
+    rows = session.execute(
+        select(cases.c.farm_id)
+        .join(case_weather_snapshots, case_weather_snapshots.c.case_id == cases.c.id)
+        .join(farm_settings, farm_settings.c.farm_id == cases.c.farm_id)
+        .where(farm_settings.c.own_record_alerts.is_(True))
+        .group_by(cases.c.farm_id)
+        .order_by(cases.c.farm_id)
+        .limit(limit)
+    ).scalars().all()
+    return [str(row) for row in rows]
+
+
+def check_all(engine, source: PatternSource, now: datetime,
+              rules: PatternRules = DEFAULT_RULES, limit: int = 500) -> dict:
+    """The daily job: compare every eligible farm once; alerts are deduplicated per case and day,
+    so running twice in a day adds nothing. One farm failing does not stop the others."""
+    with Session(engine) as session:
+        farm_ids = farms_to_check(session, limit)
+    cached = CachedSource(source)
+    counts: dict[str, int] = {}
+    delivered = matched_farms = failed = 0
+    for farm_id in farm_ids:
+        try:
+            with Session(engine) as session, session.begin():
+                result = check(session, farm_id, cached, now, rules)
+        except SQLAlchemyError:
+            failed += 1
+            continue
+        counts[result["status"]] = counts.get(result["status"], 0) + 1
+        delivered += result["delivered"]
+        matched_farms += bool(result["matches"])
+    return {"rule_version": RULE_VERSION, "checked_at": now.isoformat(), "farms": len(farm_ids),
+            "forecast_grids": len(cached.seen), "matched_farms": matched_farms,
+            "delivered": delivered, "failed": failed, "by_status": counts}
+
+
+jobs_router = APIRouter(prefix="/jobs", tags=["scheduled jobs"])
+
+
+@jobs_router.post("/weather-pattern")
+def weather_pattern_job(request: Request, x_job_token: str = Header(default="")):
+    """Daily all-farms comparison for the scheduler. Off unless PATTERN_JOB_TOKEN is set."""
+    expected = request.app.state.settings.pattern_job_token.get_secret_value()
+    if not expected:
+        raise HTTPException(404, "Not Found")
+    if not hmac.compare_digest(x_job_token.encode(), expected.encode()):
+        raise HTTPException(401, "작업 토큰이 맞지 않아요.")
+    rules = PatternRules(min_gap_days=request.app.state.settings.pattern_min_gap_days)
+    return check_all(request.app.state.engine, request.app.state.weather_pattern,
+                     datetime.now(UTC), rules)

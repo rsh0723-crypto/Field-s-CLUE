@@ -384,6 +384,7 @@ class DemoAccessMiddleware(BaseHTTPMiddleware):
         public = path in {
             "/health", "/auth/session", "/auth/login", "/auth/logout",
             "/auth/review", "/auth/visit",
+            "/jobs/weather-pattern",  # checks its own X-Job-Token (PATTERN_JOB_TOKEN)
         }
         if self.service.settings.demo_auth_enabled and not public and request.method != "OPTIONS":
             try:
