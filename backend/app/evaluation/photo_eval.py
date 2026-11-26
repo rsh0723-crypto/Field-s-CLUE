@@ -97,7 +97,8 @@ def read_labels(folder: Path) -> list[dict]:
 
 # USD per 1M tokens (input, output incl. thinking), from OpenAI's pricing pages on 2026-11-26.
 # Only for an estimate printed next to the measured tokens; check the live pricing page.
-PRICES = {"gpt-4o-mini": (0.15, 0.60), "gpt-5.4-mini": (0.75, 4.50), "gpt-5.4-nano": (0.20, 1.25)}
+PRICES = {"gpt-4o-mini": (0.15, 0.60), "gpt-5.4-mini": (0.75, 4.50), "gpt-5.4-nano": (0.20, 1.25),
+          "gpt-5.4": (2.50, 15.00)}
 KRW_PER_USD = 1400
 
 
