@@ -22,6 +22,13 @@ from sqlalchemy.orm import Session
 from app.agent import tools
 from app.agent.ask import FORBIDDEN, redact
 from app.agent.provider import ProviderError, responses_json
+from app.agent.symptom_filters import (
+    OTHER_CROP_NOTE,
+    colour_conflict,
+    everyday_suggest,
+    other_crop,
+    part_conflict,
+)
 from app.cases.models import case_observations, case_weather_snapshots, cases
 from app.demo_registry import seeded
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL, get_reviewed_actions
@@ -72,18 +79,36 @@ class SymptomProvider(Protocol):
     def extract(self, payload: dict, image_jpeg_b64: str | None) -> object: ...
 
 
+INSTRUCTIONS = {
+    "v0": (
+        "A Korean pepper farmer describes what they see; a photo may be attached. From the "
+        "numbered list of visible signs only, return the signs the description or photo "
+        "clearly shows (support) or clearly rules out (counter). Use unknown when unsure. "
+        "Give a short Korean reason about what is visible. Never name a disease, pesticide, "
+        "dose or interval."
+    ),
+    "v1": (
+        "A Korean pepper farmer describes what they see; a photo may be attached. From the "
+        "numbered list of visible signs only, return the signs the description or photo "
+        "clearly shows (support) or clearly rules out (counter). Each sign belongs to one plant "
+        "part (fruit, stem base or whole plant); mark support only when the described part "
+        "matches that sign. Symptoms on leaves, pests, poor growth or work notes match none of "
+        "the signs: return an empty list. Use unknown when unsure. "
+        "Give a short Korean reason about what is visible. Never name a disease, pesticide, "
+        "dose or interval."
+    ),
+}
+VARIANTS = tuple(INSTRUCTIONS)
+
+
 class OpenAISymptomProvider:
-    def __init__(self, key: str, model: str):
+    def __init__(self, key: str, model: str, variant: str = "v1"):
         self._key, self._model = key, model
+        self._instructions = INSTRUCTIONS[variant]
 
     def extract(self, payload: dict, image_jpeg_b64: str | None) -> object:
         return responses_json(
-            self._key, self._model,
-            "A Korean pepper farmer describes what they see; a photo may be attached. From the "
-            "numbered list of visible signs only, return the signs the description or photo "
-            "clearly shows (support) or clearly rules out (counter). Use unknown when unsure. "
-            "Give a short Korean reason about what is visible. Never name a disease, pesticide, "
-            "dose or interval.",
+            self._key, self._model, self._instructions,
             payload, "symptom_signs", Extraction.model_json_schema(), max_output_tokens=300,
             image_jpeg_b64=image_jpeg_b64,
         )
@@ -137,6 +162,37 @@ def rule_suggest(text: str, signs: list[dict]) -> list[dict]:
             found.append({"clue_id": sign["id"], "state": "support",
                           "why": "설명에 비슷한 표현이 있어요."})
     return found
+
+
+def rule_suggest_v1(text: str, signs: list[dict]) -> list[dict]:
+    """Label overlap plus operator-written everyday wording (symptom_filters.EVERYDAY)."""
+    found = rule_suggest(text, signs)
+    have = {f["clue_id"] for f in found}
+    for clue in everyday_suggest(text, {s["id"] for s in signs}):
+        if clue not in have:
+            found.append({"clue_id": clue, "state": "support",
+                          "why": "설명에 이 단서를 가리키는 일상 표현이 있어요."})
+    return found
+
+
+def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = None,
+            image: bytes | None = None, variant: str = "v1") -> dict:
+    """Suggested signs for a description: model when available, else rules (both refined in v1).
+
+    Returns {"mode", "suggestions", "note"}; the person confirms every suggestion.
+    """
+    if variant == "v1" and image is None and other_crop(text):
+        return {"mode": "rules", "suggestions": [], "note": OTHER_CROP_NOTE}
+    found = model_suggest(provider, text, signs, image) if provider and signs else None
+    mode = "model"
+    if found is None:
+        mode = "rules"
+        found = rule_suggest_v1(text, signs) if variant == "v1" else rule_suggest(text, signs)
+    if variant == "v1" and image is None:
+        found = [f for f in found
+                 if not (f["state"] == "support" and (part_conflict(text, f["clue_id"])
+                                                      or colour_conflict(text, f["clue_id"])))]
+    return {"mode": mode, "suggestions": found, "note": None}
 
 
 def model_suggest(provider: SymptomProvider, text: str, signs: list[dict],

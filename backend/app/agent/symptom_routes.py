@@ -16,10 +16,9 @@ from app.agent.symptoms import (
     assess,
     crop_of,
     decode_image,
-    model_suggest,
     observable_signs,
-    rule_suggest,
     save,
+    suggest,
     symptom_cases,
 )
 from app.routes import farm_exists
@@ -94,7 +93,7 @@ def suggest_with_rules(request: Request, farm_id: UUID,
             listed = observable_signs(session, crop_id)
     except SQLAlchemyError:
         raise _failure() from None
-    return {"mode": "rules", "suggestions": rule_suggest(text, listed), "signs": listed}
+    return suggest(text, listed) | {"signs": listed}
 
 
 @router.post("/suggest")
@@ -110,10 +109,7 @@ def suggest_with_model(request: Request, farm_id: UUID, body: SuggestIn):
     except SQLAlchemyError:
         raise _failure() from None
     provider = request.app.state.symptom_provider
-    found = model_suggest(provider, body.text, listed, image) if provider and listed else None
-    if found is None:
-        return {"mode": "rules", "suggestions": rule_suggest(body.text, listed), "signs": listed}
-    return {"mode": "model", "suggestions": found, "signs": listed}
+    return suggest(body.text, listed, provider, image) | {"signs": listed}
 
 
 @router.get("/assess")

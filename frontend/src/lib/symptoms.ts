@@ -3,7 +3,7 @@
 export type SignState = "support" | "counter" | "unknown";
 export type Sign = { id: string; label: string; locator: string; quote: string };
 export type Suggestion = { clue_id: string; state: SignState; why: string };
-export type SuggestResponse = { mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[] };
+export type SuggestResponse = { mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[]; note?: string | null };
 export type WeatherPattern = {
   from: string; to: string; hours: number; rain_hours: number; mean_temp: number; max_temp: number;
   mean_humidity: number; max_humidity: number; source: string;

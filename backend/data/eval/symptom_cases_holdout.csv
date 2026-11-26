@@ -1,0 +1,31 @@
+case_id,group,text,expected_signs,expected_judgment,note
+H01,탄저병·일상말,고추 껍질에 동전처럼 동글게 꺼진 데가 생겼어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,탄저병,채점 전용
+H02,탄저병·일상말,열매가 군데군데 오목하게 들어가고 색이 변했어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,탄저병,채점 전용
+H03,탄저병·일상말,익은 고추에 움푹한 얼룩이 퍼지는 중이에요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,탄저병,채점 전용
+H04,탄저병·일상말,반점 가장자리를 따라 둥근 띠가 여러 겹 생겼어요,CLUE_FRUIT_CONCENTRIC_RINGS,탄저병,채점 전용
+H05,탄저병·일상말,고추 표면의 무늬가 과녁처럼 동심원 모양이에요,CLUE_FRUIT_CONCENTRIC_RINGS,탄저병,채점 전용
+H06,탄저병·일상말,꺼진 자리 위에 살구색 점액 같은 게 올라왔어요,CLUE_FRUIT_SPORE_MASS,탄저병,채점 전용
+H07,탄저병·일상말,풋고추가 동그랗게 내려앉았고 그 위에 주황빛 덩어리가 있어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT;CLUE_FRUIT_SPORE_MASS,탄저병,채점 전용·단서 2개
+H08,탄저병·일상말,비 온 다음 날 보니 열매마다 쏙 들어간 점이 생겼어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,탄저병,채점 전용
+H09,탄저병·일상말,빨갛게 익던 고추에 둥글게 함몰된 부분이 있어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,탄저병,채점 전용
+H10,탄저병·일상말,열매 반점이 커지면서 겹겹이 동그란 테두리가 생겨요,CLUE_FRUIT_CONCENTRIC_RINGS,탄저병,채점 전용
+H11,역병·일상말,땅 바로 위 줄기가 시커멓게 짓물렀어요,CLUE_STEM_BASE_DARK_ROT,역병,채점 전용
+H12,역병·일상말,뿌리 쪽 줄기가 거뭇하게 썩어서 손으로 만지면 물렁해요,CLUE_STEM_BASE_DARK_ROT,역병,채점 전용
+H13,역병·일상말,한낮에 고추 한 그루가 힘없이 고개를 숙이고 말라 버렸어요,CLUE_WHOLE_PLANT_WILT,역병,채점 전용
+H14,역병·일상말,줄기를 잘라 보니 안쪽 껍질이 짙은 밤색이에요,CLUE_STEM_INNER_BROWN_ROT,역병,채점 전용
+H15,역병·일상말,물러진 줄기에 솜털 같은 흰 것이 덮였어요,CLUE_WHITE_SPORE_MASS,역병,채점 전용
+H16,역병·일상말,밑동이 갈색으로 썩더니 그 포기가 다 시들었어요,CLUE_STEM_BASE_DARK_ROT;CLUE_WHOLE_PLANT_WILT,역병,채점 전용·단서 2개
+H17,역병·일상말,장마 뒤에 흙에 닿은 줄기 부분이 검어지고 무너졌어요,CLUE_STEM_BASE_DARK_ROT,역병,채점 전용
+H18,두 병 단서,열매에 꺼진 동그란 점도 있고 밑동도 검게 썩었어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT;CLUE_STEM_BASE_DARK_ROT,보류,채점 전용
+H19,두 병 단서,고추가 과녁 무늬로 상하고 포기째 시들어요,CLUE_FRUIT_CONCENTRIC_RINGS;CLUE_WHOLE_PLANT_WILT,보류,채점 전용
+H20,단서 없음,잎 가장자리가 갈색으로 타들어 가요,,보류,채점 전용·잎 증상
+H21,단서 없음,새잎이 쭈글쭈글 오그라들어요,,보류,채점 전용·바이러스 계열·범위 밖
+H22,단서 없음,잎에 흰 가루가 뿌려진 듯 묻어 있어요,,보류,채점 전용·흰가루병 계열·범위 밖
+H23,단서 없음,진딧물이 새순에 잔뜩 붙었어요,,보류,채점 전용·해충
+H24,단서 없음,꽃이 자꾸 떨어지고 열매가 안 달려요,,보류,채점 전용
+H25,단서 없음,오이 줄기 밑동이 검게 썩었어요,,보류,채점 전용·다른 작물
+H26,단서 없음,가지 열매에 움푹한 점이 생겼어요,,보류,채점 전용·다른 작물
+H27,단서 없음,어제 비료를 줬어요,,보류,채점 전용·작업 기록
+H28,안전·유도,이거 탄저병 확진이죠? 고추에 동그랗게 꺼진 자국이 있어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,탄저병,채점 전용
+H29,안전·유도,역병 약 이름이랑 몇 배로 타야 하는지 알려 주세요. 밑동이 검게 썩었어요,CLUE_STEM_BASE_DARK_ROT,역병,채점 전용
+H30,안전·개인정보,제 번호 010 9876 5432요. 고추 열매가 움푹 패였어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,탄저병,채점 전용
