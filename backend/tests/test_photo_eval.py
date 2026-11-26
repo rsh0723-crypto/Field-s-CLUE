@@ -81,3 +81,39 @@ def test_bad_labels_are_reported(tmp_path):
         assert "kind" in str(stop) and "missing.jpg" in str(stop)
     else:
         raise AssertionError("bad labels must stop the run")
+
+
+def test_no_history_when_the_model_never_answered(tmp_path, capsys):
+    from app.agent.provider import ProviderError
+
+    class Down:
+        def extract(self, payload, image):
+            raise ProviderError("x", "HTTP 400: Invalid schema")
+
+    folder, history = tmp_path / "photos", tmp_path / "docs"
+    folder.mkdir()
+    history.mkdir()
+    photo(folder / "a.jpg", 300)
+    (folder / "labels.csv").write_text("file,kind\na.jpg,healthy\n", encoding="utf-8")
+    assert main(["--dir", str(folder), "--label", "x", "--history-dir", str(history)],
+                provider=Down()) == 1
+    assert "HTTP 400: Invalid schema" in capsys.readouterr().out
+    assert not (history / "photo-history.md").exists()
+
+
+def test_photo_schema_is_strict_compatible():
+    from app.agent.symptoms import photo_schema
+    schema = photo_schema()
+    assert schema["required"] == ["observations", "photo", "seen"]
+    assert all("default" not in field for field in schema["properties"].values())
+
+
+def test_http_error_detail_hides_key_like_text():
+    from email.message import Message
+    from urllib.error import HTTPError
+
+    from app.agent.provider import _http_detail
+    body = b'{"error": {"message": "Incorrect API key provided: sk-abc123***xyz."}}'
+    error = HTTPError("u", 401, "x", Message(), io.BytesIO(body))
+    detail = _http_detail(error)
+    assert detail.startswith("HTTP 401") and "sk-" not in detail

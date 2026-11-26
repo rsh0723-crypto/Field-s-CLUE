@@ -10,6 +10,7 @@ Roles (decision 0003):
 
 import base64
 import binascii
+import logging
 import re
 from datetime import UTC, datetime
 from typing import Literal, Protocol
@@ -39,6 +40,7 @@ from app.models import Farm, Record, StatusChange
 from app.rules.candidates import Observation
 from app.rules.candidates import rank_candidates as apply_rules
 
+logger = logging.getLogger(__name__)
 State = Literal["support", "counter", "unknown"]
 MAX_TEXT = 300
 MAX_IMAGE_BYTES = 1_500_000
@@ -87,6 +89,9 @@ class PhotoExtraction(Extraction):
 def photo_schema() -> dict:
     schema = PhotoExtraction.model_json_schema()
     schema["required"] = list(schema["properties"])  # strict JSON schema: every field required
+    for field in schema["properties"].values():
+        field.pop("default", None)  # strict structured outputs do not take 'default'
+    schema.pop("description", None)
     return schema
 
 
@@ -147,7 +152,7 @@ class OpenAISymptomProvider:
         return responses_json(
             self._key, self._model, self._instructions + PHOTO_INSTRUCTIONS,
             payload, "symptom_photo", photo_schema(), max_output_tokens=400,
-            image_jpeg_b64=image_jpeg_b64,
+            image_jpeg_b64=image_jpeg_b64, timeout=30,
         )
 
 
@@ -254,7 +259,11 @@ def model_read(provider: SymptomProvider, text: str, signs: list[dict],
     try:
         raw = provider.extract(payload, encoded)
         parsed = (PhotoExtraction if image else Extraction).model_validate(raw)
-    except (ProviderError, ValidationError, ValueError, TypeError):
+    except ProviderError as error:
+        logger.warning("symptom model unavailable: %s", error.detail or "unknown")
+        return None
+    except (ValidationError, ValueError, TypeError):
+        logger.warning("symptom model answer did not match the schema")
         return None
     photo = None
     if isinstance(parsed, PhotoExtraction):

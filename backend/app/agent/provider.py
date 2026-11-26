@@ -1,7 +1,8 @@
 import json
+import re
 from collections.abc import Callable
 from typing import Protocol, TypedDict
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
 
 from app.agent.schemas import ModelSelection, State
@@ -20,7 +21,27 @@ class ProviderInput(TypedDict):
 
 
 class ProviderError(Exception):
-    """Provider failure with no underlying request or response contents."""
+    """Provider failure with no underlying request or response contents.
+
+    `detail` is a short reason safe to show an operator (status code and the API's error
+    message with any key-like text removed); it never holds the request or the key.
+    """
+
+    def __init__(self, message: str, detail: str = ""):
+        super().__init__(message)
+        self.detail = detail
+
+
+KEYISH = re.compile(r"sk-[A-Za-z0-9*_\-]+")
+
+
+def _http_detail(error: HTTPError) -> str:
+    try:
+        body = json.loads(error.read(4096) or b"{}")
+        message = str(body.get("error", {}).get("message", ""))[:300]
+    except (ValueError, OSError, AttributeError):
+        message = ""
+    return f"HTTP {error.code}: {KEYISH.sub('[키 가림]', message)}".strip()
 
 
 class Provider(Protocol):
@@ -37,7 +58,7 @@ class FakeProvider:
 
 def responses_json(key: str, model: str, instructions: str, payload: object, name: str,
                    schema: dict, max_output_tokens: int = 512,
-                   image_jpeg_b64: str | None = None) -> object:
+                   image_jpeg_b64: str | None = None, timeout: float = 12) -> object:
     """One bounded Responses API call that must return a single strict JSON object.
 
     With `image_jpeg_b64`, the request carries one re-encoded JPEG (no EXIF) next to the text.
@@ -64,7 +85,7 @@ def responses_json(key: str, model: str, instructions: str, payload: object, nam
             json.dumps(body).encode("utf-8"),
             {"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
         )
-        with build_opener(NoRedirect()).open(request, timeout=12) as response:
+        with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
             data = response.read(MAX_RESPONSE_BYTES + 1)
         if len(data) > MAX_RESPONSE_BYTES:
             raise ValueError
@@ -81,8 +102,14 @@ def responses_json(key: str, model: str, instructions: str, payload: object, nam
         if len(texts) != 1:
             raise ValueError
         return json.loads(texts[0])
-    except (URLError, OSError, ValueError, KeyError, TypeError):
-        raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.") from None
+    except HTTPError as error:
+        raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.", _http_detail(error)) from None
+    except (URLError, OSError) as error:
+        reason = "시간 초과" if "timed out" in str(error) else type(error).__name__
+        raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.", f"연결 실패: {reason}") from None
+    except (ValueError, KeyError, TypeError) as error:
+        raise ProviderError("설명 공급자 응답을 사용할 수 없습니다.",
+                            f"응답 형식 오류: {type(error).__name__}") from None
 
 
 class OpenAIProvider:

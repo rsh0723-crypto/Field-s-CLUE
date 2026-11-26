@@ -30,6 +30,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 from sqlalchemy.orm import Session
 
+from app.agent.provider import ProviderError
 from app.agent.symptoms import MAX_IMAGE_BYTES, crop_of, observable_signs, suggest
 from app.database import database_engine
 from app.evaluation.symptom_eval import REPORT, build_database, judge, pct
@@ -93,8 +94,24 @@ def read_labels(folder: Path) -> list[dict]:
     return rows
 
 
+class Recorder:
+    """Passes calls to the provider and keeps why the last one failed (for the operator)."""
+
+    def __init__(self, provider):
+        self.provider, self.error = provider, ""
+
+    def extract(self, payload, image):
+        self.error = ""
+        try:
+            return self.provider.extract(payload, image)
+        except ProviderError as error:
+            self.error = error.detail or "AI 호출 실패"
+            raise
+
+
 def evaluate(engine, farm_id: str, folder: Path, rows: list[dict], provider) -> list[dict]:
     out = []
+    provider = Recorder(provider) if provider else None
     with Session(engine) as session:
         _, crop_id = crop_of(session, farm_id)
         signs = observable_signs(session, crop_id)
@@ -110,7 +127,11 @@ def evaluate(engine, farm_id: str, folder: Path, rows: list[dict], provider) -> 
             predicted = {s["clue_id"] for s in (result or {}).get("suggestions", [])
                          if s["state"] == "support"}
             judged, _ = judge(session, farm_id, crop_id, predicted)
+            failure = ""
+            if provider and (result or {}).get("mode") != "model":
+                failure = provider.error or "AI 답이 형식에 맞지 않거나 금지어(병명 등)가 있어 버림"
             out.append({
+                "error": failure,
                 "id": f"P{index:02d}", "file": row["file"], "kind": row["kind"], "kind_name": kind_name,
                 "expected_quality": quality, "expected_judgment": verdict,
                 "expected_signs": sorted(row["expected"]), "mode": (result or {}).get("mode", "없음"),
@@ -169,7 +190,7 @@ def markdown(results: dict) -> str:
     for r in results["rows"]:
         mark = "" if r["judged"] == r["expected_judgment"] else " ✗"
         signs = ", ".join(x.removeprefix("CLUE_") for x in r["predicted"]) or "없음"
-        lines.append(f"| {r['id']} | {r['file']} | {r['kind_name']} | {r['quality']} | {r['seen'] or r['note']} | "
+        lines.append(f"| {r['id']} | {r['file']} | {r['kind_name']} | {r['quality']} | {r['seen'] or r.get('error') or r['note']} | "
                      f"{signs} | {r['judged']}{mark} | {r['expected_judgment']} |")
     lines += ["", "판정은 사람이 단서를 고치기 전, AI 제안을 그대로 둔 값이다. 앱에서는 사람이 단서를 확인한 뒤에만 판정한다."]
     return "\n".join(lines) + "\n"
@@ -238,6 +259,15 @@ def main(argv=None, provider=None) -> int:
             engine.dispose()
     results = {"generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
                "scores": scores(out), "rows": out}
+    failed = [r for r in out if r["error"]]
+    if failed:
+        print(f"AI 확인에 실패한 사진 {len(failed)}장:")
+        for reason in dict.fromkeys(r["error"] for r in failed):
+            print(f"- {reason}")
+    if results["scores"]["model_used"] == 0:
+        print("AI가 한 장도 확인하지 못해 평가로 쓸 수 없어요. 이력에 남기지 않았어요. "
+              "위 이유(키·모델 이름·네트워크)를 확인한 뒤 다시 실행해 주세요.")
+        return 1
     (folder / "photo-eval.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     report = markdown(results)
     (folder / "photo-eval.md").write_text(report, encoding="utf-8")
