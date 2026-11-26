@@ -283,6 +283,18 @@ def markdown(results: dict) -> str:
         for group, s in results["groups"][m].items():
             lines.append(f"| {group} | {s['cases']} | {pct(s['recall'])} | {pct(s['judgment_as_shipped'])} |")
         lines.append("")
+    short = lambda ids: ", ".join(i.removeprefix("CLUE_") for i in ids) or "없음"  # noqa: E731
+    lines += ["## 틀린 문장", ""]
+    for m in results["modes"]:
+        wrong = [r for r in results["rows"][m]
+                 if r["predicted"] != r["expected"] or r["judged"] != r["expected_judgment"]]
+        lines.append(f"**{ {'rules': '규칙', 'model': 'AI'}[m] }** · {len(wrong)}개")
+        lines.append("")
+        if wrong:
+            lines += ["| 번호 | 문장 | 제안한 단서 | 정답 단서 | 판정 | 정답 판정 |", "| --- | --- | --- | --- | --- | --- |"]
+            lines += [f"| {r['case']} | {r.get('text', '')} | {short(r['predicted'])} | {short(r['expected'])} | "
+                      f"{r['judged']} | {r['expected_judgment']} |" for r in wrong]
+            lines.append("")
     lines += [
         "## 읽는 법",
         "",
@@ -362,7 +374,8 @@ def main(argv=None) -> int:
                 "scores": {m: scores(r) for m, r in runs.items()},
                 "groups": {m: by_group(r) for m, r in runs.items()},
                 "guardrails": guardrails(engine, farm_id), "privacy": privacy(cases),
-                "rows": {m: [{"case": r.case.case_id, "predicted": sorted(r.predicted),
+                "rows": {m: [{"case": r.case.case_id, "text": r.case.text,
+                              "predicted": sorted(r.predicted),
                               "expected": sorted(r.case.gold), "judged": r.judged,
                               "expected_judgment": r.case.expected, "fallback": r.fallback,
                               "ms": round(r.ms, 1)} for r in rs] for m, rs in runs.items()},

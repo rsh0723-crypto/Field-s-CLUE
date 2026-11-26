@@ -368,6 +368,9 @@ def supported(sentence: str, cited_texts: list[str]) -> bool:
     return len(pairs & evidence) / len(pairs) >= MIN_SUPPORT
 
 
+CITE_MARK = re.compile(r"\s*[(\[](?:증거|근거)?\s*\d+(?:\s*[,·]\s*\d+)*[)\]]")
+
+
 def validate_explanation(raw: object, evidence_texts: list[str]) -> list[dict] | None:
     try:
         parsed = Explanation.model_validate(raw)
@@ -378,7 +381,8 @@ def validate_explanation(raw: object, evidence_texts: list[str]) -> list[dict] |
         return None
     answer = []
     for sentence in sentences:
-        text = sentence.text.strip()
+        # Citation numbers are shown by the screen; drop ones the model wrote into the text.
+        text = CITE_MARK.sub("", sentence.text).strip()
         cites = list(dict.fromkeys(sentence.cites))
         if (
             not text or len(text) > MAX_SENTENCE_CHARS or not cites
@@ -422,6 +426,13 @@ def answer_question(
         guarded = rule_route(clean, scope)
         if guarded.intent in ("pesticide_request", "out_of_scope"):
             route = guarded
+        elif variant == "v2" and (route.intent == "diagnosis_request") != (
+                guarded.intent == "diagnosis_request"):
+            # The diagnosis guard follows the rules both ways: a model may not route around it,
+            # and may not hold back a plain question ("병반은 어떻게 생겼어요?") as a diagnosis
+            # request (seen with the real model on 2026-11-26: Q03, Q05, Q08).
+            route = Route(intent=guarded.intent, tools=guarded.tools,
+                          search_terms=route.search_terms or guarded.search_terms)
     base |= {"intent": route.intent, "tools": route.tools}
 
     if route.intent == "out_of_scope":
