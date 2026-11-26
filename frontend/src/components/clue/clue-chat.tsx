@@ -184,12 +184,17 @@ export function ClueChat({ farmId }: { farmId: string }) {
     catch { push("bot", "사진을 읽지 못했어요. JPEG나 PNG 사진으로 다시 골라 주세요."); return; }
     const url = URL.createObjectURL(prepared.bytes);
     push("me", <Image unoptimized src={url} width={prepared.width} height={prepared.height} alt="첨부한 사진" className={styles.photo} />);
+    if (!canWrite) {
+      nextIsSymptom.current = true;
+      push("bot", "공용 예시 밭에서는 사진을 분석·저장하지 않아요. 본 증상을 문장으로 적어 주세요.");
+      return;
+    }
+    // The photo is checked right away; the AI only says what it sees and which reviewed signs
+    // it may show. The person confirms each sign and the rules decide.
     symptomPhoto.current = prepared.bytes;
-    nextIsSymptom.current = true;
-    push("bot", canWrite
-      ? "사진을 받았어요. 어디에 어떤 모습이 보이는지 한 문장으로 적어 주면 사진과 함께 살펴볼게요."
-      : "공용 예시 밭에서는 사진을 분석·저장하지 않아요. 본 증상을 문장으로 적어 주세요.");
-  }, [canWrite, push]);
+    push("bot", "사진을 받았어요. 사진에 보이는 단서를 살펴볼게요.");
+    await checkSymptoms("");
+  }, [canWrite, push, checkSymptoms]);
 
   const send = useCallback((value: string) => {
     const sentence = value.trim().slice(0, 500);

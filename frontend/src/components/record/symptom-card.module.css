@@ -1,0 +1,18 @@
+.card { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; margin-top: 8px; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 14px; background: var(--leaf); color: #fff; }
+.head span { font-size: 13px; font-variant-numeric: tabular-nums; }
+.part { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-top: 1px solid var(--line); min-width: 0; }
+.part:first-of-type { border-top: 0; }
+.place, .note, .no { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.photo { font-size: 13px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--soil-pale); color: var(--soil-ink); }
+.label { font-size: 12px; font-weight: 800; color: var(--muted); }
+.yes { color: var(--leaf); font-weight: 700; }
+.verdict { margin-top: 4px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--later-pale); color: var(--later); font-weight: 800; }
+.verdict small { display: block; font-weight: 400; font-size: 12px; }
+.weather { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.weather div { padding: 6px; border-radius: var(--radius-sm); background: var(--info-pale); color: var(--info); text-align: center; font-size: 12px; }
+.weather b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.actions button { flex: 1 1 auto; min-height: 44px; padding: 8px 12px; }
+.secondary { background: var(--surface) !important; color: var(--leaf) !important; border: 1.5px solid var(--leaf) !important; }
+.sources { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }

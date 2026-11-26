@@ -49,3 +49,42 @@ def test_image_skips_the_text_filters():
     found = suggest("잎 사진이에요", SIGNS, Seen(), image=b"\xff\xd8x")
     assert found["mode"] == "model"
     assert {s["clue_id"] for s in found["suggestions"]} == {SPOT}
+
+
+class Photo:
+    def __init__(self, answer):
+        self.answer, self.calls = answer, []
+
+    def extract(self, payload, image):
+        self.calls.append(image)
+        return self.answer
+
+
+def test_photo_only_check_reports_what_is_visible():
+    ok = Photo({"observations": [{"clue": 0, "state": "support",
+                                  "why": "열매에 꺼진 자리가 보여요"}],
+                "photo": "clear", "seen": "빨간 고추 열매에 둥글게 꺼진 자리가 두 곳 보여요."})
+    out = suggest("", SIGNS, ok, image=b"\xff\xd8x")
+    assert out["mode"] == "model" and out["photo"]["quality"] == "clear"
+    assert [s["clue_id"] for s in out["suggestions"]] == [SPOT] and out["note"] is None
+    assert ok.calls and ok.calls[0]  # the photo was sent (base64)
+
+
+def test_unclear_or_other_photo_asks_for_a_new_one():
+    for quality in ("unclear", "not_pepper"):
+        bad = Photo({"observations": [{"clue": 0, "state": "support", "why": "보여요"}],
+                     "photo": quality, "seen": "잘 보이지 않아요."})
+        out = suggest("", SIGNS, bad, image=b"\xff\xd8x")
+        assert out["suggestions"] == [] and out["photo"]["quality"] == quality
+        assert "찍어 주세요" in out["note"]
+
+
+def test_photo_description_cannot_name_a_disease():
+    named = Photo({"observations": [], "photo": "clear", "seen": "탄저병 같은 무늬예요."})
+    out = suggest("", SIGNS, named, image=b"\xff\xd8x")
+    assert out["mode"] == "rules" and out["photo"] is None
+
+
+def test_photo_without_model_says_so():
+    out = suggest("", SIGNS, None, image=b"\xff\xd8x")
+    assert out["mode"] == "rules" and "문장" in out["note"]

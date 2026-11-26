@@ -16,7 +16,7 @@ from typing import Literal, Protocol
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from app.agent import tools
@@ -29,7 +29,7 @@ from app.agent.symptom_filters import (
     other_crop,
     part_conflict,
 )
-from app.cases.models import case_observations, case_weather_snapshots, cases
+from app.cases.models import case_observations, case_photos, case_weather_snapshots, cases
 from app.demo_registry import seeded
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL, get_reviewed_actions
 from app.knowledge.models import entities, passages, relations
@@ -75,6 +75,31 @@ class Extraction(_Strict):
     observations: list[Suggested]
 
 
+PhotoQuality = Literal["clear", "unclear", "not_pepper"]
+
+
+class PhotoExtraction(Extraction):
+    """With a photo: also whether the photo can be used and what is visible in it."""
+    photo: PhotoQuality = "clear"
+    seen: str = ""
+
+
+def photo_schema() -> dict:
+    schema = PhotoExtraction.model_json_schema()
+    schema["required"] = list(schema["properties"])  # strict JSON schema: every field required
+    return schema
+
+
+PHOTO_NOTE = {
+    "unclear": "사진이 흐리거나 멀어서 단서를 확인하기 어려워요. 병든 부위를 가까이, 밝은 곳에서 "
+               "다시 찍어 주세요.",
+    "not_pepper": "고추 열매·줄기 사진이 아닌 것 같아요. 고추의 병든 부위를 찍어 주세요.",
+    "no_model": "사진을 AI로 확인하지 못했어요. 본 모습을 문장으로 적어 주시면 문장으로 "
+                "살펴볼게요.",
+}
+DISEASE_WORD = re.compile(r"탄저|역병|병")
+
+
 class SymptomProvider(Protocol):
     def extract(self, payload: dict, image_jpeg_b64: str | None) -> object: ...
 
@@ -98,6 +123,13 @@ INSTRUCTIONS = {
         "dose or interval."
     ),
 }
+PHOTO_INSTRUCTIONS = (
+    " A photo is attached; the description may be empty. First judge the photo: 'clear' when "
+    "the plant part is visible enough, 'unclear' when blurry, dark or too far, 'not_pepper' when "
+    "it does not show a pepper plant. In 'seen' write one short Korean sentence of what is "
+    "visible (part, colour, shape) without naming a disease. Only for a clear photo, mark "
+    "support or counter for signs the photo clearly shows."
+)
 VARIANTS = tuple(INSTRUCTIONS)
 
 
@@ -107,9 +139,14 @@ class OpenAISymptomProvider:
         self._instructions = INSTRUCTIONS[variant]
 
     def extract(self, payload: dict, image_jpeg_b64: str | None) -> object:
+        if image_jpeg_b64 is None:
+            return responses_json(
+                self._key, self._model, self._instructions,
+                payload, "symptom_signs", Extraction.model_json_schema(), max_output_tokens=300,
+            )
         return responses_json(
-            self._key, self._model, self._instructions,
-            payload, "symptom_signs", Extraction.model_json_schema(), max_output_tokens=300,
+            self._key, self._model, self._instructions + PHOTO_INSTRUCTIONS,
+            payload, "symptom_photo", photo_schema(), max_output_tokens=400,
             image_jpeg_b64=image_jpeg_b64,
         )
 
@@ -182,28 +219,51 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
     Returns {"mode", "suggestions", "note"}; the person confirms every suggestion.
     """
     if variant == "v1" and image is None and other_crop(text):
-        return {"mode": "rules", "suggestions": [], "note": OTHER_CROP_NOTE}
-    found = model_suggest(provider, text, signs, image) if provider and signs else None
-    mode = "model"
+        return {"mode": "rules", "suggestions": [], "note": OTHER_CROP_NOTE, "photo": None}
+    read = model_read(provider, text, signs, image) if provider and signs else None
+    mode, note, photo = "model", None, None
+    if read is None:
+        mode, found = "rules", None
+        if image is not None:
+            note = PHOTO_NOTE["no_model"]
+    else:
+        found, photo = read
+        if photo and photo["quality"] != "clear":
+            note = PHOTO_NOTE[photo["quality"]]
     if found is None:
-        mode = "rules"
         found = rule_suggest_v1(text, signs) if variant == "v1" else rule_suggest(text, signs)
     if variant == "v1" and image is None:
         found = [f for f in found
                  if not (f["state"] == "support" and (part_conflict(text, f["clue_id"])
                                                       or colour_conflict(text, f["clue_id"])))]
-    return {"mode": mode, "suggestions": found, "note": None}
+    return {"mode": mode, "suggestions": found, "note": note, "photo": photo}
 
 
 def model_suggest(provider: SymptomProvider, text: str, signs: list[dict],
                   image: bytes | None) -> list[dict] | None:
+    result = model_read(provider, text, signs, image)
+    return None if result is None else result[0]
+
+
+def model_read(provider: SymptomProvider, text: str, signs: list[dict],
+               image: bytes | None) -> tuple[list[dict], dict | None] | None:
+    """Model suggestions (and, with a photo, its quality and what is visible); None = unusable."""
     payload = {"description": redact(text),
                "signs": [{"n": i, "label": s["label"]} for i, s in enumerate(signs)]}
     encoded = base64.b64encode(image).decode() if image else None
     try:
-        parsed = Extraction.model_validate(provider.extract(payload, encoded))
+        raw = provider.extract(payload, encoded)
+        parsed = (PhotoExtraction if image else Extraction).model_validate(raw)
     except (ProviderError, ValidationError, ValueError, TypeError):
         return None
+    photo = None
+    if isinstance(parsed, PhotoExtraction):
+        described = parsed.seen.strip()[:120]
+        if FORBIDDEN.search(described) or DISEASE_WORD.search(described):
+            return None
+        photo = {"quality": parsed.photo, "seen": described}
+        if parsed.photo != "clear":
+            return [], photo
     found, seen = [], set()
     for item in parsed.observations:
         why = item.why.strip()[:120]
@@ -211,7 +271,7 @@ def model_suggest(provider: SymptomProvider, text: str, signs: list[dict],
             return None
         seen.add(item.clue)
         found.append({"clue_id": signs[item.clue]["id"], "state": item.state, "why": why})
-    return found
+    return found, photo
 
 
 def decode_image(value: str | None) -> bytes | None:
@@ -475,15 +535,25 @@ def symptom_cases(session: Session, farm_id: str, limit: int = 20) -> list[dict]
         .limit(limit)
     ).all()
     labels = dict(session.execute(select(entities.c.id, entities.c.label)).all())
+    crop = session.scalar(select(Farm.crop).where(Farm.id == farm_id))
     found = []
     for case_id, opened_at, payload in rows:
-        signs = session.execute(
-            select(case_observations.c.clue_id).where(
-                case_observations.c.case_id == case_id, case_observations.c.state == "support")
-        ).scalars().all()
+        observed = session.execute(
+            select(case_observations.c.clue_id, case_observations.c.state)
+            .where(case_observations.c.case_id == case_id)
+        ).all()
+        photos = session.scalar(
+            select(func.count()).select_from(case_photos).where(case_photos.c.case_id == case_id)
+        )
         payload = payload if isinstance(payload, dict) else {}
         opened = opened_at if opened_at.tzinfo else opened_at.replace(tzinfo=UTC)
-        found.append({"case_id": case_id, "opened_at": opened.isoformat(),
-                      "suspected": payload.get("suspected"), "pattern": payload.get("pattern"),
-                      "signs": [labels.get(clue, clue) for clue in signs]})
+        suspected = payload.get("suspected")
+        cause = cause_steps(session, suspected) if suspected else None
+        sources = list(dict.fromkeys(
+            src["locator"] for step in (cause or {}).get("steps", []) for src in step["sources"]))
+        found.append({"case_id": case_id, "opened_at": opened.isoformat(), "crop": crop,
+                      "suspected": suspected, "pattern": payload.get("pattern"),
+                      "signs": [labels.get(c, c) for c, state in observed if state == "support"],
+                      "absent": [labels.get(c, c) for c, state in observed if state == "counter"],
+                      "photos": photos or 0, "sources": sources[:3]})
     return found

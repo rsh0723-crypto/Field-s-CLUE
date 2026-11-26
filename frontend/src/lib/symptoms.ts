@@ -3,7 +3,11 @@
 export type SignState = "support" | "counter" | "unknown";
 export type Sign = { id: string; label: string; locator: string; quote: string };
 export type Suggestion = { clue_id: string; state: SignState; why: string };
-export type SuggestResponse = { mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[]; note?: string | null };
+export type PhotoRead = { quality: "clear" | "unclear" | "not_pepper"; seen: string };
+export type SuggestResponse = {
+  mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[];
+  note?: string | null; photo?: PhotoRead | null;
+};
 export type WeatherPattern = {
   from: string; to: string; hours: number; rain_hours: number; mean_temp: number; max_temp: number;
   mean_humidity: number; max_humidity: number; source: string;
@@ -41,7 +45,10 @@ export async function blobToBase64(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
-export type SymptomCase = { case_id: string; opened_at: string; suspected: string | null; pattern: WeatherPattern | null; signs: string[] };
+export type SymptomCase = {
+  case_id: string; opened_at: string; suspected: string | null; pattern: WeatherPattern | null; signs: string[];
+  crop: string | null; absent: string[]; photos: number; sources: string[];
+};
 
 /** "비 12시간 · 평균 26℃ · 습도 88%" from a stored forecast pattern. */
 export function patternText(pattern: WeatherPattern): string {

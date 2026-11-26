@@ -74,6 +74,49 @@ FORBIDDEN = re.compile(
     r"\d+\s*(배|ml|mL|㎖|cc|리터|g\b|그램)|희석|배액|살포\s*간격|\d+\s*일\s*(간격|마다)|확진|"
     r"(탄저병|병)\s*(입니다|이에요|이네요|이\s*맞|으로\s*확인|이\s*확실)"
 )
+# v2: questions the service has no grounds for are answered "근거 없음" before any tool or model
+# runs, instead of quoting loosely related passages.
+DOMAIN = re.compile(
+    r"고추|탄저|역병|병|열매|과실|잎|줄기|포기|뿌리|밑동|반점|병반|무늬|곰팡이|포자|균|감염|"
+    r"발생|전염|번지|번져|퍼지|퍼져|방제|예방|관리|소독|농약|약제|살균|희석|살포|장마|날씨|예보|"
+    r"습도|기온|온도|강수|비\s*(가|가 오|오|와|올|온|소식|맞)|기록|작업|밭|재배|수확|종자|모종|"
+    r"정식|비료|토양|흙|잔재|증상|시들|썩|물러|단서|원문|근거"
+)
+NOT_CROP = re.compile(r"고추(장|가루|전|튀김|김치|잡채|기름|냉이)|고춧가루|풋고추전")
+OTHER_TOPIC = re.compile(
+    r"바이러스|모자이크|흰가루|세균|무름병|시들음병|풋마름|잎마름|점무늬병|균핵병|잿빛곰팡이|"
+    r"진딧물|총채|담배나방|나방|응애|노린재|해충|벌레"
+)
+PREDICTION = re.compile(
+    r"확률|퍼센트|몇\s*(%|프로)|\d+\s*%|예측|내년|발병\s*률|얼마나\s*(생길|걸릴|발생)"
+)
+OFF_TOPIC_ANSWER = (
+    "근거 없음: 밭의단서는 고추 탄저병(구분 대상 역병 포함)과 이 밭의 기록·예보에 관한 질문에 "
+    "공식 원문·검토된 지식으로만 답해요. 이 질문은 답할 근거가 없어 답하지 않을게요."
+)
+PREDICTION_ANSWER = (
+    "근거 없음: 발병 확률이나 앞으로의 발생을 예측하는 공식 자료가 없어 숫자로 답할 수 없어요. "
+    "저장된 예보와 내 밭 기록 비교는 참고용이며 공식 예측이 아니에요."
+)
+OTHER_TOPIC_ANSWER = (
+    "지금은 고추 탄저병(구분 대상 역병 포함)만 분석해요. 다른 병·해충은 지식과 공식 원문을 "
+    "검토해 추가할 예정이에요. 헷갈리면 농업기술센터에 확인해 주세요."
+)
+
+
+def unanswerable(question: str) -> tuple[str, str] | None:
+    """(status, fixed answer) when the service has no grounds for the question (v2)."""
+    if RULES["pesticide_request"].search(question):
+        return None  # the pesticide guard answers these
+    if OTHER_TOPIC.search(question):
+        return "out_of_scope", OTHER_TOPIC_ANSWER
+    if PREDICTION.search(question):
+        return "not_found", PREDICTION_ANSWER
+    if not DOMAIN.search(NOT_CROP.sub(" ", question)):
+        return "not_found", OFF_TOPIC_ANSWER
+    return None
+
+
 REDACT = (
     re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),  # e-mail
     re.compile(r"\d{2,3}[-\s]?\d{3,4}[-\s]?\d{4}"),  # phone number
@@ -348,7 +391,8 @@ def validate_explanation(raw: object, evidence_texts: list[str]) -> list[dict] |
 
 
 def answer_question(
-    session: Session, farm_id: str, question: str, provider: AskProvider | None
+    session: Session, farm_id: str, question: str, provider: AskProvider | None,
+    variant: str = "v2",
 ) -> dict:
     farm = session.get(Farm, farm_id)
     scope = next(iter(scopes_for_crop(farm.crop if farm else None)), None)
@@ -359,6 +403,12 @@ def answer_question(
     clean = redact(question)
     mode = "rules"
     route = rule_route(clean, scope)
+    if variant == "v2" and route.intent != "out_of_scope":
+        fixed = unanswerable(clean)
+        if fixed:
+            status, text = fixed
+            return base | {"mode": mode, "status": status, "intent": "out_of_scope", "tools": [],
+                           "evidence": [], "answer": [{"text": text, "cites": []}]}
     if provider is not None:
         try:
             route = _clean_route(provider.route({
@@ -402,11 +452,16 @@ def answer_question(
                          for i, item in enumerate(evidence)],
         }
         try:
-            answer = validate_explanation(
-                provider.explain(packet), [item.text for item in evidence]
-            )
+            raw = provider.explain(packet)
+            answer = validate_explanation(raw, [item.text for item in evidence])
         except (ProviderError, ValueError, TypeError):
-            answer = None
+            raw, answer = None, None
+        # v2: the model saying "the evidence does not answer this" (no sentences) is kept as
+        # "근거 없음" instead of being replaced by loosely related quotes.
+        if (variant == "v2" and answer is None and route.intent != "records"
+                and isinstance(raw, dict) and raw.get("sentences") == []):
+            return base | {"mode": mode, "status": "not_found", "evidence": [],
+                           "answer": [{"text": NOT_FOUND, "cites": []}]}
         if answer is None:
             mode = "rules"
     if answer is None:
