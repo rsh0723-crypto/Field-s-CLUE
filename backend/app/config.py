@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     pesticide_api_key: SecretStr = Field(
         default=SecretStr(""), validation_alias="Pesticide_Registration_OPENAPI_KEY"
     )
+    # 국립농업과학원 SoilEnviron OpenAPI (비료사용처방·표준사용량·토양검정 화학성), one key.
+    soil_environ_api_key: SecretStr = Field(
+        default=SecretStr(""), validation_alias="SoilEnviron_OPENAPI_KEY"
+    )
     kakao_rest_api_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = ""
