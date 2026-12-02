@@ -28,7 +28,7 @@ from app.knowledge.official_passages import (
     search_references,
     summary,
 )
-from app.knowledge.scopes import comparisons_for, find_scope, scopes_for_crop
+from app.knowledge.scopes import all_scopes, find_scope, named_in, scopes_for_crop
 
 NOW = datetime(2026, 11, 22, 3, tzinfo=UTC)
 OFFICIAL = Path(__file__).resolve().parents[1] / "data" / "official"
@@ -52,11 +52,31 @@ def d4_csv(tmp_path, rows=ROWS, header=D4_HEADER, encoding="utf-8-sig"):
     return path
 
 
-def test_scope_registry_keeps_blight_as_comparison_only():
-    anthracnose = find_scope("고추", "탄저병")
-    assert [s.topic for s in scopes_for_crop("고추")] == ["탄저병", "역병"]
-    assert [s.topic for s in comparisons_for(anthracnose)] == ["역병"]
-    assert find_scope("고추", "역병").role == "comparison"
+def test_scope_registry_analyses_every_disease_equally():
+    assert [s.topic for s in scopes_for_crop("고추")][:2] == ["탄저병", "역병"]
+    assert find_scope("고추", "역병").candidate_id == "CAND_PEPPER_PHYTOPHTHORA"
+    assert [s.topic for s in named_in("고추 역병이랑 탄저 차이", "고추")] == ["탄저병", "역병"]
+
+
+def test_catalog_file_adds_every_disease_and_keeps_built_in_ids(tmp_path):
+    (tmp_path / "ncpms-catalog-pepper.json").write_text(json.dumps({
+        "format": "fields-clue-ncpms-catalog/1", "crop": "고추", "diseases": [
+            {"sickKey": "D00000195", "sickNameKor": "탄저병"},
+            {"sickKey": "D00000301", "sickNameKor": "합성바이러스가", "group": "바이러스병"},
+            {"sickKey": "D00000302", "sickNameKor": "합성바이러스나", "group": "바이러스병"},
+            {"sickKey": "D00000303", "sickNameKor": "합성흰가루병"},
+        ]}, ensure_ascii=False), encoding="utf-8")
+    scopes = all_scopes(tmp_path)
+    assert [s.topic for s in scopes] == ["탄저병", "역병", "합성바이러스가", "합성바이러스나",
+                                         "합성흰가루병"]
+    assert scopes[0].candidate_id == "CAND_PEPPER_ANTHRACNOSE"  # reviewed ids stay
+    assert scopes[2].candidate_id == "CAND_PEPPER_D00000301"
+    assert {s.group for s in scopes[2:4]} == {"바이러스병"} and scopes[4].group is None
+    (tmp_path / "ncpms-catalog-pepper.json").write_text('{"format": "other"}', encoding="utf-8")
+    all_scopes.cache_clear()
+    with pytest.raises(ValueError):
+        all_scopes(tmp_path)
+    all_scopes.cache_clear()
 
 
 def test_d4_keeps_only_rows_that_name_the_crop(tmp_path):
@@ -89,18 +109,20 @@ def test_d4_rejects_wrong_files_and_scopes(tmp_path):
     assert from_d4_file(cp949, "고추", "탄저병")[1] == 1
 
 
-def test_comparison_text_is_labelled_and_ranked_after_the_analysed_disease(app_url, tmp_path):
+def test_text_of_the_named_disease_comes_first(app_url, tmp_path):
     engine = database_engine(app_url)
     load(engine, manifest(), now=NOW)
     load(engine, from_d4_file(d4_csv(tmp_path), "고추", "역병")[0], now=NOW)
     with connect(app_url) as client:
         fid = farm(client)
-        body = client.get(f"/farms/{fid}/ask", params={"q": "고추 과실 줄기 반점은?"}).json()
-    titles = [item["title"] for item in body["evidence"]]
-    assert titles[0] == "합성 공식 원문 시험 문서"
-    assert any(title.startswith("비교 대상 · 역병 · ") for title in titles)
-    first_comparison = next(i for i, t in enumerate(titles) if t.startswith("비교 대상"))
-    assert all(not t.startswith("비교 대상") for t in titles[:first_comparison])
+        both = client.get(f"/farms/{fid}/ask", params={"q": "고추 과실 줄기 반점은?"}).json()
+        blight = client.get(f"/farms/{fid}/ask", params={"q": "역병 줄기 반점은?"}).json()
+    titles = [item["title"] for item in both["evidence"]]
+    assert "합성 공식 원문 시험 문서" in titles
+    assert any("역병" in title for title in titles)  # every disease is searched, no label
+    assert not any(title.startswith("비교 대상") for title in titles)
+    assert "역병" in blight["evidence"][0]["title"]
+    assert blight["scope"] == {"crop": "고추", "topic": "역병"}
 
 
 def test_retired_sources_leave_search_but_stay_listed(app_url):
@@ -173,3 +195,17 @@ def test_curated_files_rebuild_from_the_local_originals():
         built, _ = from_d4_file(d4, "고추", topic)
         stored = read_manifest(OFFICIAL / name)
         assert built.model_dump(mode="json") == stored.model_dump(mode="json")
+
+
+def test_load_dir_loads_every_file_and_reports_bad_ones(app_url, tmp_path):
+    from app.knowledge.official_passages import load_dir, write_manifest
+
+    folder = tmp_path / "files"
+    folder.mkdir()
+    write_manifest(manifest(), folder / "a.json")
+    (folder / "b.json").write_text("{}", encoding="utf-8")
+    (folder / "ncpms-catalog-pepper.json").write_text("{}", encoding="utf-8")  # skipped
+    results = {path.name: result for path, result in load_dir(database_engine(app_url), folder,
+                                                               NOW)}
+    assert set(results) == {"a.json", "b.json"}
+    assert "error" not in results["a.json"] and "error" in results["b.json"]

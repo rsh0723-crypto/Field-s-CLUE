@@ -154,3 +154,17 @@ def test_cli(engine, capsys, monkeypatch):
     assert main(["review", "R_ANT_RISK_MONSOON", "--reviewer", "운영자(원문 대조)"]) == 0
     assert "R_ANT_RISK_MONSOON" in capsys.readouterr().out
     assert main(["review", "R_NONE", "--reviewer", "운영자"]) == 1
+
+
+def test_topic_review_covers_only_that_disease_drafts(engine):
+    from app.knowledge.relation_drafts import drafts_of
+
+    load(engine, CSV)
+    blight = drafts_of(engine, "역병")
+    assert blight and all(item.startswith("R_PHY_") for item in blight)
+    review(engine, blight, "운영자(원문 대조)", now=NOW)
+    with engine.connect() as connection:
+        reviewed = {item["id"] for item in show(connection, "reviewed")}
+        assert reviewed == set(blight)
+        assert all(item["subject"] == "탄저병" for item in show(connection, "draft"))
+    assert drafts_of(engine, "역병") == []

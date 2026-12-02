@@ -33,6 +33,14 @@ uv run --no-sync python -m app.knowledge.relation_drafts show --status draft
 uv run --no-sync python -m app.knowledge.relation_drafts review R_ANT_CLUE_SUNKEN_SPOT R_ANT_CLUE_RINGS --reviewer "운영자(원문 대조)"
 ```
 
+병이 많을 때(0006)는 병 단위로 읽고 검토한다. `review --topic`은 그 병의 **draft 관계 전부**를 바꾸므로, 바로 앞의 `show` 출력을 끝까지 읽은 뒤에만 쓴다.
+틀린 관계가 있으면 먼저 `withdraw`하고 나서 `review --topic`을 실행한다.
+
+```bash
+uv run --no-sync python -m app.knowledge.relation_drafts show --status draft --topic 흰가루병
+uv run --no-sync python -m app.knowledge.relation_drafts review --topic 흰가루병 --reviewer "운영자(원문 대조)"
+```
+
 틀린 관계는 검토하지 않고 두거나 `withdraw <ID>`로 판단에서 뺀다. 조치(treated_by)를 검토했다면 조치 문구를 일반 조치로 분류해야 화면에 나온다.
 
 ```bash

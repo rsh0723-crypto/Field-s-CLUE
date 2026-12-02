@@ -1,11 +1,23 @@
 """Crop and disease pairs the service analyses.
 
-Adding a crop or disease starts here: add a scope, load its reviewed knowledge and official
-passages, then enable it. Code elsewhere asks this registry instead of naming a crop.
-The MVP enables only open-field pepper anthracnose.
+Since 0006 (2026-12-02) every disease NCPMS lists for a crop is analysed. The list is not
+written here by hand: `official_passages fetch-ncpms-crop` writes `ncpms-catalog-<crop>.json`
+next to the official passage files, and this module reads it. Code elsewhere asks this
+registry instead of naming a disease.
+
+Two built-in entries keep the ids of the first reviewed relations (anthracnose and Phytophthora
+blight) so existing reviews stay valid. A disease is answered from official text once its
+passages are loaded, and judged only once a person has reviewed its relations.
 """
 
+import json
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+CATALOG_DIR = Path(__file__).resolve().parents[2] / "data" / "official"
+CATALOG_FORMAT = "fields-clue-ncpms-catalog/1"
+CROP_CODES = {"고추": "pepper"}
 
 
 @dataclass(frozen=True)
@@ -16,21 +28,70 @@ class Scope:
     topic_code: str
     ncpms_sick_key: str | None  # NCPMS SVC05 detail key, if one is confirmed
     enabled: bool
-    # "analysis": the disease the service checks for. "comparison": a look-alike kept only so
-    # official text can be compared and distinguishing questions can cite it. Never a diagnosis.
-    role: str = "analysis"
+    # Diseases that signs cannot tell apart (e.g. pepper viruses) share a group; when the
+    # confirmed signs fit only that group, the rule names the group (0006).
+    group: str | None = None
+    candidate: str | None = None  # knowledge entity id, when it predates the catalog
+
+    @property
+    def candidate_id(self) -> str:
+        if self.candidate:
+            return self.candidate
+        return f"CAND_{self.crop_code.upper()}_{self.ncpms_sick_key or self.topic_code}"
 
 
-SCOPES: tuple[Scope, ...] = (
-    Scope("고추", "pepper", "탄저병", "anthracnose", "D00000195", True),
-    # 2026-11-22 user decision: first look-alike for pepper anthracnose, from the D4 file's
-    # rows that name 고추 (stem near the soil vs. fruit). NCPMS key not confirmed yet.
-    Scope("고추", "pepper", "역병", "phytophthora-blight", "D00000198", True, role="comparison"),
+BUILT_IN: tuple[Scope, ...] = (
+    Scope("고추", "pepper", "탄저병", "anthracnose", "D00000195", True,
+          candidate="CAND_PEPPER_ANTHRACNOSE"),
+    # 2026-11-22: first look-alike from the D4 file. Analysed like any other disease since 0006.
+    Scope("고추", "pepper", "역병", "phytophthora-blight", "D00000198", True,
+          candidate="CAND_PEPPER_PHYTOPHTHORA"),
 )
 
 
+def read_catalog(path: Path) -> list[Scope]:
+    """Scopes from one crop catalog file; a malformed file is an error, not an empty list."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("format") != CATALOG_FORMAT or not isinstance(data.get("diseases"), list):
+        raise ValueError(f"{path.name}: NCPMS 병 목록 형식이 아닙니다.")
+    crop = str(data["crop"]).strip()
+    code = CROP_CODES.get(crop)
+    if not code:
+        raise ValueError(f"{path.name}: CROP_CODES에 없는 작물입니다: {crop}")
+    found = []
+    for item in data["diseases"]:
+        name, key = str(item["sickNameKor"]).strip(), str(item["sickKey"]).strip()
+        group = str(item.get("group") or "").strip() or None
+        found.append(Scope(crop, code, name, key.lower(), key, True, group))
+    return found
+
+
+def _merge(built_in: tuple[Scope, ...], catalog: list[Scope]) -> tuple[Scope, ...]:
+    merged = list(built_in)
+    for scope in catalog:
+        same = next((i for i, s in enumerate(merged)
+                     if s.crop == scope.crop and (s.topic == scope.topic
+                                                  or s.ncpms_sick_key == scope.ncpms_sick_key)),
+                    None)
+        if same is None:
+            merged.append(scope)
+        elif scope.group:
+            old = merged[same]
+            merged[same] = Scope(old.crop, old.crop_code, old.topic, old.topic_code,
+                                 old.ncpms_sick_key, old.enabled, scope.group, old.candidate)
+    return tuple(merged)
+
+
+@cache
+def all_scopes(catalog_dir: Path = CATALOG_DIR) -> tuple[Scope, ...]:
+    catalog = []
+    for path in sorted(catalog_dir.glob("ncpms-catalog-*.json")):
+        catalog += read_catalog(path)
+    return _merge(BUILT_IN, catalog)
+
+
 def enabled_scopes() -> tuple[Scope, ...]:
-    return tuple(scope for scope in SCOPES if scope.enabled)
+    return tuple(scope for scope in all_scopes() if scope.enabled)
 
 
 def find_scope(crop: str, topic: str) -> Scope | None:
@@ -38,16 +99,27 @@ def find_scope(crop: str, topic: str) -> Scope | None:
 
 
 def scopes_for_crop(crop: str | None) -> tuple[Scope, ...]:
-    """Analysis scopes first, then comparison scopes, for one crop."""
-    found = [scope for scope in enabled_scopes() if scope.crop == crop]
-    return tuple(sorted(found, key=lambda scope: scope.role != "analysis"))
+    return tuple(scope for scope in enabled_scopes() if scope.crop == crop)
 
 
-def comparisons_for(scope: Scope) -> tuple[Scope, ...]:
-    return tuple(
-        other for other in enabled_scopes()
-        if other.crop == scope.crop and other.role == "comparison"
-    )
+def disease_names(crop: str | None) -> tuple[str, ...]:
+    """Disease names of the crop, longest first so a pattern prefers the full name."""
+    return tuple(sorted({s.topic for s in scopes_for_crop(crop)}, key=lambda n: (-len(n), n)))
+
+
+def named_in(text: str, crop: str | None) -> tuple[Scope, ...]:
+    """Scopes whose disease name appears in the text (full name, or without the final 병)."""
+    found = []
+    for scope in scopes_for_crop(crop):
+        stem = scope.topic[:-1] if scope.topic.endswith("병") and len(scope.topic) > 2 else ""
+        if scope.topic in text or (len(stem) >= 2 and stem in text):
+            found.append(scope)
+    return tuple(found)
+
+
+def group_of(crop: str, topic: str) -> str | None:
+    scope = find_scope(crop, topic)
+    return scope.group if scope else None
 
 
 def enabled_crops() -> tuple[str, ...]:

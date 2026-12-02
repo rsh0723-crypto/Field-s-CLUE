@@ -618,9 +618,12 @@ def search_references(
     query: str = "",
     limit: int = 20,
     crop: str = "고추",
-    topic: str = "탄저병",
+    topic: str | None = "탄저병",
 ) -> dict:
-    """Rank loaded official passages by matching query tokens; synthetic rows never appear."""
+    """Rank loaded official passages by matching query tokens; synthetic rows never appear.
+
+    `topic=None` searches every disease of the crop.
+    """
     statement = (
         select(
             passages.c.id.label("passage_id"),
@@ -638,19 +641,21 @@ def search_references(
             reference_sources.c.collected_at,
             reference_sources.c.source_date,
             reference_sources.c.loaded_at,
+            reference_sources.c.topic,
         )
         .select_from(passages)
         .join(sources, sources.c.id == passages.c.source_id)
         .join(reference_sources, reference_sources.c.source_id == sources.c.id)
         .where(
             reference_sources.c.crop == crop,
-            reference_sources.c.topic == topic,
             reference_sources.c.retired_at.is_(None),
             ~seeded("kb_sources", sources.c.id),
             ~seeded("kb_passages", passages.c.id),
         )
         .order_by(sources.c.id, passages.c.ordinal)
     )
+    if topic is not None:
+        statement = statement.where(reference_sources.c.topic == topic)
     rows = list(connection.execute(statement).mappings())
     base = {
         "query": query.strip(),
@@ -694,6 +699,7 @@ def search_references(
                 else None,
                 "source_date": row["source_date"],
                 "loaded_at": aware(row["loaded_at"]).isoformat(),
+                "topic": row["topic"],
             },
         }
         for score, row in scored[:limit]
@@ -756,6 +762,23 @@ def retire(engine, source_id: str, reason: str, now: datetime | None = None) -> 
     return {"status": "retired", "source_id": source_id}
 
 
+def load_dir(engine, folder: Path, now: datetime | None = None) -> list[tuple[Path, dict]]:
+    """Load every passage file in a folder; one bad file does not stop the others."""
+    files = sorted(path for path in folder.glob("*.json")
+                   if not path.name.startswith("ncpms-catalog-"))
+    if not files:
+        raise LoadError("폴더에 원문 파일(*.json)이 없습니다.")
+    results = []
+    for path in files:
+        try:
+            results.append((path, load(engine, read_manifest(path), now)))
+        except LoadError as error:
+            results.append((path, {"error": str(error)}))
+        except IntegrityError:
+            results.append((path, {"error": "DB 제약으로 이 파일 적재를 취소했습니다."}))
+    return results
+
+
 def write_manifest(manifest: Manifest, out: Path | None) -> None:
     text = json.dumps(manifest.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
     if out is None:
@@ -798,6 +821,10 @@ def main(argv=None) -> int:
     extract_d4.add_argument("--out", type=Path)
     loader = commands.add_parser("load", help="검토한 원문 파일 적재")
     loader.add_argument("path", type=Path)
+    dir_loader = commands.add_parser(
+        "load-dir", help="폴더의 원문 파일 전부 적재(병 목록 파일 제외, 파일마다 따로 처리)"
+    )
+    dir_loader.add_argument("path", type=Path)
     commands.add_parser("list", help="적재된 공식 원문 출처 보기")
     retirer = commands.add_parser("retire", help="대체된 출처를 검색에서 숨기기(삭제 아님)")
     retirer.add_argument("source_id")
@@ -848,6 +875,12 @@ def main(argv=None) -> int:
             print(json.dumps(retire(engine, args.source_id, args.reason), ensure_ascii=False))
         elif args.command == "load":
             print(json.dumps(load(engine, read_manifest(args.path)), ensure_ascii=False))
+        elif args.command == "load-dir":
+            failed = 0
+            for path, result in load_dir(engine, args.path):
+                failed += "error" in result
+                print(f"{path.name}: " + json.dumps(result, ensure_ascii=False))
+            return 1 if failed else 0
         else:
             with engine.connect() as connection:
                 print(json.dumps(summary(connection), ensure_ascii=False, indent=2, default=str))

@@ -14,7 +14,8 @@ export type WeatherPattern = {
 };
 export type Cause = { steps: { title: string; short: string; text: string; sources: { locator: string; text: string }[] }[]; weather_note: string };
 export type Judgment =
-  | { status: "suspected"; id: string; label: string; title: string; basis: string[]; note: string; more: string; cause?: Cause | null }
+  // kind "group": signs fit only one group of look-alike diseases (e.g. viruses); members are its diseases (0006).
+  | { status: "suspected"; kind?: "disease" | "group"; id: string; ids?: string[]; members?: string[]; label: string; title: string; basis: string[]; note: string; more: string; cause?: Cause | null }
   | { status: "held"; reason: string };
 export type Assessment = {
   judgment: Judgment;

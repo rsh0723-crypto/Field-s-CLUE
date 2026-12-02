@@ -58,7 +58,11 @@ py -3 -m uv run --project backend python -m app.knowledge.official_passages fetc
 ```
 
 결과: `ncpms-catalog-pepper.json`(병 목록·상태·상세 필드 이름) + `ncpms-pepper-<sickKey>.json`(병별 원문).
-키는 파일·출력에 남지 않는다. `load`는 범위 등록(다음 PR) 뒤에 가능하다.
+키는 파일·출력에 남지 않는다. 목록 파일을 `backend/data/official/`에 두면 그 병들이 분석 범위가 되고, 폴더째 적재한다:
+
+```bash
+uv run --no-sync python -m app.knowledge.official_passages load-dir data/official/ncpms-pepper
+```
 
 ## NCPMS에서 다른 병 원문 받기 (Render Shell, DB 변경 없음)
 

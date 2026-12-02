@@ -41,9 +41,9 @@ flowchart TD
 | 단계 | 명령 | 상태 |
 | --- | --- | --- |
 | ① 일괄 수집 | `python -m app.knowledge.official_passages fetch-ncpms-crop --crop 고추 --out-dir <폴더>` | **준비됨**(이 PR). DB 변경 없음, 기존 파일 덮어쓰지 않음 |
-| ⑤ 원문 적재 | `official_passages load-dir <폴더>` | 다음 PR |
-| ⑤ 병별 검토 | `relation_drafts show --topic 흰가루병` → `review --topic 흰가루병 --reviewer …` | 다음 PR. 화면에 보인 관계만 일괄 검토 |
-| ⑤ 농약 | `pesticide_registry load --crop 고추 --all` | 다음 PR |
+| ⑤ 원문 적재 | `official_passages load-dir <폴더>` | **준비됨**(PR B) |
+| ⑤ 병별 검토 | `relation_drafts show --status draft --topic 흰가루병` → `review --topic 흰가루병 --reviewer …` | **준비됨**(PR B). 그 병의 draft 전부 |
+| ⑤ 농약 | `pesticide_registry load --crop 고추 --all` | **준비됨**(PR B) |
 
 관계표 초안 범위(병마다): 부위(applies_to) 1~3, 단서(has_clue) 2~5, 위험 조건 1~4, 일반 조치 1~4.
 원문에 없는 반대 근거·가중치·수치 기준은 넣지 않는다. 검토는 판정에 쓰이는 부위·단서를 먼저, 위험 조건·조치를 나중에 한다.
@@ -93,6 +93,15 @@ Clue: 이 내용을 어떻게 할까요? [기록으로 남기기] [비슷한 날
 | 금 12/4 | 검토·평가 결과에 따른 수정 | 오전: 검토 마무리·PR D 병합·배포 / 오후: 평가 재실행·리허설 |
 
 병합 순서: A → B → C → D. 마이그레이션이 필요하면 그 시점 main의 마지막 번호 다음을 쓴다.
+
+## 6-1. PR B에서 바뀐 것 (2026-12-02)
+
+- 범위: `scopes.py`가 목록 파일을 읽는다. 분석·비교 역할 없음. `named_in`(질문 속 병 이름), `group_of`.
+- 질문: 병 이름 패턴·확정 표현·고정 문구를 범위에서 만든다. 원문 검색은 질문 속 병 먼저 → 작물 전체. 검토된 지식은 질문 속 병 또는 질문 단어와 맞는 관계만. 목록에 없는 병 이름은 `근거 없음`.
+- 증상: 원인 설명은 손으로 쓴 2병 외에는 검토된 위험 조건+원문 문단. **바이러스 묶음 판정**: 맞는 병이 모두 같은 `group`이면 "바이러스병 의심"(보류 아님), 관리 방법·등록 약제는 묶음 병마다.
+- 운영 명령: `load-dir`, `review --topic`, `pesticide_registry --all`. 원문 열람 API는 `topic` 없이 작물의 병 전체.
+- 남은 일: 증상 제안 보조 규칙(`symptom_filters.py`: 쉬운 말 표현·부위)은 탄저병·역병 단서에만 있다. 새 병 단서는 관계표의 단서 이름으로 제안된다(C에서 부위 정보를 데이터로 옮길지 결정).
+- 바이러스 약제: 등록 정보는 병 이름으로 조회한다. 바이러스에 등록된 약제가 없으면 표가 비며, 공식 원문이 말하는 매개충(진딧물 등) 방제는 C에서 원문 근거와 함께 관계로 넣고 그 해충 등록 정보를 따로 보일지 정한다.
 
 ## 7. 위험
 

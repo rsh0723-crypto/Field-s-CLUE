@@ -133,12 +133,15 @@ const CAUSE_ICONS = [
 function SymptomResult({ result, farmId, record }: { result: Assessment; farmId: string; record: ReactNode }) {
   const steps = result.steps;
   const judged = result.judgment.status === "suspected" ? result.judgment : null;
-  const others = result.candidates.filter((candidate) => candidate.id !== judged?.id);
+  // A suspected group (e.g. 바이러스병) covers its member diseases: their care steps and registry tables.
+  const covered = judged?.members?.length ? judged.members : judged ? [judged.label] : [];
+  const others = result.candidates.filter((candidate) => !covered.includes(candidate.label));
   return <>
     {judged ? <section className={styles.verdict}>
       <span className={styles.verdictChip}>규칙 판정 · 확진 아님</span>
       <b className={styles.verdictTitle}>{judged.title}</b>
       <p className={styles.meta}>확인한 단서: {judged.basis.join(", ")}</p>
+      {judged.kind === "group" && <p className={styles.meta}>{judged.note} 포함: {covered.join(", ")}</p>}
     </section> : <section className={styles.unknown}>
       <span className={styles.label}>병명 판정 보류</span>
       {result.judgment.status === "held" ? result.judgment.reason : ""}
@@ -157,10 +160,13 @@ function SymptomResult({ result, farmId, record }: { result: Assessment; farmId:
       </details>
     </section>}
     {record}
-    {judged && <CareCard steps={steps.filter((step) => step.candidate === judged.label)} />}
+    {judged && <CareCard steps={steps.filter((step) => covered.includes(step.candidate))} />}
     <section className={styles.rows}>
       {judged && <details open><summary><b>등록 약제</b><span className={styles.meta}>많이 등록된 계통 5개 ›</span></summary>
-        <PesticideRegistry farmId={farmId} disease={judged.label} grouped defaultOpen />
+        {covered.map((disease, index) => <div key={disease}>
+          {covered.length > 1 && <p className={styles.meta}><b>{disease}</b></p>}
+          <PesticideRegistry farmId={farmId} disease={disease} grouped defaultOpen={index === 0} />
+        </div>)}
       </details>}
       {others.length > 0 && <details><summary><b>{judged ? `${withGwa(others[0].label)} 어떻게 달라요?` : "함께 볼 가능성"}</b>
         <span className={styles.meta}>{judged ? "관리 방법과 모습" : others.map((c) => c.label).join(", ")} ›</span></summary>

@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.database import database_engine
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL
-from app.knowledge.scopes import find_scope
+from app.knowledge.scopes import find_scope, scopes_for_crop
 from app.models import Base, Farm
 from app.pesticide_probe import ENDPOINT, MAX_BYTES, ProbeError, _xml_items, fetch
 
@@ -180,11 +180,25 @@ def main(argv: list[str] | None = None) -> int:
     loader = commands.add_parser("load", help=f"{ENDPOINT} 전체 페이지를 받아 스냅샷 저장")
     loader.add_argument("--crop", default="고추")
     loader.add_argument("--disease", default="탄저병")
+    loader.add_argument("--all", action="store_true", help="작물의 등록된 병 전부(0006)")
     commands.add_parser("list")
     args = parser.parse_args(argv)
     settings = Settings()
     engine = database_engine(settings.database_url)
     try:
+        if args.command == "load" and args.all:
+            key = settings.pesticide_api_key.get_secret_value()
+            results, failed = [], 0
+            for scope in scopes_for_crop(args.crop):
+                try:
+                    results.append(load(engine, key, scope.crop, scope.topic))
+                except RegistryError as error:
+                    failed += 1
+                    results.append({"status": "failed", "disease": scope.topic,
+                                    "message": str(error)})
+            for item in results:
+                print(json.dumps(item, ensure_ascii=False))
+            return 1 if failed else 0
         if args.command == "load":
             if find_scope(args.crop, args.disease) is None:
                 raise RegistryError("scopes.py에 등록된 작물·병해충만 적재합니다.")

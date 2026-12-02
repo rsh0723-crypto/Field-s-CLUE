@@ -152,7 +152,7 @@ def load(engine, path: Path) -> dict:
     return counts
 
 
-def show(connection, status: str | None = None) -> list[dict]:
+def show(connection, status: str | None = None, topic: str | None = None) -> list[dict]:
     subject = entities.alias("subject")
     target = entities.alias("target")
     statement = (
@@ -171,7 +171,15 @@ def show(connection, status: str | None = None) -> list[dict]:
     )
     if status:
         statement = statement.where(relations.c.review_status == status)
+    if topic:
+        statement = statement.where(subject.c.label == topic)
     return [dict(row) for row in connection.execute(statement).mappings()]
+
+
+def drafts_of(engine, topic: str) -> list[str]:
+    """Draft relation ids of one disease, the same rows `show --status draft --topic` lists."""
+    with engine.connect() as connection:
+        return [item["id"] for item in show(connection, "draft", topic)]
 
 
 def review(engine, relation_ids: list[str], reviewer: str, now: datetime | None = None) -> dict:
@@ -213,8 +221,12 @@ def main(argv=None) -> int:
     loader.add_argument("path", type=Path)
     viewer = commands.add_parser("show", help="관계와 근거 문단을 나란히 보기")
     viewer.add_argument("--status", choices=["draft", "reviewed", "retired"])
+    viewer.add_argument("--topic", help="병 이름(예: 흰가루병)으로 좁히기")
     reviewer = commands.add_parser("review", help="원문과 대조한 관계를 검토 완료로 표시")
-    reviewer.add_argument("relation_ids", nargs="+")
+    reviewer.add_argument("relation_ids", nargs="*")
+    reviewer.add_argument(
+        "--topic", help="ID 대신: 이 병의 draft 관계 전부(먼저 show --status draft --topic)"
+    )
     reviewer.add_argument("--reviewer", required=True)
     retire = commands.add_parser("withdraw", help="관계를 판단에서 빼기(retired)")
     retire.add_argument("relation_ids", nargs="+")
@@ -225,7 +237,7 @@ def main(argv=None) -> int:
             print(load(engine, args.path))
         elif args.command == "show":
             with engine.connect() as connection:
-                for item in show(connection, args.status):
+                for item in show(connection, args.status, args.topic):
                     sign = f"({item['polarity']})" if item["polarity"] else ""
                     print(f"[{item['review_status']}] {item['id']}")
                     print(f"  {item['subject']} —{item['relation']}{sign}→ {item['target']}")
@@ -235,7 +247,12 @@ def main(argv=None) -> int:
                         print("  조치는 검토 후 classify_action으로 general/pesticide 분류가 "
                               "필요해요.")
         elif args.command == "review":
-            print(review(engine, args.relation_ids, args.reviewer))
+            if bool(args.relation_ids) == bool(args.topic):
+                raise DraftError("관계 ID들 또는 --topic 중 하나만 적어 주세요.")
+            ids = args.relation_ids or drafts_of(engine, args.topic)
+            if not ids:
+                raise DraftError(f"'{args.topic}'의 draft 관계가 없습니다.")
+            print(review(engine, ids, args.reviewer))
         else:
             print(withdraw(engine, args.relation_ids))
     except DraftError as error:

@@ -39,7 +39,7 @@ export function OfficialReferences() {
   }
 
   return <section className="official-references" aria-labelledby="official-references-title">
-    <h3 id="official-references-title">공식 원문 참고 · 고추 탄저병</h3>
+    <h3 id="official-references-title">공식 원문 참고 · 고추 병</h3>
     <p className="notice"><strong>원문 참고 열람 · 전문가 검토 전</strong> · 위 점검표의 판단 근거와 별개예요. 병명 확정·위험 판단·약제 선택에 사용하지 않아요.</p>
     <form onSubmit={submit} role="search">
       <label>원문에서 찾을 말<input value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} placeholder="예: 잔재물, 과실, 비" /></label>

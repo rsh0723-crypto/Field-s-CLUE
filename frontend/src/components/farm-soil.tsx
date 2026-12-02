@@ -82,7 +82,7 @@ export function FarmSoil({ farmId, farmName }: { farmId: string; farmName: strin
 
   return <section className="soil-panel" aria-labelledby="soil-title">
     <h3 id="soil-title">지역 토양 참고 정보</h3>
-    <p className="notice">지역 통계이며 내 밭의 실측값이 아니에요. 이 자료만으로 밭의 배수등급·재배 적합성·탄저병 원인을 판단하지 않아요.</p>
+    <p className="notice">지역 통계이며 내 밭의 실측값이 아니에요. 이 자료만으로 밭의 배수등급·재배 적합성·병 원인을 판단하지 않아요.</p>
     <p role="status" aria-live="polite">{message}</p>
     {error && <p role="alert">{error}</p>}
     <button type="button" disabled={busy || loading} onClick={() => void load()}>토양 자료 새로고침</button>
