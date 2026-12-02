@@ -82,6 +82,10 @@ function PatternDetail({ payload }: { payload: FarmAlert["payload"] }) {
   const recorded = typeof payload.recorded_at === "string" ? new Date(payload.recorded_at) : null;
   const when = recorded ? recorded.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" }) : "지난";
   const name = typeof payload.suspected === "string" ? `${payload.suspected} 의심` : "증상";
+  // What was seen and written then, so the person knows what to look for this time (0006).
+  const signs = Array.isArray(payload.signs) ? payload.signs.filter((sign): sign is string => typeof sign === "string") : [];
+  const note = typeof payload.note === "string" ? payload.note : "";
+  const label = typeof payload.when === "string" ? payload.when : when;
   const rows = [
     ...(then.rain_hours > 0 ? [{ label: "비", unit: "시간", a: then.rain_hours, b: next.rain_hours, max: Math.max(24, then.rain_hours, next.rain_hours), tone: styles.barRain, rule: "그때의 절반 이상" }] : []),
     { label: "평균 기온", unit: "℃", a: then.mean_temp, b: next.mean_temp, max: 40, tone: styles.barTemp, rule: `±${rules.temp_diff ?? 3}℃` },
@@ -89,7 +93,9 @@ function PatternDetail({ payload }: { payload: FarmAlert["payload"] }) {
   ];
   const width = (value: number, max: number) => `${Math.max(4, Math.min(100, (value / max) * 100))}%`;
   return <div className={styles.compare}>
-    <p className={styles.compareTitle}><b>{when} {name} 때와 비슷한 날씨가 와요</b></p>
+    <p className={styles.compareTitle}><b>{label} {name} 때와 비슷한 날씨가 와요</b></p>
+    {signs.length > 0 && <p className={styles.compareSub}>그때 본 단서: <b>{signs.join(", ")}</b> · 같은 부위를 살펴보세요</p>}
+    {note && <p className={styles.compareSub}>그때 적은 내용: “{note}”</p>}
     <p className={styles.compareSub}>앞으로 3일 예보 · {rows.length}개 중 {rows.length}개 비슷</p>
     {rows.map((row) => <div key={row.label} className={styles.compareRow}>
       <div className={styles.compareHead}><b>{row.label}</b><span>비슷해요 ({row.rule})</span></div>
