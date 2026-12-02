@@ -109,3 +109,21 @@ def test_plain_error_text_is_shortened_and_scrubbed():
     with pytest.raises(ProbeError) as caught:
         call(soil_probe.STANDARD, {}, KEY, Plain({}))
     assert "[키]" in str(caught.value) and "synthetic" not in str(caught.value)
+
+
+def test_discover_marks_paths_the_gateway_does_not_know():
+    from urllib.error import HTTPError
+
+    from app.soil_probe import discover
+
+    missing = (b"<r><errMsg>NO_OPENAPI_SERVICE_ERROR</errMsg>"
+               b"<returnReasonCode>12</returnReasonCode></r>")
+
+    class Gateway(Fake):
+        def open(self, request, timeout):
+            if request.full_url.split("?")[0].endswith("/getSoilExamInfo"):
+                return Ctx("<r><header><resultCode>03</resultCode></header></r>")
+            raise HTTPError(request.full_url, 400, "Bad Request", {}, io.BytesIO(missing))
+
+    found = discover("SoilExam/V2", KEY, Gateway({}), sleep=lambda _: None)
+    assert [item["path"] for item in found if item["exists"]] == ["SoilExam/V2/getSoilExamInfo"]

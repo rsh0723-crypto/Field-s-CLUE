@@ -141,6 +141,39 @@ def find_standard(name: str, key: str, ranges: str = SURVEY, opener=None, pause:
             "result_codes": codes, "stopped": stopped}
 
 
+# data.go.kr shows these services by base address and Korean operation names only (2026-12-02),
+# so `discover` asks the gateway which path exists: "12 NO_OPENAPI_SERVICE" means no such path.
+CANDIDATES = {
+    "FrtlzrStdUse": ["", "/getSoilFrtlzrStdUse", "/getFrtlzrStdUse", "/getFrtlzrStdUseList",
+                     "/getSoilFrtlzrStdUseInfo", "/getFrtlzrStdUseInfo", "/getStdUse"],
+    "FrtlzrUse": ["", "/getSoilFrtlzrUse", "/getFrtlzrUse", "/getSoilFrtlzrUseInfo",
+                  "/getSoilFrtlzrRiceUse", "/getSoilFrtlzrCropUse", "/getRiceFrtlzrUse",
+                  "/getCropFrtlzrUse", "/getFrtlzrUseRice", "/getFrtlzrUseCrop",
+                  "/getFrtlzrUseInfo", "/getRiceFrtlzrUseInfo", "/getCropFrtlzrUseInfo"],
+    "SoilExam/V2": ["", "/getSoilExam", "/getSoilExamList", "/getSoilExamInfo",
+                    "/getSoilExamDetail", "/getSoilExamChem", "/getSoilExamDetailInfo"],
+}
+
+
+def discover(service: str, key: str, opener=None, pause: float = 0.1,
+             sleep=time.sleep) -> list[dict]:
+    """Which candidate paths of one service exist (any answer other than 'no such service')."""
+    results = []
+    for index, suffix in enumerate(CANDIDATES[service]):
+        url = BASE + service + suffix
+        try:
+            found = call(url, {}, key, opener)
+            results.append({"path": service + suffix, "exists": True,
+                            "answer": found["header"] or "응답 받음(필수 변수 없이)"})
+        except ProbeError as error:
+            missing = "NO_OPENAPI_SERVICE" in str(error) or "returnReasonCode=12" in str(error)
+            results.append({"path": service + suffix, "exists": not missing,
+                            "answer": str(error)[:200]})
+        if index < len(CANDIDATES[service]) - 1:
+            sleep(pause)
+    return results
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -157,6 +190,9 @@ def main(argv=None) -> int:
     prescription.add_argument("--pnu", required=True)
     prescription.add_argument("--crop-code", required=True)
     prescription.add_argument("--url", default=PRESCRIPTION, help="벼 이외 작물 요청주소")
+    discoverer = commands.add_parser("discover", help="서비스의 실제 요청 경로 찾기")
+    discoverer.add_argument("--service", choices=sorted(CANDIDATES), action="append",
+                            help="기본: 세 서비스 모두")
     chemistry = commands.add_parser("chemistry", help="토양검정 화학성 상세정보 V2")
     chemistry.add_argument("--url", required=True, help="data.go.kr 상세 페이지의 요청주소")
     place = chemistry.add_mutually_exclusive_group(required=True)
@@ -175,6 +211,9 @@ def main(argv=None) -> int:
         elif args.command == "find-standard":
             result = find_standard(args.name, key, args.ranges, url=args.url,
                                    max_calls=args.max_calls)
+        elif args.command == "discover":
+            result = {service: discover(service, key) for service in
+                      (args.service or sorted(CANDIDATES))}
         elif args.command == "prescription":
             result = call(args.url, {"PNU_Code": args.pnu, "crop_Code": args.crop_code}, key)
         else:
