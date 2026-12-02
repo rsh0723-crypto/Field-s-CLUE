@@ -170,3 +170,22 @@ def test_https_failures_say_why_without_the_key(error, words):
     with pytest.raises(LoadError) as caught:
         search_ncpms(KEY, "고추", "", Failing(errors[error]))
     assert words in str(caught.value) and KEY not in str(caught.value)
+
+
+def test_check_tries_header_and_query_shapes_without_printing_the_key():
+    from urllib.error import HTTPError
+
+    from app.knowledge.official_passages import CHECK_HEADERS, ncpms_check
+
+    class ByAgent:
+        def open(self, request, timeout):
+            if request.get_header("User-agent", "").startswith("curl"):
+                body = {"service": {"list": [{"cropName": "고추", "sickKey": "D00000001"}]}}
+                return _Ctx(io.BytesIO(json.dumps(body).encode()))
+            raise HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+    results = ncpms_check(KEY, "고추", ByAgent())
+    assert len(results) == len(CHECK_HEADERS) * 3
+    assert {r["ok"] for r in results if r["headers"].startswith("curl")} == {True}
+    assert all(r["error"] == "HTTP 404" for r in results if not r["ok"])
+    assert KEY not in json.dumps(results, ensure_ascii=False)
