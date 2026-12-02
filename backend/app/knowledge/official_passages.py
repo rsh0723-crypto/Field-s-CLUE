@@ -853,7 +853,7 @@ def main(argv=None) -> int:
         if args.command == "fetch-ncpms-crop":
             key = Settings().ncpms_api_key.get_secret_value()
             if not key:
-                raise LoadError("NCPMS_OPENAPI_KEY를 서버 환경 또는 backend/.env에 설정하세요.")
+                raise LoadError("NCPMS_OPENAPI_KEY를 서버 환경 또는 저장소 최상위 폴더의 .env에 설정하세요.")
             result = fetch_ncpms_crop(key, args.crop, args.out_dir, datetime.now(UTC))
             counts = {}
             for item in result["diseases"]:
