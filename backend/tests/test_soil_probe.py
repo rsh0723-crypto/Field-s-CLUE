@@ -78,3 +78,34 @@ def test_other_hosts_and_echoed_keys_are_refused():
 
     with pytest.raises(ProbeError, match="키"):
         call(soil_probe.STANDARD, {}, KEY, Echo({}))
+
+
+def test_gateway_errors_show_their_message_without_the_key():
+    from urllib.error import HTTPError
+
+    body = (b"<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg>"
+            b"<returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg>"
+            b"<returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>")
+
+    class Rejecting(Fake):
+        def open(self, request, timeout):
+            raise HTTPError(request.full_url, 400, "Bad Request", {}, io.BytesIO(body))
+
+    with pytest.raises(ProbeError) as caught:
+        call(soil_probe.STANDARD, {"fstd_Crop_Code": "00001"}, KEY, Rejecting({}))
+    message = str(caught.value)
+    assert "HTTP 400" in message and "SERVICE_KEY_IS_NOT_REGISTERED_ERROR" in message
+    assert "synthetic" not in message
+
+
+def test_plain_error_text_is_shortened_and_scrubbed():
+    from urllib.error import HTTPError
+
+    class Plain(Fake):
+        def open(self, request, timeout):
+            text = f"Bad request for key {KEY} " + "x" * 500
+            raise HTTPError(request.full_url, 400, "Bad Request", {}, io.BytesIO(text.encode()))
+
+    with pytest.raises(ProbeError) as caught:
+        call(soil_probe.STANDARD, {}, KEY, Plain({}))
+    assert "[키]" in str(caught.value) and "synthetic" not in str(caught.value)

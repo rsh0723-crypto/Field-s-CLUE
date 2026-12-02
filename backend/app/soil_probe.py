@@ -57,6 +57,25 @@ def flatten(xml_text: str) -> dict:
     return {"header": header, "items": items}
 
 
+def _error_body(error: HTTPError, key: str) -> str:
+    """The gateway's error text (e.g. returnAuthMsg), short and with any key removed."""
+    from urllib.parse import quote
+
+    try:
+        text = error.read(4000).decode("utf-8", errors="replace")
+    except (OSError, AttributeError, TypeError):
+        return ""
+    for secret in {key, _key(key), quote(_key(key), safe="")} - {""}:
+        text = text.replace(secret, "[키]")
+    try:
+        found = flatten(text)["header"]
+        if found:
+            return ", ".join(f"{name}={value}" for name, value in found.items() if value)
+    except ProbeError:
+        pass
+    return " ".join(text.split())[:300]
+
+
 def call(url: str, params: dict[str, str], key: str, opener=None) -> dict:
     if not url.startswith(BASE):
         raise ProbeError(f"요청 주소는 {BASE} 로 시작해야 합니다.")
@@ -65,7 +84,9 @@ def call(url: str, params: dict[str, str], key: str, opener=None) -> dict:
         with (opener or build_opener(NoRedirect())).open(request, timeout=15) as response:
             raw = response.read(MAX_BYTES + 1)
     except HTTPError as error:
-        raise ProbeError(f"HTTP {error.code}. 요청 주소·활용신청 승인 상태를 확인하세요.") from None
+        detail = _error_body(error, key)
+        raise ProbeError(f"HTTP {error.code}. 요청 주소·활용신청 승인 상태를 확인하세요."
+                         + (f" 응답: {detail}" if detail else "")) from None
     except (URLError, OSError, TimeoutError):
         raise ProbeError("HTTPS 요청에 실패했습니다. HTTP로 바꾸지 않습니다.") from None
     if len(raw) > MAX_BYTES:
