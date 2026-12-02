@@ -35,7 +35,8 @@ def fetch_ncpms(key):
         raise SetupError("Render Environment에 NCPMS_OPENAPI_KEY를 등록하세요.")
     params = {"apiKey": key, "serviceCode": "SVC05", "sickKey": "D00000195"}
     request = Request(
-        NCPMS_ENDPOINT + "?" + urlencode(params), headers={"Accept": "application/json"}
+        # No Accept header: NCPMS returns 404 to "Accept: application/json" (2026-12-02).
+        NCPMS_ENDPOINT + "?" + urlencode(params)
     )
     try:
         # HTTPS only, no redirects or certificate bypass. Never print the request URL.

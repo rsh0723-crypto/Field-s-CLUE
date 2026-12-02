@@ -330,7 +330,10 @@ NCPMS_LICENSE = "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NC
 SICK_KEY = re.compile(r"^[A-Z]\d{8}$")
 
 
-NCPMS_HEADERS = {"Accept": "application/json"}
+# NCPMS answers HTTPS requests that carry "Accept: application/json" with 404 (checked with
+# `ncpms-check` on the operator PC, 2026-12-02); without it the same request works. JSON is
+# chosen by serviceType=AA003, not by the header.
+NCPMS_HEADERS: dict[str, str] = {}
 
 
 def _ncpms_get(params: dict[str, str], opener=None, headers: dict[str, str] | None = None) -> dict:

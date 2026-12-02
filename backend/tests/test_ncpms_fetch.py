@@ -189,3 +189,16 @@ def test_check_tries_header_and_query_shapes_without_printing_the_key():
     assert {r["ok"] for r in results if r["headers"].startswith("curl")} == {True}
     assert all(r["error"] == "HTTP 404" for r in results if not r["ok"])
     assert KEY not in json.dumps(results, ensure_ascii=False)
+
+
+def test_requests_carry_no_accept_json_header():
+    # NCPMS returns 404 to "Accept: application/json" (operator PC check, 2026-12-02).
+    seen = []
+
+    class Recording(Opener):
+        def open(self, request, timeout):
+            seen.append(request.get_header("Accept"))
+            return super().open(request, timeout)
+
+    search_ncpms(KEY, "고추", "역병", Recording({"service": {"list": []}}))
+    assert seen == [None]

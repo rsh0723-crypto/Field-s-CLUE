@@ -58,7 +58,9 @@ py -3 -m uv run --directory backend python -m app.knowledge.official_passages fe
 ```
 
 결과: `ncpms-catalog-pepper.json`(병 목록·상태·상세 필드 이름) + `ncpms-pepper-<sickKey>.json`(병별 원문).
-키는 파일·출력에 남지 않는다. 목록 파일을 `backend/data/official/`에 두면 그 병들이 분석 범위가 되고, 폴더째 적재한다:
+키는 파일·출력에 남지 않는다. 요청이 실패하면 `ncpms-check`로 요청 방식별 응답을 확인한다
+(2026-12-02: `Accept: application/json` 헤더를 붙이면 NCPMS가 404를 돌려줘서 헤더를 뺐다).
+목록 파일을 `backend/data/official/`에 두면 그 병들이 분석 범위가 되고, 폴더째 적재한다:
 
 ```bash
 uv run --no-sync python -m app.knowledge.official_passages load-dir data/official/ncpms-pepper
