@@ -7,7 +7,7 @@
 - 요청 범위에 필요한 변경을 하고 관련 문서를 함께 수정한다.
 
 ## 도메인 경계
-- MVP는 노지 고추·고추 탄저병이다.
+- MVP는 노지 고추의 병 전체(NCPMS 고추 병 목록)다. 해충·생리장해는 범위 밖이다([0006](docs/decisions/0006-all-pepper-diseases.md), 설계: [docs/pepper-all-diseases.md](docs/pepper-all-diseases.md)).
 - 위험 판단은 규칙 엔진에 두고 LLM 설명과 분리한다.
 - 기획서의 온도·습도·강우 조건을 검증 없이 위험 등급 임계값으로 구현하지 않는다.
 - 원인이나 병명을 확정하지 않는다. 관측 사실, 가능 조건, 미확인 사항을 구분한다. 예외: 사람이 확인한 단서가 검토된 관계에서 한 병만 가리키면 규칙이 '의심' 병명을 보인다(확진 아님, [0004](docs/decisions/0004-rule-suspected-name-and-registry-groups.md)).

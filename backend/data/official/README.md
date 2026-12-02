@@ -47,6 +47,19 @@ uv run --no-sync python -m app.knowledge.official_passages retire <예전 출처
 `relation_drafts load` → `show` → 사용자 `review`로 적용한다. 적재만으로는 판단에 쓰이지 않는다.
 
 
+## NCPMS 고추 병 전체 받기 (사용자 PC, DB 변경 없음)
+
+[0006](../../../docs/decisions/0006-all-pepper-diseases.md). 저장소 루트 `.env`에 `NCPMS_OPENAPI_KEY`가 있는 PC에서 실행한다.
+병 검색(SVC01)으로 고추 병 목록을 받고, 병마다 상세(SVC05)의 증상·발생생태·방제방법만 파일로 만든다.
+화학적 방제 칸은 옮기지 않는다. 이미 있는 파일은 덮어쓰지 않으므로 실패한 병만 다시 받으려면 그대로 다시 실행한다.
+
+```powershell
+py -3 -m uv run --project backend python -m app.knowledge.official_passages fetch-ncpms-crop --crop 고추 --out-dir backend\data\official\ncpms-pepper
+```
+
+결과: `ncpms-catalog-pepper.json`(병 목록·상태·상세 필드 이름) + `ncpms-pepper-<sickKey>.json`(병별 원문).
+키는 파일·출력에 남지 않는다. `load`는 범위 등록(다음 PR) 뒤에 가능하다.
+
 ## NCPMS에서 다른 병 원문 받기 (Render Shell, DB 변경 없음)
 
 `scopes.py`에 등록된 작물·병만 받는다. 먼저 sickKey 후보를 검색하고, 맞는 키로 상세를 파일로 만든다.
