@@ -35,7 +35,7 @@ from app.demo_registry import seeded
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL, get_reviewed_actions
 from app.knowledge.models import entities, passages, relations
 from app.knowledge.official_passages import API_ENDPOINTS, search_references
-from app.knowledge.scopes import find_scope
+from app.knowledge.scopes import find_scope, group_of
 from app.models import Farm, Record, StatusChange
 from app.rules.candidates import Observation
 from app.rules.candidates import rank_candidates as apply_rules
@@ -48,6 +48,10 @@ NOTICE = (
     "병명은 확인한 단서로 규칙이 정한 '의심'이며 확진이 아니에요. "
     "약제는 농약 등록 정보를 그대로 보여 주며, 사용 전 제품 라벨을 꼭 확인하세요. "
     "번지거나 헷갈리면 농업기술센터에 확인을 요청하세요."
+)
+GROUP_NOTE = (
+    "확인한 단서가 이 묶음의 병들에만 맞아 규칙이 정한 의심이에요. 단서만으로는 묶음 안의 종류를 "
+    "나눌 수 없어 종류는 농업기술센터·검사로 확인해요. 확진이 아니에요."
 )
 JUDGED_NOTE = (
     "확인한 단서가 이 병만 가리켜 규칙이 정한 의심 병명이에요. 확진이 아니에요. "
@@ -104,7 +108,7 @@ PHOTO_NOTE = {
 }
 # Disease names in what the model says it sees. "병반"(lesion) and "병든"(diseased) are plain
 # descriptions used by the official text, so they are allowed (seen with a real model 2026-11-26).
-DISEASE_WORD = re.compile(r"탄저|역병|병명|병(?![반든들])")
+DISEASE_WORD = re.compile(r"탄저|역병|바이러스|병명|병(?![반든들])")
 
 
 def _reject(provider, reason: str) -> None:
@@ -350,8 +354,14 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
     ]
     context = tools.get_farm_context(session, farm_id)
     weather = tools.get_weather_summary(session, context["grid"])
+    crop = labels.get(crop_id or "", "")
+    judgment = with_cause(session, judge(ranking, knowledge, usable, labels, signs, crop),
+                          crop_id)
+    # A suspected group shows the care steps of each of its diseases; otherwise the top two.
+    members = judgment.get("members") or []
+    care = ([c for c in candidates if c["label"] in members] if members else candidates[:2])
     return {
-        "judgment": with_cause(session, judge(ranking, knowledge, usable, labels, signs)),
+        "judgment": judgment,
         "outcome": ranking.outcome,
         "gate_reason": ranking.gate_reason,
         "gate_text": GATE_TEXT.get(ranking.gate_reason or "", ""),
@@ -365,7 +375,7 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         ],
         "conditions": linked_conditions(session, crop_id, [c["id"] for c in candidates]),
         "weather": weather | {"note": "저장된 단기예보 요약이에요. 공식 발병 예측이 아니에요."},
-        "steps": official_steps(session, candidates),
+        "steps": official_steps(session, care, crop),
         "compare": compare(knowledge, candidates, labels,
                            {o["clue_id"] for o in usable if o["state"] == "support"}),
         "pesticide_lookup_url": PESTICIDE_LOOKUP_URL,
@@ -410,7 +420,30 @@ WEATHER_NOTE = (
 )
 
 
-def cause_steps(session: Session, label: str) -> dict | None:
+FALLBACK_WEATHER_NOTE = (
+    "기록하면 그날 비·기온·습도 예보를 함께 저장하고, 비슷한 날씨가 다시 예보되면 알려 드려요"
+    "(내 기록 기반 비교, 공식 예측 아님)."
+)
+
+
+def reviewed_causes(session: Session, crop_id: str | None, candidate_ids: list[str]) -> list:
+    """Up to three cause steps from reviewed risk conditions, each shown with its passage."""
+    steps = []
+    for row in linked_conditions(session, crop_id, candidate_ids):
+        if any(step["title"] == row["condition"] for step in steps):
+            continue
+        steps.append({"title": row["condition"], "short": "공식 원문에 나온 조건",
+                      "text": row["text"],
+                      "sources": [{"locator": row["locator"], "text": row["text"]}]})
+    return steps[:3]
+
+
+def cause_steps(session: Session, label: str, crop_id: str | None = None,
+                candidate_ids: list[str] | None = None) -> dict | None:
+    """Hand-written plain steps where they exist (anthracnose, blight), else reviewed conditions."""
+    if label not in CAUSES:
+        steps = reviewed_causes(session, crop_id, candidate_ids or [])
+        return {"steps": steps, "weather_note": FALLBACK_WEATHER_NOTE} if steps else None
     steps = []
     for title, short, text, locators in CAUSES.get(label, []):
         found = session.execute(
@@ -423,11 +456,36 @@ def cause_steps(session: Session, label: str) -> dict | None:
     return {"steps": steps, "weather_note": WEATHER_NOTE} if steps else None
 
 
-def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict) -> dict:
-    """Suspected disease name when the confirmed signs point to one candidate only (rules)."""
+def _basis(knowledge, ids: set[str], present: set[str], signs: dict) -> list[str]:
+    return sorted({
+        signs[r.object_id]["label"] for r in knowledge
+        if r.candidate_id in ids and r.relation == "has_clue"
+        and r.polarity == "support" and r.object_id in present
+    })
+
+
+def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict,
+          crop: str = "고추") -> dict:
+    """Suspected disease name when the confirmed signs point to one candidate only (rules).
+
+    When they fit several diseases that share one group (diseases signs cannot tell apart, such
+    as pepper viruses, 0006), the group is the suspected name instead of holding.
+    """
     supported = [c for c in ranking.candidates if c.has_support]
     if not supported:
         return {"status": "held", "reason": "‘있음’으로 확인한 단서가 없어 병명을 정하지 않았어요."}
+    present = {o["clue_id"] for o in usable if o["state"] == "support"}
+    groups = {group_of(crop, labels.get(c.id, c.id)) for c in supported}
+    if len(supported) > 1 and len(groups) == 1 and None not in groups:
+        if ranking.gate_reason in BLOCKING:
+            return {"status": "held", "reason": GATE_TEXT[ranking.gate_reason]}
+        group = next(iter(groups))
+        ids = {c.id for c in supported}
+        return {"status": "suspected", "kind": "group", "id": supported[0].id,
+                "ids": sorted(ids), "label": group, "title": f"{group} 의심",
+                "members": [labels.get(c.id, c.id) for c in supported],
+                "basis": _basis(knowledge, ids, present, signs), "note": GROUP_NOTE,
+                "more": GATE_TEXT.get(ranking.gate_reason or "", "")}
     if len(supported) > 1:
         names = ", ".join(labels.get(c.id, c.id) for c in supported)
         return {"status": "held",
@@ -435,21 +493,17 @@ def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict) -> 
     if ranking.gate_reason in BLOCKING:
         return {"status": "held", "reason": GATE_TEXT[ranking.gate_reason]}
     top = supported[0]
-    present = {o["clue_id"] for o in usable if o["state"] == "support"}
-    basis = sorted({
-        signs[r.object_id]["label"] for r in knowledge
-        if r.candidate_id == top.id and r.relation == "has_clue"
-        and r.polarity == "support" and r.object_id in present
-    })
     label = labels.get(top.id, top.id)
-    return {"status": "suspected", "id": top.id, "label": label, "title": f"{label} 의심",
-            "basis": basis, "note": JUDGED_NOTE,
+    return {"status": "suspected", "kind": "disease", "id": top.id, "label": label,
+            "title": f"{label} 의심", "members": [],
+            "basis": _basis(knowledge, {top.id}, present, signs), "note": JUDGED_NOTE,
             "more": GATE_TEXT.get(ranking.gate_reason or "", "")}
 
 
-def with_cause(session: Session, judgment: dict) -> dict:
+def with_cause(session: Session, judgment: dict, crop_id: str | None = None) -> dict:
     if judgment.get("status") == "suspected":
-        judgment["cause"] = cause_steps(session, judgment["label"])
+        judgment["cause"] = cause_steps(session, judgment["label"], crop_id,
+                                        judgment.get("ids") or [judgment["id"]])
     return judgment
 
 
@@ -505,16 +559,16 @@ def linked_conditions(
     return [dict(row) for row in rows]
 
 
-def official_steps(session: Session, candidates: list[dict]) -> list[dict]:
-    """Reviewed general actions, else the official prevention passages, per candidate."""
+def official_steps(session: Session, candidates: list[dict], crop: str = "고추") -> list[dict]:
+    """Reviewed general actions, else the official prevention passages, per given candidate."""
     steps = []
-    for candidate in candidates[:2]:
+    for candidate in candidates:
         actions = get_reviewed_actions(session.connection(), candidate["id"]).actions
         if actions:
             steps += [{"candidate": candidate["label"], "kind": "reviewed_action",
                        "text": a.label, "url": a.source_url} for a in actions]
             continue
-        scope = find_scope("고추", candidate["label"])
+        scope = find_scope(crop, candidate["label"])
         if scope is None:
             continue
         found = search_references(session.connection(), "방제방법", limit=4,

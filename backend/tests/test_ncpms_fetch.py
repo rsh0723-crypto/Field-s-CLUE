@@ -65,3 +65,81 @@ def test_fetch_builds_a_scoped_manifest():
 def test_fetch_refuses_mismatches(crop, topic, key, body):
     with pytest.raises(LoadError):
         fetch_ncpms(KEY, crop, topic, key, datetime.now(UTC), Opener(body))
+
+
+class Router:
+    """Fake NCPMS: SVC01 pages by startPoint, SVC05 by sickKey."""
+
+    def __init__(self, listing, details, page_size=2):
+        self.listing, self.details, self.page_size, self.urls = listing, details, page_size, []
+
+    def open(self, request, timeout):
+        from urllib.parse import parse_qs, urlsplit
+
+        self.urls.append(request.full_url)
+        query = {k: v[0] for k, v in parse_qs(urlsplit(request.full_url).query,
+                                                keep_blank_values=True).items()}
+        if query["serviceCode"] == "SVC01":
+            start = int(query["startPoint"]) - 1
+            body = {"service": {"list": self.listing[start:start + self.page_size]}}
+        else:
+            body = self.details.get(query["sickKey"], {"service": {}})
+        return _Ctx(io.BytesIO(json.dumps(body, ensure_ascii=False).encode()))
+
+
+def _detail(name, key):
+    return {"service": {"cropName": "고추", "sickNameKor": name, "sickKey": key,
+                        "symptoms": f"합성 {name} 증상", "preventionMethod": "합성 방제",
+                        "chemicalPrvnbeMth": "옮기지 않는 칸"}}
+
+
+LISTING = [
+    {"cropName": "고추", "sickNameKor": "탄저병", "sickKey": "D00000001"},
+    {"cropName": "고추냉이", "sickNameKor": "탄저병", "sickKey": "D00000002"},
+    {"cropName": "고추", "sickNameKor": "흰가루병", "sickKey": "D00000003"},
+    {"cropName": "고추", "sickNameKor": "역병", "sickKey": "D00000004"},
+]
+
+
+def test_catalog_pages_and_keeps_only_the_exact_crop():
+    from app.knowledge.official_passages import ncpms_catalog
+
+    opener = Router(LISTING, {}, page_size=2)
+    rows = ncpms_catalog(KEY, "고추", opener, page_size=2)
+    assert [row["sickKey"] for row in rows] == ["D00000001", "D00000003", "D00000004"]
+    assert len(opener.urls) == 3 and all("SVC01" in url for url in opener.urls)
+
+
+def test_crop_fetch_writes_catalog_and_files_without_overwrite(tmp_path):
+    from app.knowledge.official_passages import Manifest, fetch_ncpms_crop, read_manifest
+
+    details = {"D00000001": _detail("탄저병", "D00000001"),
+               "D00000003": _detail("흰가루병", "D00000003"),
+               "D00000004": _detail("탄저병", "D00000004")}  # wrong disease name: refused
+    kept = tmp_path / "ncpms-pepper-D00000001.json"
+    kept.write_text("이전 파일", encoding="utf-8")
+    opener = Router(LISTING, details, page_size=50)
+    result = fetch_ncpms_crop(KEY, "고추", tmp_path, datetime(2026, 12, 2, tzinfo=UTC), opener,
+                              sleep=lambda _: None)
+    status = {item["sickKey"]: item["status"] for item in result["diseases"]}
+    assert status == {"D00000001": "exists", "D00000003": "saved", "D00000004": "error"}
+    assert kept.read_text(encoding="utf-8") == "이전 파일"
+    path = tmp_path / "ncpms-pepper-D00000003.json"
+    saved = Manifest.model_validate_json(path.read_text(encoding="utf-8"))
+    with pytest.raises(LoadError):  # loading still needs the disease in scopes.py
+        read_manifest(path)
+    assert saved.source.topic == "흰가루병" and saved.source.crop == "고추"
+    assert all("옮기지 않는" not in p.text for p in saved.passages)
+    item = next(i for i in result["diseases"] if i["sickKey"] == "D00000003")
+    assert "chemicalPrvnbeMth" in item["detail_fields"]
+    catalog = json.loads((tmp_path / "ncpms-catalog-pepper.json").read_text(encoding="utf-8"))
+    assert catalog["format"] == "fields-clue-ncpms-catalog/1" and len(catalog["diseases"]) == 3
+    assert KEY not in json.dumps(catalog, ensure_ascii=False)
+
+
+def test_crop_fetch_refuses_an_empty_catalog(tmp_path):
+    from app.knowledge.official_passages import fetch_ncpms_crop
+
+    with pytest.raises(LoadError):
+        fetch_ncpms_crop(KEY, "고추", tmp_path, datetime.now(UTC), Router([], {}),
+                         sleep=lambda _: None)

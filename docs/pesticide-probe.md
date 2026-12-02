@@ -65,6 +65,8 @@ uv run --no-sync python -m app.pesticide_registry load --crop 고추 --disease �
 uv run --no-sync python -m app.pesticide_registry list
 ```
 
+고추 병 전체(0006): `uv run --no-sync python -m app.pesticide_registry load --crop 고추 --all`. 병마다 따로 저장하고 실패한 병만 출력에 표시한다(종료 코드 1).
+
 - 전체 페이지(50건씩)를 받은 뒤에만 저장한다. 일부만 받았거나 일치 행이 0건이면 저장하지 않는다.
 - 작물명에 `고추`, 병해충명에 해당 병이 들어간 행만, 아래 필드만 저장(`pesticide_registry_snapshots`, 조회 시각 포함).
   같은 명령을 다시 실행하면 새 스냅샷이 추가되고 앱은 가장 최근 것을 보인다.

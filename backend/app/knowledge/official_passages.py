@@ -93,8 +93,9 @@ class Manifest(BaseModel):
     passages: Annotated[list[PassageIn], Field(min_length=1, max_length=500)]
 
 
-def checked(manifest: Manifest) -> Manifest:
-    if find_scope(manifest.source.crop, manifest.source.topic) is None:
+def checked(manifest: Manifest, require_scope: bool = True) -> Manifest:
+    """Contract checks. `require_scope=False` only for files written for review, never for load."""
+    if require_scope and find_scope(manifest.source.crop, manifest.source.topic) is None:
         raise LoadError(
             "분석 범위(작물·병)에 등록되지 않은 원문입니다. scopes.py를 먼저 확인하세요."
         )
@@ -262,6 +263,7 @@ def paragraphs(text: str) -> list[str]:
 def ncpms_manifest(
     texts: dict[str, str], acquisition: str, note: str, collected_at: datetime | None,
     crop: str = "고추", topic: str = "탄저병", sick_key: str = "D00000195",
+    require_scope: bool = True,
 ) -> Manifest:
     items = []
     for field, label in NCPMS_FIELDS:
@@ -294,7 +296,7 @@ def ncpms_manifest(
     }
     manifest = Manifest.model_validate(draft)
     manifest.source.id = f"NCPMS-{sick_key}-{content_digest(manifest)[:12]}"
-    return checked(manifest)
+    return checked(manifest, require_scope)
 
 
 def from_ncpms_file(path: Path) -> Manifest:
@@ -353,11 +355,7 @@ def _ncpms_get(params: dict[str, str], opener=None) -> dict:
         ) from None
 
 
-def search_ncpms(key: str, crop: str, topic: str, opener=None) -> list[dict]:
-    """SVC01 disease search; returns crop, disease name and sickKey rows for a person to pick."""
-    data = _ncpms_get({"apiKey": key, "serviceCode": "SVC01", "serviceType": "AA003",
-                       "cropName": crop, "sickNameKor": topic, "displayCount": "50",
-                       "startPoint": "1"}, opener)
+def _sick_rows(data) -> list[dict]:
     found = []
 
     def walk(value):
@@ -375,6 +373,31 @@ def search_ncpms(key: str, crop: str, topic: str, opener=None) -> list[dict]:
     return found
 
 
+def search_ncpms(key: str, crop: str, topic: str, opener=None) -> list[dict]:
+    """SVC01 disease search; returns crop, disease name and sickKey rows for a person to pick."""
+    data = _ncpms_get({"apiKey": key, "serviceCode": "SVC01", "serviceType": "AA003",
+                       "cropName": crop, "sickNameKor": topic, "displayCount": "50",
+                       "startPoint": "1"}, opener)
+    return _sick_rows(data)
+
+
+def ncpms_catalog(key: str, crop: str, opener=None, page_size: int = 50,
+                  max_pages: int = 20) -> list[dict]:
+    """Every disease NCPMS lists for exactly this crop (SVC01 with an empty disease name)."""
+    rows: dict[str, dict] = {}
+    for page in range(max_pages):
+        data = _ncpms_get({"apiKey": key, "serviceCode": "SVC01", "serviceType": "AA003",
+                           "cropName": crop, "sickNameKor": "", "displayCount": str(page_size),
+                           "startPoint": str(1 + page * page_size)}, opener)
+        found = _sick_rows(data)
+        new = [row for row in found if row["sickKey"] not in rows]
+        rows.update((row["sickKey"], row) for row in new)
+        if len(found) < page_size or not new:
+            break
+    return sorted((row for row in rows.values() if row["cropName"].strip() == crop),
+                  key=lambda row: row["sickKey"])
+
+
 def fetch_ncpms(key: str, crop: str, topic: str, sick_key: str, now: datetime,
                 opener=None) -> Manifest:
     """SVC05 detail for a confirmed sickKey; the response must name the same crop and disease."""
@@ -383,6 +406,15 @@ def fetch_ncpms(key: str, crop: str, topic: str, sick_key: str, now: datetime,
     scope = find_scope(crop, topic)
     if scope is None:
         raise LoadError("scopes.py에 등록된 작물·병만 가져옵니다.")
+    manifest, _ = _ncpms_detail(key, scope.crop, scope.topic, sick_key, now, opener)
+    return manifest
+
+
+def _ncpms_detail(key: str, crop: str, topic: str, sick_key: str, now: datetime,
+                  opener=None, require_scope: bool = True) -> tuple[Manifest, list[str]]:
+    """Manifest of the descriptive fields, and the names of every non-empty detail field."""
+    if not SICK_KEY.match(sick_key):
+        raise LoadError("sickKey 형식을 확인하세요(예: D00000195).")
     data = _ncpms_get({"apiKey": key, "serviceCode": "SVC05", "sickKey": sick_key}, opener)
     try:
         service = data["service"]
@@ -395,17 +427,69 @@ def fetch_ncpms(key: str, crop: str, topic: str, sick_key: str, now: datetime,
         }
         if key and any(key in text for text in texts.values()):
             raise ValueError
-    except (ValueError, KeyError, TypeError):
+        fields = sorted(name for name, value in service.items()
+                        if isinstance(name, str) and value not in (None, "", [], {}))
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise LoadError(
             f"NCPMS 응답이 {crop} {topic} 상세가 아닙니다. sickKey를 확인하세요. "
             "DB는 변경하지 않았습니다."
         ) from None
     note = ("운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. "
             "HTML 태그 제거.")
-    manifest = ncpms_manifest(texts, "api_response", note, now, scope.crop, scope.topic, sick_key)
+    manifest = ncpms_manifest(texts, "api_response", note, now, crop, topic, sick_key,
+                              require_scope)
     manifest.source.license = NCPMS_LICENSE
     manifest.source.license_status = "confirmed"
-    return manifest
+    return manifest, fields
+
+
+CATALOG_FORMAT = "fields-clue-ncpms-catalog/1"
+CROP_FILE_CODES = {"고추": "pepper"}
+
+
+def fetch_ncpms_crop(key: str, crop: str, out_dir: Path, now: datetime, opener=None,
+                     pause: float = 0.5, sleep=None) -> dict:
+    """Every NCPMS disease of one crop: a catalog file and one passage file per disease.
+
+    Writes files only (no DB). Existing passage files are kept, never overwritten. A disease
+    whose detail fails is listed with the reason so the run can be repeated for the rest.
+    """
+    import time
+
+    sleep = sleep or time.sleep
+    catalog = ncpms_catalog(key, crop, opener)
+    if not catalog:
+        raise LoadError(
+            f"NCPMS 병 검색(SVC01)에서 '{crop}' 병을 찾지 못했습니다. 작물명을 확인하세요. "
+            "DB는 변경하지 않았습니다."
+        )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    code = CROP_FILE_CODES.get(crop, "crop")
+    items = []
+    for index, row in enumerate(catalog):
+        name = row["sickNameKor"].strip()
+        target = out_dir / f"ncpms-{code}-{row['sickKey']}.json"
+        item = {"sickKey": row["sickKey"], "sickNameKor": name,
+                "sickNameEng": row["sickNameEng"].strip(), "file": target.name}
+        if target.exists():
+            items.append(item | {"status": "exists"})
+            continue
+        if index:
+            sleep(pause)
+        try:
+            # Files for review: the crop's catalog is the scope here; `load` still checks scopes.py.
+            manifest, fields = _ncpms_detail(key, crop, name, row["sickKey"], now, opener,
+                                             require_scope=False)
+            write_manifest(manifest, target)
+            items.append(item | {"status": "saved", "passages": len(manifest.passages),
+                                 "detail_fields": fields})
+        except LoadError as error:
+            items.append(item | {"status": "error", "error": str(error)})
+    result = {"format": CATALOG_FORMAT, "crop": crop, "source": NCPMS_URL,
+              "fetched_at": now.isoformat(), "license": NCPMS_LICENSE, "diseases": items}
+    (out_dir / f"ncpms-catalog-{code}.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return result
 
 
 D4_HEADER = ["정렬번호", "병충해명", "특징", "발생시기 내용", "등록일자"]
@@ -534,9 +618,12 @@ def search_references(
     query: str = "",
     limit: int = 20,
     crop: str = "고추",
-    topic: str = "탄저병",
+    topic: str | None = "탄저병",
 ) -> dict:
-    """Rank loaded official passages by matching query tokens; synthetic rows never appear."""
+    """Rank loaded official passages by matching query tokens; synthetic rows never appear.
+
+    `topic=None` searches every disease of the crop.
+    """
     statement = (
         select(
             passages.c.id.label("passage_id"),
@@ -554,19 +641,21 @@ def search_references(
             reference_sources.c.collected_at,
             reference_sources.c.source_date,
             reference_sources.c.loaded_at,
+            reference_sources.c.topic,
         )
         .select_from(passages)
         .join(sources, sources.c.id == passages.c.source_id)
         .join(reference_sources, reference_sources.c.source_id == sources.c.id)
         .where(
             reference_sources.c.crop == crop,
-            reference_sources.c.topic == topic,
             reference_sources.c.retired_at.is_(None),
             ~seeded("kb_sources", sources.c.id),
             ~seeded("kb_passages", passages.c.id),
         )
         .order_by(sources.c.id, passages.c.ordinal)
     )
+    if topic is not None:
+        statement = statement.where(reference_sources.c.topic == topic)
     rows = list(connection.execute(statement).mappings())
     base = {
         "query": query.strip(),
@@ -610,6 +699,7 @@ def search_references(
                 else None,
                 "source_date": row["source_date"],
                 "loaded_at": aware(row["loaded_at"]).isoformat(),
+                "topic": row["topic"],
             },
         }
         for score, row in scored[:limit]
@@ -672,6 +762,23 @@ def retire(engine, source_id: str, reason: str, now: datetime | None = None) -> 
     return {"status": "retired", "source_id": source_id}
 
 
+def load_dir(engine, folder: Path, now: datetime | None = None) -> list[tuple[Path, dict]]:
+    """Load every passage file in a folder; one bad file does not stop the others."""
+    files = sorted(path for path in folder.glob("*.json")
+                   if not path.name.startswith("ncpms-catalog-"))
+    if not files:
+        raise LoadError("폴더에 원문 파일(*.json)이 없습니다.")
+    results = []
+    for path in files:
+        try:
+            results.append((path, load(engine, read_manifest(path), now)))
+        except LoadError as error:
+            results.append((path, {"error": str(error)}))
+        except IntegrityError:
+            results.append((path, {"error": "DB 제약으로 이 파일 적재를 취소했습니다."}))
+    return results
+
+
 def write_manifest(manifest: Manifest, out: Path | None) -> None:
     text = json.dumps(manifest.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
     if out is None:
@@ -701,6 +808,12 @@ def main(argv=None) -> int:
     fetcher.add_argument("--topic", required=True)
     fetcher.add_argument("--sick-key", help="없으면 SVC01로 검색해 sickKey 후보만 출력")
     fetcher.add_argument("--out", type=Path)
+    crop_fetcher = commands.add_parser(
+        "fetch-ncpms-crop",
+        help="NCPMS에 있는 작물의 병 전체를 HTTPS로 받아 목록·원문 파일 만들기(DB 변경 없음)",
+    )
+    crop_fetcher.add_argument("--crop", default="고추")
+    crop_fetcher.add_argument("--out-dir", type=Path, default=Path("ncpms-files"))
     extract_d4 = commands.add_parser("extract-d4", help="D4 병해충 정보 CSV에서 작물·병 행만 변환")
     extract_d4.add_argument("path", type=Path)
     extract_d4.add_argument("--crop", default="고추")
@@ -708,6 +821,10 @@ def main(argv=None) -> int:
     extract_d4.add_argument("--out", type=Path)
     loader = commands.add_parser("load", help="검토한 원문 파일 적재")
     loader.add_argument("path", type=Path)
+    dir_loader = commands.add_parser(
+        "load-dir", help="폴더의 원문 파일 전부 적재(병 목록 파일 제외, 파일마다 따로 처리)"
+    )
+    dir_loader.add_argument("path", type=Path)
     commands.add_parser("list", help="적재된 공식 원문 출처 보기")
     retirer = commands.add_parser("retire", help="대체된 출처를 검색에서 숨기기(삭제 아님)")
     retirer.add_argument("source_id")
@@ -733,6 +850,19 @@ def main(argv=None) -> int:
             manifest = fetch_ncpms(key, args.crop, args.topic, args.sick_key, datetime.now(UTC))
             write_manifest(manifest, args.out)
             return 0
+        if args.command == "fetch-ncpms-crop":
+            key = Settings().ncpms_api_key.get_secret_value()
+            if not key:
+                raise LoadError("NCPMS_OPENAPI_KEY를 서버 환경 또는 backend/.env에 설정하세요.")
+            result = fetch_ncpms_crop(key, args.crop, args.out_dir, datetime.now(UTC))
+            counts = {}
+            for item in result["diseases"]:
+                counts[item["status"]] = counts.get(item["status"], 0) + 1
+                print(f"{item['status']:7} {item['sickKey']} {item['sickNameKor']}"
+                      + (f" · {item['error']}" if item.get("error") else ""))
+            print(json.dumps({"crop": args.crop, "diseases": len(result["diseases"]),
+                              **counts, "out_dir": str(args.out_dir)}, ensure_ascii=False))
+            return 0
         if args.command == "extract-d4":
             manifest, skipped = from_d4_file(args.path, args.crop, args.topic)
             write_manifest(manifest, args.out)
@@ -745,6 +875,12 @@ def main(argv=None) -> int:
             print(json.dumps(retire(engine, args.source_id, args.reason), ensure_ascii=False))
         elif args.command == "load":
             print(json.dumps(load(engine, read_manifest(args.path)), ensure_ascii=False))
+        elif args.command == "load-dir":
+            failed = 0
+            for path, result in load_dir(engine, args.path):
+                failed += "error" in result
+                print(f"{path.name}: " + json.dumps(result, ensure_ascii=False))
+            return 1 if failed else 0
         else:
             with engine.connect() as connection:
                 print(json.dumps(summary(connection), ensure_ascii=False, indent=2, default=str))

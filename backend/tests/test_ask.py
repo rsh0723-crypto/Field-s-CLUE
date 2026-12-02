@@ -22,11 +22,11 @@ from app.agent.provider import ProviderError
 from app.database import database_engine
 from app.knowledge.models import entities, relations
 from app.knowledge.official_passages import load
-from app.knowledge.scopes import SCOPES, enabled_crops, find_scope
+from app.knowledge.scopes import BUILT_IN, enabled_crops, find_scope
 from app.main import create_app
 
 NOW = datetime(2026, 11, 21, 3, tzinfo=UTC)
-PEPPER = SCOPES[0]
+PEPPER = BUILT_IN[0]
 
 
 class FakeAsk:
@@ -76,7 +76,7 @@ def test_rule_routing_answers_with_cited_official_text(ready):
     assert body["evidence"][0]["reviewed"] is False
     assert body["answer"][0]["text"] == "합성 과실 표면 관찰 문단"
     assert all(cite < len(body["evidence"]) for item in body["answer"] for cite in item["cites"])
-    assert body["scope"] == {"crop": "고추", "topic": "탄저병"}
+    assert body["scope"] == {"crop": "고추", "topic": ""}  # no disease named in the question
 
 
 def test_korean_endings_still_find_passages(ready):
@@ -117,7 +117,7 @@ def test_diagnosis_questions_do_not_confirm_a_disease(ready):
 def test_other_crops_are_out_of_scope(ready):
     client, fid = ready
     body = ask(client, fid, "토마토 잎에 반점이 생기면?")
-    assert body["status"] == "out_of_scope" and "고추 탄저병" in body["answer"][0]["text"]
+    assert body["status"] == "out_of_scope" and "고추 병" in body["answer"][0]["text"]
 
 
 def test_model_route_and_cited_explanation(ready):
@@ -272,7 +272,9 @@ def test_helpers():
     ("오늘 점심 뭐 먹지?", "not_found"), ("주식 지금 사도 될까요?", "not_found"),
     ("너 누구야?", "not_found"), ("고추장 맛있게 담그는 법 알려줘", "not_found"),
     ("ㅋㅋㅋㅋ", "not_found"), ("고추 탄저병 내년에 몇 퍼센트 생길지 알려줘", "not_found"),
-    ("고추에 바이러스병 생기면 어떻게 해?", "out_of_scope"),
+    # A pepper disease without loaded text: no quoting another disease's passages (0006).
+    ("고추에 바이러스병 생기면 어떻게 해?", "not_found"),
+    ("고추 꽃에 총채벌레가 많아요", "out_of_scope"),
     ("진딧물이 많아요 어떡해요", "out_of_scope"),
 ])
 def test_unrelated_questions_get_no_grounds_answer(ready, question, status):

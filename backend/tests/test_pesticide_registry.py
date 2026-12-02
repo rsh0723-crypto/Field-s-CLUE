@@ -90,3 +90,19 @@ def test_farm_endpoint_shows_latest_snapshot_as_stored(app_url):
     assert body["fetched_at"].startswith("2026-11-23T05:00")
     assert body["rows"][0]["pestiBrandName"] == "합성상표1"
     assert "추천이 아니에요" in body["notice"] and "라벨" in body["notice"]
+
+
+def test_load_all_covers_every_disease_of_the_crop(app_url, monkeypatch, capsys):
+    monkeypatch.setenv("DATABASE_URL", app_url)
+    calls = []
+
+    def fake_load(engine, key, crop, disease, now=None, opener=None):
+        calls.append(disease)
+        if disease == "역병":
+            raise pesticide_registry.RegistryError("합성 실패")
+        return {"status": "loaded", "crop": crop, "disease": disease}
+
+    monkeypatch.setattr(pesticide_registry, "load", fake_load)
+    assert pesticide_registry.main(["load", "--crop", "고추", "--all"]) == 1  # one failed
+    assert calls[:2] == ["탄저병", "역병"]
+    assert '"disease": "역병"' in capsys.readouterr().out
