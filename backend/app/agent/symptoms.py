@@ -32,12 +32,13 @@ from app.agent.symptom_filters import (
 )
 from app.cases.models import case_observations, case_photos, case_weather_snapshots, cases
 from app.demo_registry import seeded
+from app.farm_location import saved_grid
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL, get_reviewed_actions
 from app.knowledge.models import entities, passages, relations
 from app.knowledge.official_passages import API_ENDPOINTS, search_references
 from app.knowledge.scopes import find_scope, group_of
 from app.models import Farm, Record, StatusChange
-from app.rules.candidates import Observation
+from app.rules.candidates import Observation, next_sign
 from app.rules.candidates import rank_candidates as apply_rules
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,8 @@ JUDGED_NOTE = (
     "확인한 단서가 이 병만 가리켜 규칙이 정한 의심 병명이에요. 확진이 아니에요. "
     "며칠 뒤 같은 부위를 다시 보고, 번지면 농업기술센터에 확인하세요."
 )
+MIXED_SIGNS = ("확인한 단서가 한 병에 모두 맞지 않아요. 여러 병이 함께 있거나 다른 원인일 수 있어 "
+               "판정을 보류해요.")
 BLOCKING = {"conflicting_evidence", "confirm_photo_answer", "retake_photo"}
 GATE_TEXT = {
     "retake_photo": "사진을 다시 찍으면 더 확인할 수 있어요.",
@@ -340,7 +343,7 @@ def decode_image(value: str | None) -> bytes | None:
 
 
 def assess(session: Session, farm_id: str, crop_id: str | None,
-           observations: list[dict]) -> dict:
+           observations: list[dict], answered: set[str] | None = None) -> dict:
     """Rule result for confirmed observations, with linked conditions and official steps."""
     signs = {s["id"]: s for s in observable_signs(session, crop_id)}
     usable = [o for o in observations if o["clue_id"] in signs]
@@ -370,6 +373,11 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
             {"id": ranking.question.id, "label": labels.get(ranking.question.id, "")}
             if ranking.question else None
         ),
+        # Asked only while the judgment is held between diseases; answers become observations.
+        "next_sign": (narrowing(knowledge, crop_id, ranking, usable, answered or set(), labels)
+                      if judgment["status"] == "held" else None),
+        # Similar-weather alerts compare forecasts at the farm's own saved location only.
+        "has_location": saved_grid(session, farm_id) is not None,
         "observations": [
             {**o, "label": signs[o["clue_id"]]["label"]} for o in usable
         ],
@@ -464,6 +472,29 @@ def _basis(knowledge, ids: set[str], present: set[str], signs: dict) -> list[str
     })
 
 
+def covering(knowledge, candidates: list, present: set[str]) -> list:
+    """Candidates whose reviewed supporting signs include every sign seen."""
+    signs: dict[str, set[str]] = {}
+    for r in knowledge:
+        if r.relation == "has_clue" and r.polarity == "support":
+            signs.setdefault(r.candidate_id, set()).add(r.object_id)
+    return [c for c in candidates if present <= signs.get(c.id, set())]
+
+
+def narrowing(knowledge, crop_id: str | None, ranking, usable: list[dict],
+              answered: set[str], labels: dict) -> dict | None:
+    """One sign to ask next when the seen signs still fit several diseases (rules, not AI)."""
+    present = {o["clue_id"] for o in usable if o["state"] == "support"}
+    fitting = covering(knowledge, [c for c in ranking.candidates if c.has_support], present)
+    asked = answered | {o["clue_id"] for o in usable}
+    found = next_sign(crop_id or "", knowledge, [c.id for c in fitting], asked)
+    if found is None:
+        return None
+    label = labels.get(found.clue_id, found.clue_id)
+    return {"id": found.clue_id, "label": label, "question": f"{label}, 이런 모습도 보이나요?",
+            "splits": [found.linked_count, found.other_count]}
+
+
 def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict,
           crop: str = "고추") -> dict:
     """Suspected disease name when the confirmed signs point to one candidate only (rules).
@@ -475,6 +506,10 @@ def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict,
     if not supported:
         return {"status": "held", "reason": "‘있음’으로 확인한 단서가 없어 병명을 정하지 않았어요."}
     present = {o["clue_id"] for o in usable if o["state"] == "support"}
+    # "Points to one disease" (0004): one disease has every sign the person saw (0006 narrowing).
+    supported = covering(knowledge, supported, present)
+    if not supported:
+        return {"status": "held", "reason": MIXED_SIGNS}
     groups = {group_of(crop, labels.get(c.id, c.id)) for c in supported}
     if len(supported) > 1 and len(groups) == 1 and None not in groups:
         if ranking.gate_reason in BLOCKING:
@@ -585,7 +620,7 @@ def official_steps(session: Session, candidates: list[dict], crop: str = "고추
 
 def save(session: Session, farm_id: str, text: str, observations: list[dict], keep_record: bool,
          now: datetime | None = None, pattern: dict | None = None,
-         suspected: str | None = None) -> dict:
+         suspected: str | None = None, request_id: str | None = None) -> dict:
     """Store a new case with confirmed observations and the forecast snapshot; optional record."""
     now = now or datetime.now(UTC)
     crop, crop_id = crop_of(session, farm_id)
@@ -594,21 +629,13 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
     case_id = str(uuid4())
     session.execute(insert(cases).values(
         id=case_id, farm_id=farm_id, season=f"{now.year} 증상 점검", opened_at=now, status="open",
+        client_request_id=request_id,
     ))
     for item in usable:
         session.execute(insert(case_observations).values(
             id=str(uuid4()), case_id=case_id, clue_id=item["clue_id"], state=item["state"],
             source="farmer",
         ))
-    context = tools.get_farm_context(session, farm_id)
-    weather = tools.get_weather_summary(session, context["grid"])
-    grid = context["grid"] or (None, None)
-    session.execute(insert(case_weather_snapshots).values(
-        id=str(uuid4()), case_id=case_id, captured_at=now, grid_nx=grid[0], grid_ny=grid[1],
-        issued_at=datetime.fromisoformat(weather["issued_at"]) if weather["issued_at"] else None,
-        payload={"events": weather["events"], "official_prediction": False,
-                 "source": "stored_forecast", "pattern": pattern, "suspected": suspected},
-    ))
     record_id = None
     if keep_record and text.strip():
         record = Record(farm_id=farm_id, recorded_on=now.date(), kind="symptom",
@@ -617,9 +644,41 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
         session.flush()
         session.add(StatusChange(record_id=record.id, status="done", version=1, changed_at=now))
         record_id = record.id
+    context = tools.get_farm_context(session, farm_id)
+    weather = tools.get_weather_summary(session, context["grid"])
+    grid = context["grid"] or (None, None)
+    session.execute(insert(case_weather_snapshots).values(
+        id=str(uuid4()), case_id=case_id, captured_at=now, grid_nx=grid[0], grid_ny=grid[1],
+        issued_at=datetime.fromisoformat(weather["issued_at"]) if weather["issued_at"] else None,
+        payload={"events": weather["events"], "official_prediction": False,
+                 "source": "stored_forecast", "pattern": pattern, "suspected": suspected,
+                 "record_id": record_id},
+    ))
     return {"case_id": case_id, "opened_at": now.isoformat(), "record_id": record_id,
             "saved_observations": len(usable),
             "weather_saved": True, "crop": crop, "pattern": pattern, "suspected": suspected}
+
+
+def saved_by_request(session: Session, farm_id: str, request_id: str | None) -> dict | None:
+    """The save made earlier with this request id, in the shape `save` returns."""
+    if not request_id:
+        return None
+    row = session.execute(
+        select(cases.c.id, cases.c.opened_at, case_weather_snapshots.c.payload)
+        .outerjoin(case_weather_snapshots, case_weather_snapshots.c.case_id == cases.c.id)
+        .where(cases.c.farm_id == farm_id, cases.c.client_request_id == request_id)
+    ).first()
+    if row is None:
+        return None
+    payload = row.payload or {}
+    count = session.scalar(select(func.count()).select_from(case_observations)
+                           .where(case_observations.c.case_id == row.id))
+    opened = row.opened_at if row.opened_at.tzinfo else row.opened_at.replace(tzinfo=UTC)
+    crop, _ = crop_of(session, farm_id)
+    return {"case_id": row.id, "opened_at": opened.isoformat(),
+            "record_id": payload.get("record_id"), "saved_observations": count,
+            "weather_saved": True, "crop": crop, "pattern": payload.get("pattern"),
+            "suspected": payload.get("suspected"), "repeated": True}
 
 
 def sign_view(sign: dict) -> dict:
