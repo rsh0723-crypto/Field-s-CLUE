@@ -143,3 +143,30 @@ def test_crop_fetch_refuses_an_empty_catalog(tmp_path):
     with pytest.raises(LoadError):
         fetch_ncpms_crop(KEY, "고추", tmp_path, datetime.now(UTC), Router([], {}),
                          sleep=lambda _: None)
+
+
+class Failing:
+    def __init__(self, error):
+        self.error = error
+
+    def open(self, request, timeout):
+        raise self.error
+
+
+@pytest.mark.parametrize("error, words", [
+    ("cert", "인증서 확인 실패"), ("redirect", "HTTP 302"), ("refused", "연결 거부"),
+    ("timeout", "시간 초과"),
+])
+def test_https_failures_say_why_without_the_key(error, words):
+    import ssl
+    from urllib.error import HTTPError, URLError
+
+    errors = {
+        "cert": URLError(ssl.SSLCertVerificationError("unable to get local issuer certificate")),
+        "redirect": HTTPError(f"https://ncpms.rda.go.kr/x?apiKey={KEY}", 302, "Found", {}, None),
+        "refused": URLError(ConnectionRefusedError()),
+        "timeout": TimeoutError("timed out"),
+    }
+    with pytest.raises(LoadError) as caught:
+        search_ncpms(KEY, "고추", "", Failing(errors[error]))
+    assert words in str(caught.value) and KEY not in str(caught.value)

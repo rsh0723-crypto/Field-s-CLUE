@@ -345,14 +345,38 @@ def _ncpms_get(params: dict[str, str], opener=None) -> dict:
         if len(raw) > MAX_FILE_BYTES:
             raise ValueError
         return json.loads(raw.decode("utf-8-sig"))
-    except (URLError, OSError, TimeoutError):
+    except (URLError, OSError, TimeoutError) as error:
         raise LoadError(
-            "NCPMS HTTPS 요청에 실패했습니다. HTTP로 바꾸지 않습니다. DB는 변경하지 않았습니다."
+            f"NCPMS HTTPS 요청에 실패했습니다({failure_reason(error)}). HTTP로 바꾸지 않습니다. "
+            "DB는 변경하지 않았습니다."
         ) from None
     except (UnicodeError, ValueError):
         raise LoadError(
             "NCPMS 응답을 JSON으로 읽지 못했습니다. DB는 변경하지 않았습니다."
         ) from None
+
+
+def failure_reason(error: BaseException) -> str:
+    """Why an HTTPS request failed, in words; never the URL (it carries the key)."""
+    import ssl
+    from urllib.error import HTTPError, URLError
+
+    if isinstance(error, HTTPError):
+        if 300 <= error.code < 400:
+            return f"HTTP {error.code}: 다른 주소로 넘기는 응답이라 따라가지 않음"
+        return f"HTTP {error.code}"
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return "인증서 확인 실패(SSL): 서버 인증서 체인을 확인하지 못함"
+    if isinstance(reason, ssl.SSLError):
+        return "SSL 연결 실패"
+    if isinstance(reason, (TimeoutError,)) or "timed out" in str(reason):
+        return "시간 초과"
+    if isinstance(reason, ConnectionRefusedError):
+        return "연결 거부: HTTPS(443) 포트가 열려 있지 않을 수 있음"
+    if isinstance(reason, ConnectionResetError):
+        return "연결이 끊김"
+    return f"네트워크 오류 {type(reason).__name__}"
 
 
 def _sick_rows(data) -> list[dict]:
