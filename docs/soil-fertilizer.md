@@ -76,6 +76,8 @@ py -3 -m uv run --directory backend python -m app.soil_probe prescription --pnu 
 py -3 -m uv run --directory backend python -m app.soil_probe chemistry --url <요청주소> --stdg <법정동코드 10자리>
 ```
 
+- `find-standard`: 코드표가 공개되지 않아 범위를 차례로 조회한다. 기본은 각 묶음(00001, 01001, 02001 … 08001)의 앞 30개씩이고,
+  응답한 작물 전체(`crops`)·결과 코드별 건수(`result_codes`)·멈춘 이유(`stopped`)를 보여 준다. 고추가 없으면 `--ranges`로 넓힌다(최대 `--max-calls` 400회).
 - 요청 경로(operation 이름)는 페이지에 한글 이름만 있어 추정값이다. 404가 나면 data.go.kr 마이페이지 → 활용신청 상세의 **요청주소**를 `--url`로 넘긴다. 토양검정 화학성 V2는 요청주소가 확인되지 않아 `--url`이 필수다.
 - 출력은 터미널에만. 키는 출력하지 않고, 응답에 키가 섞이면 출력을 멈춘다.
 

@@ -76,19 +76,48 @@ def call(url: str, params: dict[str, str], key: str, opener=None) -> dict:
     return flatten(text)
 
 
-def find_standard(name: str, key: str, start: int, stop: int, opener=None,
-                  pause: float = 0.1, sleep=time.sleep, url: str = STANDARD) -> list[dict]:
-    """Standard-use crop codes whose crop name contains `name` (the code table is not public)."""
-    found = []
-    for number in range(start, stop + 1):
+# The prescription page's sample crop code is 01001 and the standard-use page's is 00001, so codes
+# look grouped by their first three digits. The survey tries the first codes of each group.
+SURVEY = "1-30,1001-1030,2001-2030,3001-3030,4001-4030,5001-5030,6001-6030,7001-7030,8001-8030"
+
+
+def code_ranges(text: str) -> list[int]:
+    numbers = []
+    for part in text.split(","):
+        low, _, high = part.strip().partition("-")
+        numbers += range(int(low), int(high or low) + 1)
+    return numbers
+
+
+def find_standard(name: str, key: str, ranges: str = SURVEY, opener=None, pause: float = 0.1,
+                  sleep=time.sleep, url: str = STANDARD, max_calls: int = 400) -> dict:
+    """Crop codes that answer, and those whose crop name contains `name`.
+
+    The code table is not published with the API, so codes are tried in ranges. The report also
+    lists every crop that answered and the result codes seen, so a person can see the scheme.
+    """
+    numbers = code_ranges(ranges)[:max_calls]
+    crops, codes, stopped = [], {}, None
+    for index, number in enumerate(numbers):
         code = f"{number:05d}"
-        result = call(url, {"fstd_Crop_Code": code}, key, opener)
+        try:
+            result = call(url, {"fstd_Crop_Code": code}, key, opener)
+        except ProbeError as error:
+            stopped = f"{code}에서 멈춤: {error}"
+            break
+        header = result["header"]
+        status = header.get("resultCode") or header.get("result_Code") or "?"
+        message = header.get("resultMsg") or header.get("result_Msg") or ""
+        codes[f"{status} {message}".strip()] = codes.get(f"{status} {message}".strip(), 0) + 1
         for item in result["items"]:
-            if name in item.get("fstd_Crop_Nm", ""):
-                found.append({"code": code, "name": item["fstd_Crop_Nm"]})
-        if number < stop:
+            crop = item.get("fstd_Crop_Nm") or item.get("crop_Nm") or ""
+            if crop:
+                crops.append({"code": code, "name": crop})
+        if index < len(numbers) - 1:
             sleep(pause)
-    return found
+    return {"tried": sum(codes.values()), "answered": len(crops),
+            "matches": [crop for crop in crops if name in crop["name"]], "crops": crops,
+            "result_codes": codes, "stopped": stopped}
 
 
 def main(argv=None) -> int:
@@ -99,8 +128,9 @@ def main(argv=None) -> int:
     standard.add_argument("--url", default=STANDARD)
     finder = commands.add_parser("find-standard", help="작물 이름으로 표준사용량 작물코드 찾기")
     finder.add_argument("--name", required=True)
-    finder.add_argument("--from", dest="start", type=int, default=1)
-    finder.add_argument("--to", dest="stop", type=int, default=300)
+    finder.add_argument("--ranges", default=SURVEY,
+                        help="시도할 코드 범위, 예: 1-300,1001-1300 (최대 --max-calls회)")
+    finder.add_argument("--max-calls", type=int, default=400)
     finder.add_argument("--url", default=STANDARD)
     prescription = commands.add_parser("prescription", help="필지(PNU) 비료사용처방 1건")
     prescription.add_argument("--pnu", required=True)
@@ -122,8 +152,8 @@ def main(argv=None) -> int:
         if args.command == "standard":
             result = call(args.url, {"fstd_Crop_Code": args.crop_code}, key)
         elif args.command == "find-standard":
-            result = {"matches": find_standard(args.name, key, args.start, args.stop,
-                                               url=args.url)}
+            result = find_standard(args.name, key, args.ranges, url=args.url,
+                                   max_calls=args.max_calls)
         elif args.command == "prescription":
             result = call(args.url, {"PNU_Code": args.pnu, "crop_Code": args.crop_code}, key)
         else:

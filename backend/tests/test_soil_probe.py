@@ -50,9 +50,22 @@ def test_call_sends_decoded_key_over_https_without_accept_header():
     assert request.get_header("Accept") is None
 
 
-def test_find_standard_scans_codes_by_crop_name():
-    found = find_standard("고추", KEY, 1, 4, Fake({"00003": "고추(노지)"}), sleep=lambda _: None)
-    assert found == [{"code": "00003", "name": "고추(노지)"}]
+def test_find_standard_reports_matches_every_crop_and_result_codes():
+    report = find_standard("고추", KEY, "1-2,1001-1002", Fake({"01002": "고추(노지)"}),
+                           sleep=lambda _: None)
+    assert report["matches"] == [{"code": "01002", "name": "고추(노지)"}]
+    assert [crop["code"] for crop in report["crops"]] == ["00001", "00002", "01001", "01002"]
+    assert report["result_codes"] == {"00 NORMAL": 4} and report["stopped"] is None
+
+
+def test_find_standard_stops_on_a_failed_request_and_says_where():
+    class Missing(Fake):
+        def open(self, request, timeout):
+            from urllib.error import HTTPError
+            raise HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+    report = find_standard("고추", KEY, "1-3", Missing({}), sleep=lambda _: None)
+    assert report["stopped"].startswith("00001에서 멈춤: HTTP 404") and report["answered"] == 0
 
 
 def test_other_hosts_and_echoed_keys_are_refused():
