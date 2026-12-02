@@ -17,9 +17,9 @@ D4 파일에는 작물 열이 없다. 본문에 "고추"가 적힌 행만 옮겼
 ## 다시 만들기 (원본이 있는 PC)
 
 ```powershell
-py -3 -m uv run --project backend python -m app.knowledge.official_passages extract-ncpms <원본폴더>\ncpms-pepper-anthracnose-detail.json --license "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조" --out backend\data\official\ncpms-pepper-anthracnose.json
-py -3 -m uv run --project backend python -m app.knowledge.official_passages extract-d4 "<원본폴더>\농림수산식품교육문화정보원_병해충 정보_20230911.csv" --topic 탄저병 --out backend\data\official\d4-pepper-anthracnose.json
-py -3 -m uv run --project backend python -m app.knowledge.official_passages extract-d4 "<원본폴더>\농림수산식품교육문화정보원_병해충 정보_20230911.csv" --topic 역병 --out backend\data\official\d4-pepper-phytophthora-blight.json
+py -3 -m uv run --directory backend python -m app.knowledge.official_passages extract-ncpms <원본폴더>\ncpms-pepper-anthracnose-detail.json --license "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조" --out data\official\ncpms-pepper-anthracnose.json
+py -3 -m uv run --directory backend python -m app.knowledge.official_passages extract-d4 "<원본폴더>\농림수산식품교육문화정보원_병해충 정보_20230911.csv" --topic 탄저병 --out data\official\d4-pepper-anthracnose.json
+py -3 -m uv run --directory backend python -m app.knowledge.official_passages extract-d4 "<원본폴더>\농림수산식품교육문화정보원_병해충 정보_20230911.csv" --topic 역병 --out data\official\d4-pepper-phytophthora-blight.json
 ```
 
 같은 결과인지 확인: `$env:FIELDS_CLUE_DATA_DIR="<원본폴더>"; py -3 -m uv run --project backend pytest backend/tests/test_official_data.py`
@@ -49,12 +49,12 @@ uv run --no-sync python -m app.knowledge.official_passages retire <예전 출처
 
 ## NCPMS 고추 병 전체 받기 (사용자 PC, DB 변경 없음)
 
-[0006](../../../docs/decisions/0006-all-pepper-diseases.md). 저장소 루트 `.env`에 `NCPMS_OPENAPI_KEY`가 있는 PC에서 실행한다.
+[0006](../../../docs/decisions/0006-all-pepper-diseases.md). 저장소 루트 `.env`에 `NCPMS_OPENAPI_KEY`가 있는 PC에서, 저장소 루트에서 실행한다(`--directory backend`라서 `--out-dir`은 backend 기준).
 병 검색(SVC01)으로 고추 병 목록을 받고, 병마다 상세(SVC05)의 증상·발생생태·방제방법만 파일로 만든다.
 화학적 방제 칸은 옮기지 않는다. 이미 있는 파일은 덮어쓰지 않으므로 실패한 병만 다시 받으려면 그대로 다시 실행한다.
 
 ```powershell
-py -3 -m uv run --project backend python -m app.knowledge.official_passages fetch-ncpms-crop --crop 고추 --out-dir backend\data\official\ncpms-pepper
+py -3 -m uv run --directory backend python -m app.knowledge.official_passages fetch-ncpms-crop --crop 고추 --out-dir data\official\ncpms-pepper
 ```
 
 결과: `ncpms-catalog-pepper.json`(병 목록·상태·상세 필드 이름) + `ncpms-pepper-<sickKey>.json`(병별 원문).
