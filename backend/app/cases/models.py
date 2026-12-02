@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     String,
     Table,
@@ -26,6 +27,9 @@ cases = Table(
     Column("status", String(32), nullable=False),
     Column("rule_version", String(80)),
     Column("kb_version", String(80)),
+    # 0020: the client's id for one save, so a retried request does not save twice.
+    Column("client_request_id", String(36)),
+    Index("uq_cases_farm_request", "farm_id", "client_request_id", unique=True),
 )
 case_photos = Table(
     "case_photos",

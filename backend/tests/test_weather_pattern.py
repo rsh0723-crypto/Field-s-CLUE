@@ -11,8 +11,9 @@ from test_checklists import farm
 from test_records import connect
 from test_symptoms import SPOT, prepare
 
-from app.cases.models import case_weather_snapshots, cases
+from app.cases.models import case_observations, case_weather_snapshots, cases
 from app.farm_location import farm_locations
+from app.knowledge.models import entities
 from app.weather.models import alerts, farm_settings
 from app.weather.pattern import PatternRules, check, compare, summarize
 from app.weather.summary import KST
@@ -95,12 +96,19 @@ def test_similar_forecast_creates_a_reminder_only_when_own_record_alerts_are_on(
         connection.execute(insert(case_weather_snapshots).values(
             id="snap-july", case_id="case-july", captured_at=recorded,
             payload={"pattern": JULY, "suspected": "탄저병", "official_prediction": False}))
+        connection.execute(insert(entities).values(
+            id="CLUE_SYN_SPOT", kind="clue", label="합성 과실 반점", description="", version=1))
+        connection.execute(insert(case_observations).values(
+            id="obs-july", case_id="case-july", clue_id="CLUE_SYN_SPOT", state="support",
+            source="farmer"))
     now = datetime(2026, 7, 26, 3, tzinfo=UTC)  # 12:00 KST, outside quiet hours
     similar = Fake({**JULY, "rain_hours": 15, "mean_temp": 25.0, "mean_humidity": 85})
     with Session(engine) as session, session.begin():
         off = check(session, fid, similar, now)
     assert off["status"] == "matched" and off["delivered"] == 0 and not off["alerts_enabled"]
-    assert "2025년 7월 28일 탄저병 의심 기록 때와 비슷한 날씨" in off["matches"][0]["message"]
+    message = off["matches"][0]["message"]
+    assert "작년 7월 28일 탄저병 의심 기록 때와 비슷한 날씨" in message
+    assert "그때 본 단서: 합성 과실 반점" in message  # reminded of what was seen (0006)
     with engine.begin() as connection:
         connection.execute(insert(farm_settings).values(farm_id=fid, own_record_alerts=True))
     with Session(engine) as session, session.begin():
@@ -113,6 +121,8 @@ def test_similar_forecast_creates_a_reminder_only_when_own_record_alerts_are_on(
                                   .where(alerts.c.farm_id == fid)).all()
     assert len(rows) == 1 and rows[0].basis == "own_record"
     assert rows[0].payload["kind"] == "weather_pattern" and rows[0].payload["reasons"]
+    assert rows[0].payload["signs"] == ["합성 과실 반점"]
+    assert rows[0].payload["when"] == "작년 7월 28일"
     with Session(engine) as session, session.begin():
         too_soon = check(session, fid, similar, recorded + timedelta(hours=5), PatternRules())
     assert too_soon["status"] == "no_records"

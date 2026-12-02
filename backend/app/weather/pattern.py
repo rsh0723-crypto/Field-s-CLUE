@@ -21,9 +21,11 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.cases.models import case_weather_snapshots, cases
+from app.cases.models import case_observations, case_weather_snapshots, cases
 from app.farm_location import saved_grid
 from app.forecast import ForecastError, fetch_forecast, release_time
+from app.knowledge.models import entities
+from app.models import Record
 from app.routes import farm_exists
 from app.weather.alert_policy import DEFAULT_POLICY
 from app.weather.farm_alerts import own_records_enabled
@@ -127,8 +129,33 @@ def recorded_patterns(session: Session, farm_id: str, now: datetime, rules: Patt
         if now - opened < timedelta(days=rules.min_gap_days):
             continue
         found.append({"case_id": case_id, "opened_at": opened, "pattern": payload["pattern"],
-                      "suspected": payload.get("suspected")})
+                      "suspected": payload.get("suspected"),
+                      "record_id": payload.get("record_id")})
     return found
+
+
+def recorded_signs(session: Session, case_id: str) -> list[str]:
+    """Signs the person confirmed as seen in that case (reviewed sign labels)."""
+    return list(session.scalars(
+        select(entities.c.label)
+        .join(case_observations, case_observations.c.clue_id == entities.c.id)
+        .where(case_observations.c.case_id == case_id, case_observations.c.state == "support")
+        .order_by(entities.c.label)
+    ))
+
+
+def recorded_note(session: Session, record_id: int | None) -> str | None:
+    """What the person wrote then (their own record; shown to them, never sent to a model)."""
+    if not record_id:
+        return None
+    note = session.scalar(select(Record.notes).where(Record.id == record_id))
+    return note[:200] if note else None
+
+
+def when_label(day: datetime, now: datetime) -> str:
+    years = now.astimezone(KST).year - day.year
+    prefix = {0: "올해", 1: "작년"}.get(years, f"{day.year}년")
+    return f"{prefix} {day.month}월 {day.day}일"
 
 
 def check(session: Session, farm_id: str, source: PatternSource, now: datetime,
@@ -156,9 +183,13 @@ def check(session: Session, farm_id: str, source: PatternSource, now: datetime,
             continue
         day = item["opened_at"].astimezone(KST)
         name = f"{item['suspected']} 의심" if item.get("suspected") else "증상"
-        message = (f"{day.year}년 {day.month}월 {day.day}일 {name} 기록 때와 비슷한 날씨가 "
-                   f"앞으로 3일 예보돼 있어요. ({', '.join(reasons)}) 그때 기록과 관리 방법을 "
-                   "확인해 보세요. 내 기록 기반 비교이며 공식 예측이 아니에요.")
+        # Remind what was seen then, so the person knows what to look for (0006).
+        signs = recorded_signs(session, item["case_id"])
+        note = recorded_note(session, item.get("record_id"))
+        seen = f" 그때 본 단서: {', '.join(signs)}." if signs else ""
+        message = (f"{when_label(day, now)} {name} 기록 때와 비슷한 날씨가 앞으로 3일 예보돼 "
+                   f"있어요. ({', '.join(reasons)}){seen} 같은 부위를 살펴보고 그때 기록과 관리 "
+                   "방법을 확인해 보세요. 내 기록 기반 비교이며 공식 예측이 아니에요.")
         matches.append({"case_id": item["case_id"], "recorded_at": item["opened_at"].isoformat(),
                         "suspected": item.get("suspected"), "reasons": reasons, "message": message})
         key = f"pattern:{item['case_id']}:{now.astimezone(KST).date().isoformat()}"
@@ -170,6 +201,7 @@ def check(session: Session, farm_id: str, source: PatternSource, now: datetime,
             payload={"kind": "weather_pattern", "case_id": item["case_id"],
                      "recorded_at": item["opened_at"].isoformat(),
                      "suspected": item.get("suspected"), "rules": rules.__dict__,
+                     "signs": signs, "note": note, "when": when_label(day, now),
                      "title": "지난 기록과 비슷한 날씨", "message": message,
                      "reasons": reasons, "forecast": future, "recorded": item["pattern"]},
         ).on_conflict_do_nothing(index_elements=["farm_id", "type", "dedup_key"]))

@@ -143,3 +143,75 @@ def test_crop_fetch_refuses_an_empty_catalog(tmp_path):
     with pytest.raises(LoadError):
         fetch_ncpms_crop(KEY, "고추", tmp_path, datetime.now(UTC), Router([], {}),
                          sleep=lambda _: None)
+
+
+class Failing:
+    def __init__(self, error):
+        self.error = error
+
+    def open(self, request, timeout):
+        raise self.error
+
+
+@pytest.mark.parametrize("error, words", [
+    ("cert", "인증서 확인 실패"), ("redirect", "HTTP 302"), ("refused", "연결 거부"),
+    ("timeout", "시간 초과"),
+])
+def test_https_failures_say_why_without_the_key(error, words):
+    import ssl
+    from urllib.error import HTTPError, URLError
+
+    errors = {
+        "cert": URLError(ssl.SSLCertVerificationError("unable to get local issuer certificate")),
+        "redirect": HTTPError(f"https://ncpms.rda.go.kr/x?apiKey={KEY}", 302, "Found", {}, None),
+        "refused": URLError(ConnectionRefusedError()),
+        "timeout": TimeoutError("timed out"),
+    }
+    with pytest.raises(LoadError) as caught:
+        search_ncpms(KEY, "고추", "", Failing(errors[error]))
+    assert words in str(caught.value) and KEY not in str(caught.value)
+
+
+def test_check_tries_header_and_query_shapes_without_printing_the_key():
+    from urllib.error import HTTPError
+
+    from app.knowledge.official_passages import CHECK_HEADERS, ncpms_check
+
+    class ByAgent:
+        def open(self, request, timeout):
+            if request.get_header("User-agent", "").startswith("curl"):
+                body = {"service": {"list": [{"cropName": "고추", "sickKey": "D00000001"}]}}
+                return _Ctx(io.BytesIO(json.dumps(body).encode()))
+            raise HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+    results = ncpms_check(KEY, "고추", ByAgent())
+    assert len(results) == len(CHECK_HEADERS) * 3
+    assert {r["ok"] for r in results if r["headers"].startswith("curl")} == {True}
+    assert all(r["error"] == "HTTP 404" for r in results if not r["ok"])
+    assert KEY not in json.dumps(results, ensure_ascii=False)
+
+
+def test_requests_carry_no_accept_json_header():
+    # NCPMS returns 404 to "Accept: application/json" (operator PC check, 2026-12-02).
+    seen = []
+
+    class Recording(Opener):
+        def open(self, request, timeout):
+            seen.append(request.get_header("Accept"))
+            return super().open(request, timeout)
+
+    search_ncpms(KEY, "고추", "역병", Recording({"service": {"list": []}}))
+    assert seen == [None]
+
+
+def test_a_disease_without_the_three_fields_names_the_fields_it_has(tmp_path):
+    from app.knowledge.official_passages import fetch_ncpms_crop
+
+    listing = [{"cropName": "고추", "sickNameKor": "합성바이러스", "sickKey": "D00000009"}]
+    details = {"D00000009": {"service": {"cropName": "고추", "sickNameKor": "합성바이러스",
+                                         "sickKey": "D00000009", "virusImgList": ["a"],
+                                         "etc": "합성 기타 설명"}}}
+    result = fetch_ncpms_crop(KEY, "고추", tmp_path, datetime(2026, 12, 2, tzinfo=UTC),
+                              Router(listing, details), sleep=lambda _: None)
+    item = result["diseases"][0]
+    assert item["status"] == "error" and "etc" in item["error"] and "virusImgList" in item["error"]

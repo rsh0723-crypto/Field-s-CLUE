@@ -330,14 +330,21 @@ NCPMS_LICENSE = "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NC
 SICK_KEY = re.compile(r"^[A-Z]\d{8}$")
 
 
-def _ncpms_get(params: dict[str, str], opener=None) -> dict:
+# NCPMS answers HTTPS requests that carry "Accept: application/json" with 404 (checked with
+# `ncpms-check` on the operator PC, 2026-12-02); without it the same request works. JSON is
+# chosen by serviceType=AA003, not by the header.
+NCPMS_HEADERS: dict[str, str] = {}
+
+
+def _ncpms_get(params: dict[str, str], opener=None, headers: dict[str, str] | None = None) -> dict:
     from urllib.error import URLError
     from urllib.parse import urlencode
     from urllib.request import Request, build_opener
 
     from app.forecast import NoRedirect
 
-    request = Request(NCPMS_URL + "?" + urlencode(params), headers={"Accept": "application/json"})
+    request = Request(NCPMS_URL + "?" + urlencode(params),
+                      headers=NCPMS_HEADERS if headers is None else headers)
     try:
         # HTTPS only, no redirects or certificate bypass. Never print the request URL.
         with (opener or build_opener(NoRedirect())).open(request, timeout=15) as response:
@@ -345,14 +352,38 @@ def _ncpms_get(params: dict[str, str], opener=None) -> dict:
         if len(raw) > MAX_FILE_BYTES:
             raise ValueError
         return json.loads(raw.decode("utf-8-sig"))
-    except (URLError, OSError, TimeoutError):
+    except (URLError, OSError, TimeoutError) as error:
         raise LoadError(
-            "NCPMS HTTPS 요청에 실패했습니다. HTTP로 바꾸지 않습니다. DB는 변경하지 않았습니다."
+            f"NCPMS HTTPS 요청에 실패했습니다({failure_reason(error)}). HTTP로 바꾸지 않습니다. "
+            "DB는 변경하지 않았습니다."
         ) from None
     except (UnicodeError, ValueError):
         raise LoadError(
             "NCPMS 응답을 JSON으로 읽지 못했습니다. DB는 변경하지 않았습니다."
         ) from None
+
+
+def failure_reason(error: BaseException) -> str:
+    """Why an HTTPS request failed, in words; never the URL (it carries the key)."""
+    import ssl
+    from urllib.error import HTTPError, URLError
+
+    if isinstance(error, HTTPError):
+        if 300 <= error.code < 400:
+            return f"HTTP {error.code}: 다른 주소로 넘기는 응답이라 따라가지 않음"
+        return f"HTTP {error.code}"
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return "인증서 확인 실패(SSL): 서버 인증서 체인을 확인하지 못함"
+    if isinstance(reason, ssl.SSLError):
+        return "SSL 연결 실패"
+    if isinstance(reason, (TimeoutError,)) or "timed out" in str(reason):
+        return "시간 초과"
+    if isinstance(reason, ConnectionRefusedError):
+        return "연결 거부: HTTPS(443) 포트가 열려 있지 않을 수 있음"
+    if isinstance(reason, ConnectionResetError):
+        return "연결이 끊김"
+    return f"네트워크 오류 {type(reason).__name__}"
 
 
 def _sick_rows(data) -> list[dict]:
@@ -379,6 +410,40 @@ def search_ncpms(key: str, crop: str, topic: str, opener=None) -> list[dict]:
                        "cropName": crop, "sickNameKor": topic, "displayCount": "50",
                        "startPoint": "1"}, opener)
     return _sick_rows(data)
+
+
+# Request shapes tried by `ncpms-check` to find why a request fails (2026-12-02: HTTPS 404 from
+# Python while the same address answers curl). Only status words are printed, never the URL.
+CHECK_HEADERS = {
+    "지금 방식(Accept JSON, 파이썬 기본)": {"Accept": "application/json"},
+    "헤더 없음": {},
+    "curl과 같은 헤더": {"User-Agent": "curl/8.9.1", "Accept": "*/*"},
+    "브라우저와 같은 헤더": {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                           "Accept": "*/*"},
+}
+
+
+def ncpms_check(key: str, crop: str = "고추", opener=None) -> list[dict]:
+    """SVC01 with each header shape and query shape; status words and row counts only."""
+    base = {"apiKey": key, "serviceCode": "SVC01", "serviceType": "AA003", "cropName": crop,
+            "displayCount": "5", "startPoint": "1"}
+    queries = {
+        "병 이름 '탄저병'": base | {"sickNameKor": "탄저병"},
+        "병 이름 빈 값": base | {"sickNameKor": ""},
+        "병 이름 매개변수 없음": base,
+    }
+    results = []
+    for header_name, headers in CHECK_HEADERS.items():
+        for query_name, params in queries.items():
+            try:
+                rows = _sick_rows(_ncpms_get(params, opener, headers))
+                results.append({"headers": header_name, "query": query_name, "ok": True,
+                                "rows": len(rows)})
+            except LoadError as error:
+                results.append({"headers": header_name, "query": query_name, "ok": False,
+                                "error": str(error).split("(")[1].split(")")[0]
+                                if "(" in str(error) else str(error)})
+    return results
 
 
 def ncpms_catalog(key: str, crop: str, opener=None, page_size: int = 50,
@@ -436,8 +501,12 @@ def _ncpms_detail(key: str, crop: str, topic: str, sick_key: str, now: datetime,
         ) from None
     note = ("운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. "
             "HTML 태그 제거.")
-    manifest = ncpms_manifest(texts, "api_response", note, now, crop, topic, sick_key,
-                              require_scope)
+    try:
+        manifest = ncpms_manifest(texts, "api_response", note, now, crop, topic, sick_key,
+                                  require_scope)
+    except LoadError as error:
+        # Name the fields the response does have, so a person can see where the text is.
+        raise LoadError(f"{error} 응답에 있는 항목: {', '.join(fields) or '없음'}") from None
     manifest.source.license = NCPMS_LICENSE
     manifest.source.license_status = "confirmed"
     return manifest, fields
@@ -808,6 +877,10 @@ def main(argv=None) -> int:
     fetcher.add_argument("--topic", required=True)
     fetcher.add_argument("--sick-key", help="없으면 SVC01로 검색해 sickKey 후보만 출력")
     fetcher.add_argument("--out", type=Path)
+    checker = commands.add_parser(
+        "ncpms-check", help="NCPMS 요청 방식별 응답 확인(키·주소는 출력하지 않음, DB 변경 없음)"
+    )
+    checker.add_argument("--crop", default="고추")
     crop_fetcher = commands.add_parser(
         "fetch-ncpms-crop",
         help="NCPMS에 있는 작물의 병 전체를 HTTPS로 받아 목록·원문 파일 만들기(DB 변경 없음)",
@@ -850,10 +923,22 @@ def main(argv=None) -> int:
             manifest = fetch_ncpms(key, args.crop, args.topic, args.sick_key, datetime.now(UTC))
             write_manifest(manifest, args.out)
             return 0
+        if args.command == "ncpms-check":
+            key = Settings().ncpms_api_key.get_secret_value()
+            if not key:
+                raise LoadError(
+                    "NCPMS_OPENAPI_KEY를 서버 환경 또는 저장소 최상위 폴더의 .env에 설정하세요."
+                )
+            for item in ncpms_check(key, args.crop):
+                status = f"성공 · 병 {item['rows']}건" if item["ok"] else f"실패 · {item['error']}"
+                print(f"{item['headers']:<28} | {item['query']:<14} | {status}")
+            return 0
         if args.command == "fetch-ncpms-crop":
             key = Settings().ncpms_api_key.get_secret_value()
             if not key:
-                raise LoadError("NCPMS_OPENAPI_KEY를 서버 환경 또는 backend/.env에 설정하세요.")
+                raise LoadError(
+                    "NCPMS_OPENAPI_KEY를 서버 환경 또는 저장소 최상위 폴더의 .env에 설정하세요."
+                )
             result = fetch_ncpms_crop(key, args.crop, args.out_dir, datetime.now(UTC))
             counts = {}
             for item in result["diseases"]:

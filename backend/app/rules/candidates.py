@@ -104,6 +104,39 @@ def next_question(
     )
 
 
+@dataclass(frozen=True)
+class SignQuestion:
+    clue_id: str
+    linked_count: int
+    other_count: int
+
+
+def next_sign(
+    crop_id: str,
+    relations: Iterable[Relation],
+    candidate_ids: Collection[str],
+    answered_clue_ids: Collection[str] = (),
+) -> SignQuestion | None:
+    """The unanswered reviewed sign that splits the given candidates most evenly.
+
+    Asked as "이것도 보이나요?" when the confirmed signs fit several diseases. Only supporting
+    relations count; a sign every candidate shares cannot split them and is never asked.
+    """
+    candidates = set(candidate_ids)
+    if len(candidates) < 2:
+        return None
+    answered = set(answered_clue_ids)
+    linked: dict[str, set[str]] = defaultdict(set)
+    for item in _reviewed(relations, crop_id):
+        if (item.relation == "has_clue" and item.polarity == "support"
+                and item.candidate_id in candidates and item.object_id not in answered):
+            linked[item.object_id].add(item.candidate_id)
+    options = [SignQuestion(clue, len(group), len(candidates) - len(group))
+               for clue, group in linked.items() if len(group) < len(candidates)]
+    return min(options, key=lambda q: (-min(q.linked_count, q.other_count), q.clue_id),
+               default=None)
+
+
 def _known(observations: Iterable[Observation]) -> dict[str, set[ClueState]]:
     known: dict[str, set[ClueState]] = defaultdict(set)
     for observation in observations:

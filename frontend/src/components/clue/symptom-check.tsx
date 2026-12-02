@@ -6,14 +6,15 @@ import { CasePhotoUpload } from "@/components/case-photo-upload";
 import { PesticideRegistry } from "@/components/clue/pesticide-registry";
 import { api } from "@/lib/api";
 import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
-import { type Assessment, type Compare, type SignState, STATE_LABEL, type SuggestResponse, obsParam, withGwa } from "@/lib/symptoms";
+import { type Assessment, type Compare, type SaveChoice, type Sign, type SignState, STATE_LABEL, type SuggestResponse, filterSigns, obsParam, splitSigns, withGwa } from "@/lib/symptoms";
 import styles from "./clue-chat.module.css";
 
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric" });
 
 /**
- * C3 symptom check: suggested signs (person confirms each) → rule result from reviewed relations →
- * linked conditions, stored forecast, official steps → optional save. Never names a confirmed disease.
+ * Clue analysis (0006): suggested signs (person confirms each) → rule result from reviewed relations
+ * (one more sign to check while several diseases fit) → cause, care, registry → the person's choice:
+ * record, similar-weather alerts, both, or nothing. Never names a confirmed disease.
  */
 export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
   farmId: string; text: string; data: SuggestResponse; canWrite: boolean; photo: Blob | null;
@@ -28,7 +29,14 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [uploadId] = useState(() => crypto.randomUUID());
+  // One id for this card's save, so a retry after a lost response does not save twice.
+  const [requestId] = useState(() => crypto.randomUUID());
   const [alertsOn, setAlertsOn] = useState(false);
+  const [asked, setAsked] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [declined, setDeclined] = useState(false);
+  const sending = useRef(false);
+  const suggested = new Set(data.suggestions.map((item) => item.clue_id));
   const why = Object.fromEntries(data.suggestions.map((item) => [item.clue_id, item.why]));
   // When the result appears, scroll the chat so its top (the verdict) is in view, not its end.
   const resultRef = useRef<HTMLDivElement>(null);
@@ -47,34 +55,68 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
     </div>;
   }
 
-  const run = async (save: boolean, alertsToo = false) => {
+  const assessNow = async (next: Record<string, SignState>, nextAsked: string[]) => {
     setBusy(true); setError("");
     try {
-      const observations = Object.entries(states).filter(([, state]) => state !== "unknown")
-        .map(([clue_id, state]) => ({ clue_id, state }));
-      const next = save
-        ? await api<Assessment>(`/farms/${farmId}/symptoms`, { method: "POST", body: JSON.stringify({ text, observations, keep_record: true }) })
-        : await api<Assessment>(`/farms/${farmId}/symptoms/assess?obs=${encodeURIComponent(obsParam(states))}`);
-      if (save && alertsToo && next.saved?.pattern) setAlertsOn(await turnOnAlerts(farmId));
-      setResult(next);
+      const params = new URLSearchParams({ obs: obsParam(next) });
+      if (nextAsked.length) params.set("asked", nextAsked.join(","));
+      setResult(await api<Assessment>(`/farms/${farmId}/symptoms/assess?${params}`));
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
   };
 
-  const signList = <ul className={styles.signs}>
-    {data.signs.map((sign) => <li key={sign.id}>
-      <span className={styles.signLabel}>{sign.label}</span>
-      {why[sign.id] && <span className={styles.meta}>제안 이유: {why[sign.id]}</span>}
-      <div className={styles.toggle} role="group" aria-label={`${sign.label} 관측`}>
-        {(["support", "counter", "unknown"] as SignState[]).map((state) =>
-          <button type="button" key={state} aria-pressed={states[sign.id] === state} disabled={!!result?.saved}
-            onClick={() => { setStates((old) => ({ ...old, [sign.id]: state })); setResult(null); }}>
-            {STATE_LABEL[state]}
-          </button>)}
-      </div>
-      <details><summary className={styles.meta}>원문 보기 · {sign.locator}</summary><blockquote>{sign.quote}</blockquote></details>
-    </li>)}
-  </ul>;
+  const saveWith = async (choice: SaveChoice) => {
+    if (sending.current) return;  // a second tap while the first save is on its way
+    sending.current = true;
+    setBusy(true); setError("");
+    try {
+      const observations = Object.entries(states).filter(([, state]) => state !== "unknown")
+        .map(([clue_id, state]) => ({ clue_id, state }));
+      const next = await api<Assessment>(`/farms/${farmId}/symptoms`, { method: "POST",
+        body: JSON.stringify({ text, observations, ...choice, request_id: requestId }) });
+      setResult(next);
+      setAlertsOn(Boolean(next.saved?.alerts_on));
+    } catch (failure) { setError((failure as Error).message); }
+    finally { sending.current = false; setBusy(false); }
+  };
+
+  // The narrowing question's answer is one more confirmed sign (or 모름, which moves it on).
+  const answerSign = (id: string, state: SignState) => {
+    const next = state === "unknown" ? states : { ...states, [id]: state };
+    const nextAsked = state === "unknown" ? [...asked, id] : asked;
+    setStates(next); setAsked(nextAsked);
+    void assessNow(next, nextAsked);
+  };
+
+  const signItem = (sign: Sign) => <li key={sign.id}>
+    <span className={styles.signLabel}>{sign.label}</span>
+    {why[sign.id] && <span className={styles.meta}>제안 이유: {why[sign.id]}</span>}
+    <div className={styles.toggle} role="group" aria-label={`${sign.label} 관측`}>
+      {(["support", "counter", "unknown"] as SignState[]).map((state) =>
+        <button type="button" key={state} aria-pressed={states[sign.id] === state} disabled={!!result?.saved}
+          onClick={() => { setStates((old) => ({ ...old, [sign.id]: state })); setResult(null); }}>
+          {STATE_LABEL[state]}
+        </button>)}
+    </div>
+    <details><summary className={styles.meta}>원문 보기 · {sign.locator}</summary><blockquote>{sign.quote}</blockquote></details>
+  </li>;
+  // With every pepper disease reviewed there are many signs: the suggested ones first, the rest
+  // folded with a word filter, so the person never has to scroll through all of them.
+  const { first, rest } = splitSigns(data.signs, states, suggested);
+  const shownRest = filterSigns(rest, query);
+  const signList = <>
+    {first.length > 0 ? <ul className={styles.signs}>{first.map(signItem)}</ul>
+      : <p className={styles.unknown}>말씀하신 내용에서 단서를 찾지 못했어요. 아래에서 직접 고르거나, 어디에 어떤 모습인지 다시 적어 주세요.</p>}
+    {rest.length > 0 && <details open={first.length === 0}>
+      <summary className={styles.meta}>다른 단서 직접 고르기 ({rest.length}개) ›</summary>
+      <label className="visually-hidden" htmlFor={`sign-filter-${requestId}`}>단서 찾기</label>
+      <input id={`sign-filter-${requestId}`} value={query} placeholder="예: 잎, 흰 가루, 시듦"
+        onChange={(event) => setQuery(event.target.value)} />
+      <ul className={styles.signs}>{shownRest.slice(0, 30).map(signItem)}</ul>
+      {shownRest.length > 30 && <p className={styles.meta}>{shownRest.length - 30}개 더 있어요. 낱말로 좁혀 보세요.</p>}
+      {shownRest.length === 0 && <p className={styles.meta}>맞는 단서가 없어요.</p>}
+    </details>}
+  </>;
   const seen = Object.values(states).filter((state) => state === "support").length;
 
   return <div className={styles.note}>
@@ -96,13 +138,24 @@ export function SymptomCheck({ farmId, text, data, canWrite, photo }: {
     </details> : <>
       <p className={styles.meta}>보이는 특징을 골라 두었어요. 실제로 본 것과 맞게 고쳐 주세요.</p>
       {signList}
-      <button type="button" disabled={busy} onClick={() => void run(false)}>결과 보기</button>
+      <button type="button" disabled={busy} onClick={() => void assessNow(states, asked)}>이대로 분석하기</button>
     </>}
     {error && <p className={styles.unknown} role="alert">{error}</p>}
     <div ref={resultRef} />
-    {result && <SymptomResult result={result} farmId={farmId} record={<RecordCard
-      result={result} canWrite={canWrite} busy={busy} alertsOn={alertsOn} farmId={farmId}
-      onSave={(alertsToo) => void run(true, alertsToo)} onAlerts={async () => setAlertsOn(await turnOnAlerts(farmId))} />} />}
+    {result && <SymptomResult result={result} farmId={farmId}
+      narrow={result.next_sign && !result.saved ? <section className={styles.recordCard}>
+        <b>하나만 더 볼게요</b>
+        <p>{result.next_sign.question}</p>
+        <div className={styles.options}>
+          <button type="button" className={styles.option} disabled={busy} onClick={() => answerSign(result.next_sign!.id, "support")}>있어요</button>
+          <button type="button" className={styles.option} disabled={busy} onClick={() => answerSign(result.next_sign!.id, "counter")}>없어요</button>
+          <button type="button" className={styles.option} disabled={busy} onClick={() => answerSign(result.next_sign!.id, "unknown")}>모르겠어요</button>
+        </div>
+        <p className={styles.meta}>검토된 단서 중 남은 병을 가장 잘 나누는 것을 규칙이 골랐어요.</p>
+      </section> : null}
+      record={<RecordCard result={result} canWrite={canWrite} busy={busy} alertsOn={alertsOn}
+        declined={declined} onDecline={setDeclined}
+        onChoose={(choice) => void saveWith(choice)} onAlerts={async () => setAlertsOn(await turnOnAlerts(farmId))} />} />}
     {result?.saved && photo && PHOTO_UPLOAD_ENABLED && <div className={styles.cond}>
       <span className={styles.label}>첨부한 사진도 사례에 저장할까요?</span>
       <CasePhotoUpload farmId={farmId} bytes={photo} uploadId={uploadId} onUploading={setBusy}
@@ -130,7 +183,7 @@ const CAUSE_ICONS = [
 ];
 
 /** Design A: verdict first, three cause tiles, the weather/record card, the rest folded into one-line rows. */
-function SymptomResult({ result, farmId, record }: { result: Assessment; farmId: string; record: ReactNode }) {
+function SymptomResult({ result, farmId, narrow, record }: { result: Assessment; farmId: string; narrow: ReactNode; record: ReactNode }) {
   const steps = result.steps;
   const judged = result.judgment.status === "suspected" ? result.judgment : null;
   // A suspected group (e.g. 바이러스병) covers its member diseases: their care steps and registry tables.
@@ -146,6 +199,7 @@ function SymptomResult({ result, farmId, record }: { result: Assessment; farmId:
       <span className={styles.label}>병명 판정 보류</span>
       {result.judgment.status === "held" ? result.judgment.reason : ""}
     </section>}
+    {narrow}
     {judged?.cause && <section className={styles.causeCard}>
       <b>왜 생겼을까요?</b>
       <div className={styles.tiles}>{judged.cause.steps.map((step, index) =>
@@ -193,26 +247,39 @@ function SymptomResult({ result, farmId, record }: { result: Assessment; farmId:
   </>;
 }
 
-/** The weather/record card of design A: record (and opt in to similar-weather alerts) in one tap. */
-function RecordCard({ result, canWrite, busy, alertsOn, farmId, onSave, onAlerts }: {
-  result: Assessment; canWrite: boolean; busy: boolean; alertsOn: boolean; farmId: string;
-  onSave: (alertsToo: boolean) => void; onAlerts: () => void;
+/** The last step of a Clue analysis: the person chooses to record, get similar-weather alerts, both, or neither. */
+function RecordCard({ result, canWrite, busy, alertsOn, declined, onDecline, onChoose, onAlerts }: {
+  result: Assessment; canWrite: boolean; busy: boolean; alertsOn: boolean; declined: boolean;
+  onDecline: (value: boolean) => void; onChoose: (choice: SaveChoice) => void; onAlerts: () => void;
 }) {
-  void farmId;
   const saved = result.saved;
+  const located = result.has_location !== false;
   if (!canWrite) return <section className={styles.recordCard}>
-    <b>오늘 날씨도 함께 기록해요</b>
+    <b>이 내용을 기록하거나 알림을 받으려면</b>
     <p className={styles.meta}>공용 예시 밭에는 기록하지 않아요. My Farm에서 내 밭을 만들면 기록하고 알림을 받을 수 있어요.</p>
   </section>;
+  if (!saved && declined) return <section className={styles.recordCard}>
+    <b>저장하지 않았어요</b>
+    <button type="button" className={styles.secondary} onClick={() => onDecline(false)}>다시 고르기</button>
+  </section>;
   if (!saved) return <section className={styles.recordCard}>
-    <b>이 내용을 기록할까요?</b>
-    <p className={styles.meta}>기록하면 오늘부터 3일 기상청 예보(비·기온·습도)를 함께 남기고, 비슷한 날씨가 다시 오면 알려 드려요.</p>
-    <button type="button" disabled={busy} onClick={() => onSave(true)}>기록하고, 비슷한 날씨 오면 알림 받기</button>
-    <button type="button" className={styles.secondary} disabled={busy} onClick={() => onSave(false)}>기록만 하기</button>
+    <b>이 내용을 어떻게 할까요?</b>
+    <p className={styles.meta}>기록하면 Record에 남아요. 알림을 받으면 오늘부터 3일 기상청 예보(비·기온·습도)를 함께 저장하고, 비슷한 날씨가 다시 예보되면 알림함으로 알려 드려요(내년에도).</p>
+    {!located && <p className={styles.meta}>알림은 밭 위치가 있어야 받을 수 있어요. <Link href="/farm?panel=info">밭 위치 저장하기</Link></p>}
+    <div className={styles.options}>
+      <button type="button" disabled={busy || !located} onClick={() => onChoose({ keep_record: true, alerts: true })}>기록하고 알림도 받기</button>
+      <button type="button" className={styles.secondary} disabled={busy} onClick={() => onChoose({ keep_record: true, alerts: false })}>기록만 하기</button>
+      <button type="button" className={styles.secondary} disabled={busy || !located} onClick={() => onChoose({ keep_record: false, alerts: true })}>알림만 받기</button>
+      <button type="button" className={styles.secondary} disabled={busy} onClick={() => onDecline(true)}>괜찮아요</button>
+    </div>
   </section>;
   const pattern = saved.pattern;
   return <section className={styles.recordCard}>
-    <div className={styles.recordHead}><b>기록했어요</b>{saved.record_id && <Link href="/record">Record에서 보기</Link>}</div>
+    <div className={styles.recordHead}>
+      <b>{saved.record_id ? (alertsOn ? "기록하고 알림을 켰어요" : "기록했어요") : "알림을 켰어요"}</b>
+      {saved.record_id && <Link href="/record">Record에서 보기</Link>}
+    </div>
+    {!saved.record_id && <p className={styles.meta}>날씨를 비교하려고 이 증상과 그날 예보는 사례로 저장했어요. Record에는 남기지 않았어요.</p>}
     {pattern ? <>
       <span className={styles.meta}>오늘 날씨 · 기상청 예보 3일</span>
       <div className={styles.stats}>
@@ -222,7 +289,7 @@ function RecordCard({ result, canWrite, busy, alertsOn, farmId, onSave, onAlerts
       </div>
       {alertsOn ? <p className={styles.meta}>비슷한 날씨가 예보되면 알림함으로 알려 드려요. My Farm → 알림에서 끌 수 있어요.</p>
         : <button type="button" className={styles.secondary} onClick={onAlerts}>비슷한 날씨 오면 알림 받기</button>}
-    </> : saved.has_location ? <p className={styles.meta}>예보를 불러오지 못해 날씨는 함께 남기지 못했어요.</p>
+    </> : saved.has_location ? <p className={styles.meta}>예보를 불러오지 못해 날씨는 함께 남기지 못했어요. 이 기록은 날씨 비교 알림에 쓰이지 않아요.</p>
       : <p className={styles.meta}>밭 위치를 저장하면 다음부터 그날 날씨도 함께 남기고 알려 드려요. <Link href="/farm?panel=info">밭 위치 저장하기</Link></p>}
     <p className={styles.caution}>내 기록 기반 비교예요. 공식 예측이 아니에요.</p>
   </section>;

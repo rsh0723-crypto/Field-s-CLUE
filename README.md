@@ -47,6 +47,7 @@ OpenAI(Responses API)는 질문 도구 선택·근거 인용 설명·보이는 �
 ## 먼저 읽기
 
 - [고추 병 전체 확장 설계 (12/2~12/4)](docs/pepper-all-diseases.md) · [0006 결정](docs/decisions/0006-all-pepper-diseases.md)
+- [토양 기반 비료 처방 · 가능성 검토와 설계](docs/soil-fertilizer.md) (구현 전)
 
 - [에이전트 작업 지침](AGENTS.md)
 - [MVP 범위와 미정 사항](docs/scope.md)

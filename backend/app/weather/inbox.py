@@ -75,6 +75,21 @@ def get_alert_settings(farm_id: UUID, request: Request):
         return _get_settings(session, str(farm_id))
 
 
+def enable_own_record_alerts(session: Session, farm_id: str) -> FarmAlertSettings:
+    """Turn on 우리 밭 기록 알림 inside the caller's transaction (the person chose it in Clue)."""
+    lock_farm(session.connection(), farm_id)
+    current = _get_settings(session, farm_id)
+    if current.own_record_alerts:
+        return current
+    result = FarmAlertSettings(own_record_alerts=True, version=current.version + 1)
+    if current.version == 0:
+        session.execute(insert(farm_settings).values(farm_id=farm_id, **result.model_dump()))
+    else:
+        session.execute(update(farm_settings).where(farm_settings.c.farm_id == farm_id)
+                        .values(**result.model_dump()))
+    return result
+
+
 @router.patch("/settings", response_model=FarmAlertSettings)
 def update_alert_settings(farm_id: UUID, body: FarmAlertSettings, request: Request):
     with Session(request.app.state.engine) as session, session.begin():
