@@ -501,8 +501,12 @@ def _ncpms_detail(key: str, crop: str, topic: str, sick_key: str, now: datetime,
         ) from None
     note = ("운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. "
             "HTML 태그 제거.")
-    manifest = ncpms_manifest(texts, "api_response", note, now, crop, topic, sick_key,
-                              require_scope)
+    try:
+        manifest = ncpms_manifest(texts, "api_response", note, now, crop, topic, sick_key,
+                                  require_scope)
+    except LoadError as error:
+        # Name the fields the response does have, so a person can see where the text is.
+        raise LoadError(f"{error} 응답에 있는 항목: {', '.join(fields) or '없음'}") from None
     manifest.source.license = NCPMS_LICENSE
     manifest.source.license_status = "confirmed"
     return manifest, fields

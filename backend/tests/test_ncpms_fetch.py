@@ -202,3 +202,16 @@ def test_requests_carry_no_accept_json_header():
 
     search_ncpms(KEY, "고추", "역병", Recording({"service": {"list": []}}))
     assert seen == [None]
+
+
+def test_a_disease_without_the_three_fields_names_the_fields_it_has(tmp_path):
+    from app.knowledge.official_passages import fetch_ncpms_crop
+
+    listing = [{"cropName": "고추", "sickNameKor": "합성바이러스", "sickKey": "D00000009"}]
+    details = {"D00000009": {"service": {"cropName": "고추", "sickNameKor": "합성바이러스",
+                                         "sickKey": "D00000009", "virusImgList": ["a"],
+                                         "etc": "합성 기타 설명"}}}
+    result = fetch_ncpms_crop(KEY, "고추", tmp_path, datetime(2026, 12, 2, tzinfo=UTC),
+                              Router(listing, details), sleep=lambda _: None)
+    item = result["diseases"][0]
+    assert item["status"] == "error" and "etc" in item["error"] and "virusImgList" in item["error"]
