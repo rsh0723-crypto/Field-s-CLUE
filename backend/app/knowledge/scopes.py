@@ -21,6 +21,9 @@ CATALOG_FORMAT = "fields-clue-ncpms-catalog/1"
 # Look-alike groups reviewed by a person (0006): {crop: {group: [sickKey, ...]}}. Kept apart from
 # the fetched catalog so fetching again never drops them.
 GROUPS_PATH = CATALOG_DIR.parent / "knowledge" / "disease-groups.json"
+# Other names farmers use (칼라병, 개구리눈무늬병, CMV …) → NCPMS names; for recognising a
+# disease in a sentence only, never as judgment evidence.
+ALIASES_PATH = CATALOG_DIR.parent / "knowledge" / "disease-aliases.json"
 CROP_CODES = {"고추": "pepper"}
 
 
@@ -137,10 +140,29 @@ def name_parts(topic: str) -> list[str]:
     return list(dict.fromkeys(parts))
 
 
+@cache
+def read_aliases(path: Path = ALIASES_PATH) -> dict[str, dict[str, tuple[str, ...]]]:
+    """{crop: {alias: (NCPMS topic, ...)}}."""
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {crop: {alias: tuple(entry["topics"]) for alias, entry in names.items()}
+            for crop, names in data.get("aliases", {}).items()}
+
+
+def aliases_for(crop: str | None) -> dict[str, tuple[str, ...]]:
+    return read_aliases().get(crop or "", {})
+
+
 def named_in(text: str, crop: str | None) -> tuple[Scope, ...]:
-    """Scopes whose disease name appears in the text (a name part, or it without the final 병)."""
+    """Scopes named in the text: a name part, it without the final 병, or a known alias."""
+    topics = {topic for alias, names in aliases_for(crop).items()
+              if alias.lower() in text.lower() for topic in names}
     found = []
     for scope in scopes_for_crop(crop):
+        if scope.topic in topics:
+            found.append(scope)
+            continue
         for name in name_parts(scope.topic):
             stem = name[:-1] if name.endswith("병") and len(name) > 2 else ""
             if name in text or (len(stem) >= 2 and stem in text):

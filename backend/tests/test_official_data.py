@@ -209,3 +209,12 @@ def test_load_dir_loads_every_file_and_reports_bad_ones(app_url, tmp_path):
                                                                NOW)}
     assert set(results) == {"a.json", "b.json"}
     assert "error" not in results["a.json"] and "error" in results["b.json"]
+
+
+
+def test_aliases_name_the_ncpms_diseases():
+    names = lambda text: {s.topic for s in named_in(text, "고추")}  # noqa: E731
+    assert names("칼라병 걸린 것 같아요") == {"토마토반점위조바이러스(TSWV)", "원형반점병"}
+    assert names("개구리눈무늬병인가요") == {"갈색점무늬병"}
+    assert names("cmv 예방") == {"모자이크병"}  # case-insensitive
+    assert names("고추 잎이 이상해요") == set()

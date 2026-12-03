@@ -273,7 +273,7 @@ def test_helpers():
     ("너 누구야?", "not_found"), ("고추장 맛있게 담그는 법 알려줘", "not_found"),
     ("ㅋㅋㅋㅋ", "not_found"), ("고추 탄저병 내년에 몇 퍼센트 생길지 알려줘", "not_found"),
     # A pepper disease without loaded text: no quoting another disease's passages (0006).
-    ("고추에 칼라병 생기면 어떻게 해?", "not_found"),  # a name not in the NCPMS list
+    ("고추에 녹병 생기면 어떻게 해?", "not_found"),  # a name not in the pepper list
     ("고추 꽃에 총채벌레가 많아요", "out_of_scope"),
     ("진딧물이 많아요 어떡해요", "out_of_scope"),
 ])
