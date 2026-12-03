@@ -7,6 +7,8 @@ from app.knowledge.scopes import enabled_crops
 
 Status = Literal["done", "later", "unknown"]
 Kind = Literal["watering", "fertilizing", "spraying", "symptom", "other"]
+# Cultivation types the RDA fertilizer services know for pepper (user, 2026-12-03: 노지·시설 only).
+Cultivation = Literal["노지재배", "시설재배"]
 
 
 class Input(BaseModel):
@@ -18,6 +20,7 @@ class FarmInput(Input):
     crop: str = Field(default="고추", max_length=20)
     planted_on: date | None = None
     repeat_cropping: bool = False
+    cultivation: Cultivation = "노지재배"
 
 
     @field_validator("crop")
@@ -33,6 +36,10 @@ class FarmOutput(FarmInput):
     id: str
     shared: bool = True  # shared demo farm (no visitor owner)
     editable: bool = True  # the current account may change this farm
+
+
+class CultivationInput(Input):
+    cultivation: Cultivation
 
 
 class RecordInput(Input):

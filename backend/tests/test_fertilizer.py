@@ -109,15 +109,19 @@ def choose_lot(client, fid):
 def test_standard_amounts_are_shown_as_given_and_cached(client):
     fid = farm(client)
     body = client.get(f"/farms/{fid}/fertilizer").json()
-    again = client.get(f"/farms/{fid}/fertilizer", params={"variant": "시설재배"}).json()
+    saved = client.patch(f"/farms/{fid}/cultivation", json={"cultivation": "시설재배"})
+    assert saved.status_code == 200 and saved.json()["cultivation"] == "시설재배"
+    again = client.get(f"/farms/{fid}/fertilizer").json()
     assert body["variant"] == "노지재배" and body["standard"]["crop_name"] == "고추(노지재배)"
     assert body["standard"]["amounts"]["pre_Fert_N"] == "10.3"
     assert body["standard"]["unit"] == "kg/10a"
     assert body["parcel"] is None and body["soil_test"] is None
     assert body["prescription"]["available"] is True  # pepper prescription code is known
-    assert again["variant"] == "시설재배"
-    dense = client.get(f"/farms/{fid}/fertilizer", params={"variant": "밀식재배"}).json()
-    assert dense["prescription"]["available"] is False and dense["prescription"]["reason"]
+    assert again["variant"] == "시설재배"  # follows the farm's saved cultivation
+    assert body["variants"] == ["노지재배", "시설재배"]
+    refused = client.patch(f"/farms/{fid}/cultivation", json={"cultivation": "밀식재배"})
+    assert refused.status_code == 422
+    client.patch(f"/farms/{fid}/cultivation", json={"cultivation": "노지재배"})
     calls = [u for u in client.app.state.soil_opener.urls if "fstd_Crop_Code=04001" in u]
     client.get(f"/farms/{fid}/fertilizer")
     assert len([u for u in client.app.state.soil_opener.urls if "fstd_Crop_Code=04001" in u]) == \
@@ -171,9 +175,9 @@ def test_prescription_comes_with_the_soil_test_once_the_crop_code_is_known(clien
     fid = farm(client)
     client.patch(f"/farms/{fid}/fertilizer/parcel", json={
         "selection_token": choose_lot(client, fid), "is_my_field": True, "agree_to_send": True})
-    unknown = client.post(f"/farms/{fid}/fertilizer/soil-test",
-                          params={"variant": "밀식재배"}).json()
-    assert unknown["prescription"] is None  # no prescription code for this cultivation type
+    monkeypatch.setattr(fertilizer, "prescription_code", lambda crop, variant: None)
+    unknown = client.post(f"/farms/{fid}/fertilizer/soil-test").json()
+    assert unknown["prescription"] is None  # no prescription code: no prescription call
     monkeypatch.setattr(fertilizer, "prescription_code", lambda crop, variant: "09999")
     known = client.post(f"/farms/{fid}/fertilizer/soil-test").json()
     rx = known["prescription"]
@@ -191,4 +195,13 @@ def test_pepper_prescription_codes_differ_from_standard_codes():
     assert crop_variants("고추")["노지재배"] == "04001"
     assert prescription_code("고추", "노지재배") == "04003"
     assert prescription_code("고추", "시설재배") == "04004"
-    assert prescription_code("고추", "밀식재배") is None  # not in the prescription table
+    assert "밀식재배" not in crop_variants("고추")  # 노지·시설 only (user, 2026-12-03)
+
+
+def test_farm_cultivation_is_chosen_at_registration_and_listed(client):
+    created = client.post("/farms", json={"name": "합성 하우스", "cultivation": "시설재배"}).json()
+    plain = client.post("/farms", json={"name": "합성 노지"}).json()
+    assert created["cultivation"] == "시설재배" and plain["cultivation"] == "노지재배"
+    listed = {farm["id"]: farm["cultivation"] for farm in client.get("/farms").json()}
+    assert listed[created["id"]] == "시설재배" and listed[plain["id"]] == "노지재배"
+    assert client.get(f"/farms/{created['id']}/fertilizer").json()["variant"] == "시설재배"
