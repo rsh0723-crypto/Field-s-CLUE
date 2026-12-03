@@ -191,9 +191,12 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
   // Judged: symptom look-alikes from the knowledge graph (shared signs, then the same part).
   // Held: the diseases that fit every sign the person saw. Never just the first disease by id.
   const similar = result.lookalikes ?? [];
-  const others = judged ? similar : (result.possible ?? []).map((c) => ({ ...c, shared_signs: [] as string[], shared_parts: [] as string[] }));
-  const why = (item: (typeof others)[number]) => item.shared_signs.length
-    ? `같은 단서: ${item.shared_signs.join(", ")}` : item.shared_parts.length ? `같은 부위(${item.shared_parts.join(", ")})에 생겨요` : "";
+  const others = judged ? similar : (result.possible ?? []).map((c) => ({ ...c, shared_signs: [] as string[], shared_parts: [] as string[], group: null, similar_looks: [] as string[] }));
+  const why = (item: (typeof others)[number]) => [
+    item.group ? `${item.group} 묶음` : "",
+    item.shared_signs.length ? `같은 단서: ${item.shared_signs.join(", ")}` : item.shared_parts.length ? `같은 부위(${item.shared_parts.join(", ")})` : "",
+    !item.shared_signs.length && item.similar_looks?.length ? `비슷한 모습: ${item.similar_looks.join("·")}` : "",
+  ].filter(Boolean).join(" · ");
   return <>
     {judged ? <section className={styles.verdict}>
       <span className={styles.verdictChip}>규칙 판정 · 확진 아님</span>

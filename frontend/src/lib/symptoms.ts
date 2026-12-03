@@ -23,7 +23,7 @@ export type Assessment = {
   candidates: { id: string; label: string; has_support: boolean }[];
   // 0006: diseases fitting every seen sign, and symptom look-alikes from the knowledge graph.
   possible?: { id: string; label: string; has_support: boolean }[];
-  lookalikes?: { id: string; label: string; shared_signs: string[]; shared_parts: string[] }[];
+  lookalikes?: { id: string; label: string; shared_signs: string[]; shared_parts: string[]; group?: string | null; similar_looks?: string[] }[];
   question: { id: string; label: string } | null;
   // 0006: while the signs fit several diseases, one more sign to check (rules choose it).
   next_sign?: { id: string; label: string; question: string } | null;
