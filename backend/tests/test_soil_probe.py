@@ -136,3 +136,21 @@ def test_unfamiliar_responses_come_with_a_preview():
 
     found = call(soil_probe.CHEMISTRY, {"STDG_CD": "5271033000"}, KEY, Odd({}))
     assert "<PNU_CD>1</PNU_CD>" in found["raw_preview"]
+
+
+def test_find_prescription_codes_use_the_parcel_and_crop_code():
+    class Rx(Fake):
+        def open(self, request, timeout):
+            self.requests.append(request)
+            code = request.full_url.split("crop_Code=")[1][:5]
+            name = {"04011": "고추(노지)"}.get(code, "합성작물")
+            return Ctx(f"<r><header><result_Code>200</result_Code></header><items><item>"
+                       f"<crop_Nm>{name}</crop_Nm></item></items></r>")
+
+    fake = Rx({})
+    report = find_standard("고추", KEY, "4010-4011", fake, sleep=lambda _: None,
+                           url=soil_probe.PRESCRIPTION, code_param="crop_Code",
+                           extra={"PNU_Code": soil_probe.SAMPLE_PNU})
+    assert report["matches"] == [{"code": "04011", "name": "고추(노지)"}]
+    assert "PNU_Code=5271033027106720012" in fake.requests[0].full_url
+    assert "/FrtlzrUse/getSoilFrtlzrExamInfo?" in fake.requests[0].full_url

@@ -37,3 +37,5 @@
 .inputs select { flex: none; width: auto; margin-top: 0; min-height: 44px; padding: 0 10px; }
 .search input { width: auto; margin-top: 0; }
 .radio input, .check input { width: 18px; min-height: 18px; margin: 5px 0 0; padding: 0; }
+.rx { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.rx h4 { margin: 4px 0 8px; }

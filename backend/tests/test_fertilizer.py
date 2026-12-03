@@ -62,6 +62,15 @@ STANDARD = ("<response><header><result_Code>200</result_Code></header><body><ite
             "</item></items></body></response>")
 
 
+PRESCRIPTION = ("<response><header><result_Code>200</result_Code></header><body><items><item>"
+                "<pnu_Code>{pnu}</pnu_Code><addr>주소</addr><crop_Code>{code}</crop_Code>"
+                "<crop_Nm>합성고추</crop_Nm><pre_Fert_N>9.1</pre_Fert_N><pre_Fert_P>3.0</pre_Fert_P>"
+                "<pre_Fert_K>6.0</pre_Fert_K><post_Fert_N>7.0</post_Fert_N><post_Fert_P>0.0</post_Fert_P>"
+                "<post_Fert_K>4.0</post_Fert_K><pre_Compost_Cattl>1500</pre_Compost_Cattl>"
+                "<pre_Compost_Pig>330</pre_Compost_Pig><pre_Compost_Chick>255</pre_Compost_Chick>"
+                "<pre_Compost_Mix>541</pre_Compost_Mix></item></items></body></response>")
+
+
 class Soil:
     def __init__(self, exams=None):
         self.exams, self.urls = exams, []
@@ -71,6 +80,8 @@ class Soil:
         query = {k: v[0] for k, v in parse_qs(urlsplit(request.full_url).query).items()}
         if "fstd_Crop_Code" in query:
             return Ctx(STANDARD)
+        if "crop_Code" in query:
+            return Ctx(PRESCRIPTION.format(pnu=query["PNU_Code"], code=query["crop_Code"]))
         items = self.exams if self.exams is not None else ITEM.format(
             pnu=query["PNU_CD"], year="2024", day="20240401")
         return Ctx(EXAM.format(items))
@@ -150,3 +161,22 @@ def test_a_lot_without_a_soil_test_says_so():
     newest = soil_test(SOIL, PNU, Soil(exams=ITEM.format(pnu=PNU, year="2021", day="20210301")
                                        + ITEM.format(pnu=PNU, year="2024", day="20240401")))
     assert [exam["Exam_Day"] for exam in newest] == ["20240401", "20210301"]
+
+
+def test_prescription_comes_with_the_soil_test_once_the_crop_code_is_known(client, monkeypatch):
+    from app import fertilizer
+
+    fid = farm(client)
+    client.patch(f"/farms/{fid}/fertilizer/parcel", json={
+        "selection_token": choose_lot(client, fid), "is_my_field": True, "agree_to_send": True})
+    unknown = client.post(f"/farms/{fid}/fertilizer/soil-test").json()
+    assert unknown["prescription"] is None  # no confirmed prescription code yet
+    assert client.get(f"/farms/{fid}/fertilizer").json()["prescription"]["available"] is False
+    monkeypatch.setattr(fertilizer, "prescription_code", lambda crop, variant: "09999")
+    known = client.post(f"/farms/{fid}/fertilizer/soil-test").json()
+    rx = known["prescription"]
+    assert rx["crop_code"] == "09999" and rx["amounts"]["pre_Fert_N"] == "9.1"
+    assert rx["compost"]["pre_Compost_Mix"] == "541" and rx["unit"] == "kg/10a"
+    assert any("getSoilFrtlzrExamInfo" in url and f"PNU_Code={PNU}" in url
+               for url in client.app.state.soil_opener.urls)
+    assert client.get(f"/farms/{fid}/fertilizer").json()["prescription"]["available"] is True

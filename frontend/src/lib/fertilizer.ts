@@ -7,11 +7,18 @@ export type Fertilizer = {
   standard: { crop_code: string; crop_name: string; amounts: Amounts; fetched_at: string; unit: string; source: string } | null;
   parcel: { jibun: string; consented_at: string; version: number } | null;
   soil_test: { status: "found" | "none"; fetched_at: string; exams: Exam[]; source: string;
-    fields: Record<string, { label: string; unit: string }> } | null;
+    fields: Record<string, { label: string; unit: string }>; prescription?: Prescription | null } | null;
   prescription: { available: boolean; reason: string };
   notice: string;
 };
 export type Lot = { selection_token: string; jibun: string };
+export type Prescription = {
+  crop_code: string; crop_name: string; amounts: Amounts; unit: string; source: string;
+  compost: Record<"pre_Compost_Cattl" | "pre_Compost_Pig" | "pre_Compost_Chick" | "pre_Compost_Mix", string>;
+};
+export const COMPOST: [keyof Prescription["compost"], string][] = [
+  ["pre_Compost_Cattl", "우분 퇴비"], ["pre_Compost_Pig", "돈분 퇴비"], ["pre_Compost_Chick", "계분 퇴비"], ["pre_Compost_Mix", "혼합 퇴비"],
+];
 
 export const AREA_UNITS = { pyeong: { label: "평", m2: 400 / 121 }, m2: { label: "㎡", m2: 1 } } as const;
 export type AreaUnit = keyof typeof AREA_UNITS;

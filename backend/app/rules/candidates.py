@@ -137,6 +137,48 @@ def next_sign(
                default=None)
 
 
+@dataclass(frozen=True)
+class LookAlike:
+    candidate_id: str
+    shared_signs: tuple[str, ...]
+    shared_parts: tuple[str, ...]
+
+
+def lookalikes(
+    crop_id: str,
+    relations: Iterable[Relation],
+    focus_ids: Collection[str],
+    limit: int = 3,
+) -> list[LookAlike]:
+    """Diseases that look like the focus diseases, from the reviewed graph only (0006).
+
+    Similarity is what a person sees: reviewed supporting signs shared with the focus first,
+    then the same affected part. Diseases sharing neither are not look-alikes.
+    """
+    focus = set(focus_ids)
+    signs: dict[str, set[str]] = defaultdict(set)
+    parts: dict[str, set[str]] = defaultdict(set)
+    for item in _reviewed(relations, crop_id):
+        if item.relation == "has_clue" and item.polarity == "support":
+            signs[item.candidate_id].add(item.object_id)
+        elif item.relation == "applies_to" and item.object_id != crop_id:
+            parts[item.candidate_id].add(item.object_id)
+    focus_signs = set().union(*(signs[c] for c in focus)) if focus else set()
+    focus_parts = set().union(*(parts[c] for c in focus)) if focus else set()
+    found = []
+    for candidate in set(signs) | set(parts):
+        if candidate in focus:
+            continue
+        shared_signs = signs[candidate] & focus_signs
+        shared_parts = parts[candidate] & focus_parts
+        if shared_signs or shared_parts:
+            found.append(LookAlike(candidate, tuple(sorted(shared_signs)),
+                                   tuple(sorted(shared_parts))))
+    found.sort(key=lambda item: (-len(item.shared_signs), -len(item.shared_parts),
+                                 item.candidate_id))
+    return found[:limit]
+
+
 def _known(observations: Iterable[Observation]) -> dict[str, set[ClueState]]:
     known: dict[str, set[ClueState]] = defaultdict(set)
     for observation in observations:
