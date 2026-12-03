@@ -193,6 +193,7 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
   const similar = result.lookalikes ?? [];
   const others = judged ? similar : (result.possible ?? []).map((c) => ({ ...c, shared_signs: [] as string[], shared_parts: [] as string[], group: null, similar_looks: [] as string[] }));
   const why = (item: (typeof others)[number]) => [
+    "noted" in item && item.noted ? `원문에 '비슷하다'고 적힘(${item.noted.part ?? ""} · ${item.noted.sign ?? ""})` : "",
     item.group ? `${item.group} 묶음` : "",
     item.shared_signs.length ? `같은 단서: ${item.shared_signs.join(", ")}` : item.shared_parts.length ? `같은 부위(${item.shared_parts.join(", ")})` : "",
     !item.shared_signs.length && item.similar_looks?.length ? `비슷한 모습: ${item.similar_looks.join("·")}` : "",
@@ -229,12 +230,21 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
           {covered.length > 1 && <p className={styles.meta}><b>{disease}</b></p>}
           <PesticideRegistry farmId={farmId} disease={disease} grouped defaultOpen={index === 0} />
         </div>)}
+        {(result.vectors ?? []).map((item) => <div key={item.vector} className={styles.otherCare}>
+          <p className={styles.meta}><b>바이러스를 옮기는 {item.vector}</b> · {item.diseases.join(", ")} 원문이 방제하라고 적은 해충이에요.</p>
+          {item.sources.slice(0, 1).map((source) => <blockquote key={source.passage_id}>{source.quote}<br /><small>{source.disease} · {source.passage_id}</small></blockquote>)}
+          <PesticideRegistry farmId={farmId} disease={item.vector} grouped />
+        </div>)}
       </details>}
       {others.length > 0 && <details><summary><b>{judged ? (others.length === 1 ? `${withGwa(others[0].label)} 어떻게 달라요?` : "비슷한 병과 어떻게 달라요?") : "함께 볼 가능성"}</b>
         <span className={styles.meta}>{others.map((c) => c.label).join(", ")} ›</span></summary>
         {judged && <p className={styles.meta}>증상이 겹치는 병이에요(검토된 관계의 같은 단서·같은 부위 기준).</p>}
         {others.slice(0, 3).map((candidate) => <div key={candidate.id} className={styles.otherCare}>
           {why(candidate) && <p className={styles.meta}><b>{candidate.label}</b> · {why(candidate)}</p>}
+          {"noted" in candidate && candidate.noted && <>
+            <blockquote>{candidate.noted.similar.quote}<br /><small>{candidate.noted.similar.topic} · {candidate.noted.similar.passage_id}</small></blockquote>
+            {candidate.noted.difference && <p className={styles.meta}>다른 점(원문): {candidate.noted.difference.quote}</p>}
+          </>}
           {steps.some((step) => step.candidate === candidate.label) && <CareCard title={`${candidate.label}이라면 이렇게 관리해요`}
             steps={steps.filter((step) => step.candidate === candidate.label)} />}
           <FeatureCard side={result.compare?.candidates.find((side) => side.label === candidate.label)} />

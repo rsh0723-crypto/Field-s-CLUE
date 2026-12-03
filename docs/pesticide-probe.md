@@ -67,6 +67,11 @@ uv run --no-sync python -m app.pesticide_registry list
 
 고추 병 전체(0006): `uv run --no-sync python -m app.pesticide_registry load --crop 고추 --all`. 병마다 따로 저장하고 실패한 병만 출력에 표시한다(종료 코드 1).
 
+바이러스를 옮기는 해충(2026-12-03): `uv run --no-sync python -m app.pesticide_registry load --crop 고추 --vectors`.
+`backend/data/knowledge/disease-vectors.json`의 해충(진딧물·총채벌레)마다 원문에 나온 이름(진딧물·복숭아혹진딧물·목화진딧물 / 총채벌레·꽃노랑총채벌레)으로 조회해
+병해충 이름에 해충 이름이 들어간 행만 합쳐 저장한다. 한 이름이라도 응답이 불완전하면 그 해충은 저장하지 않는다.
+해충은 판정하지 않고, 바이러스병 의심 결과의 '등록 약제' 아래에 원문 문장과 함께 보인다.
+
 - 전체 페이지(50건씩)를 받은 뒤에만 저장한다. 일부만 받았거나 일치 행이 0건이면 저장하지 않는다.
 - 작물명에 `고추`, 병해충명에 해당 병이 들어간 행만, 아래 필드만 저장(`pesticide_registry_snapshots`, 조회 시각 포함).
   같은 명령을 다시 실행하면 새 스냅샷이 추가되고 앱은 가장 최근 것을 보인다.

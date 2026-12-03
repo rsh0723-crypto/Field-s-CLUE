@@ -15,7 +15,14 @@ from app.database import database_engine
 from app.knowledge.official_passages import load, load_dir, passage_id, read_manifest
 from app.knowledge.relation_drafts import load as load_relations
 from app.knowledge.relation_drafts import review
-from app.knowledge.scopes import GROUPS_PATH, all_scopes, read_groups, scopes_for_crop
+from app.knowledge.scopes import (
+    GROUPS_PATH,
+    NOTED_LOOKALIKES_PATH,
+    VECTORS_PATH,
+    all_scopes,
+    read_groups,
+    scopes_for_crop,
+)
 
 OFFICIAL = Path(__file__).resolve().parents[1] / "data" / "official"
 CSVS = ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv")
@@ -129,7 +136,58 @@ def test_same_part_lookalikes_prefer_close_wording_and_count_a_group_once(review
         powdery = assess(client, fid, "CLUE_LEAF_WHITE_POWDER")
     names = [item["label"] for item in powdery["lookalikes"]]
     groups = [item["group"] for item in powdery["lookalikes"]]
-    # Leaf diseases that look alike (white spots, leaves dropping) first; not the viruses by id.
-    assert names[0] == "세균점무늬병" and "흰" in powdery["lookalikes"][0]["similar_looks"]
+    # Leaf diseases with white marks on the leaf first (2026-12-03: one sign pair on the same
+    # part); not the viruses by id.
+    assert names[0] == "흰무늬병" and powdery["lookalikes"][0]["similar_looks"] == ["흰"]
     assert not {"누른모자이크병", "모자이크병", "옆맥투명병", "위조병"} & set(names)
     assert groups.count("바이러스병") <= 1
+
+
+def committed_passages():
+    passages = {}
+    for path in (OFFICIAL / "ncpms-pepper").glob("ncpms-pepper-*.json"):
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        source = manifest["source"]
+        for ordinal, item in enumerate(manifest["passages"], start=1):
+            passages[passage_id(source["id"], ordinal)] = (source["topic"], item["text"])
+    return passages
+
+
+def test_vectors_and_noted_lookalikes_quote_committed_passages():
+    passages = committed_passages()
+    vectors = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))["vectors"]["고추"]
+    assert set(vectors) == {"진딧물", "총채벌레"}
+    for vector, entry in vectors.items():
+        assert all(vector in name for name in entry["search_names"])
+        for key, evidence in entry["diseases"].items():
+            topic, text = passages[evidence["passage_id"]]
+            assert key in evidence["passage_id"] and topic == evidence["topic"]
+            assert evidence["quote"] == text and vector in text and "방제" in text
+    noted = json.loads(NOTED_LOOKALIKES_PATH.read_text(encoding="utf-8"))["lookalikes"]["고추"]
+    for entry in noted:
+        for side in ("similar", "difference"):
+            topic, text = passages[entry[side]["passage_id"]]
+            assert entry[side]["quote"] == text and topic == entry[side]["topic"]
+        assert "비슷" in entry["similar"]["quote"]
+
+
+def test_virus_judgment_shows_vector_registries_and_blight_names_the_noted_lookalike(reviewed):
+    with connect(reviewed.url.render_as_string(hide_password=False)) as client:
+        fid = farm(client)
+        virus = assess(client, fid, "CLUE_LEAF_MOSAIC")
+        blight = assess(client, fid, "CLUE_STEM_BASE_DARK_ROT", "CLUE_STEM_INNER_BROWN_ROT")
+        powdery = assess(client, fid, "CLUE_LEAF_WHITE_POWDER")
+        path = f"/farms/{fid}/pesticide-registrations"
+        aphids = client.get(path, params={"disease": "진딧물"}).json()
+        unknown = client.get(path, params={"disease": "합성나방"})
+    vectors = {item["vector"]: item for item in virus["vectors"]}
+    assert set(vectors) == {"진딧물"}  # leaf mosaic fits the aphid-borne members only
+    assert "모자이크병" in vectors["진딧물"]["diseases"]
+    assert "진딧물" in vectors["진딧물"]["sources"][0]["quote"]
+    assert powdery["vectors"] == []
+    assert aphids["vector"] is True and aphids["available"] is False
+    assert unknown.status_code == 404
+    assert blight["judgment"]["title"] == "역병 의심"
+    first = blight["lookalikes"][0]
+    assert first["label"] == "시들음병" and "비슷" in first["noted"]["similar"]["quote"]
+    assert "역병과는 달리" in first["noted"]["difference"]["quote"]

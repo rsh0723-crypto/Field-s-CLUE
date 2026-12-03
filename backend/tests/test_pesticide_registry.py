@@ -106,3 +106,29 @@ def test_load_all_covers_every_disease_of_the_crop(app_url, monkeypatch, capsys)
     assert pesticide_registry.main(["load", "--crop", "고추", "--all"]) == 1  # one failed
     assert calls[:2] == ["탄저병", "역병"]
     assert '"disease": "역병"' in capsys.readouterr().out
+
+
+def test_vector_load_merges_search_names_and_keeps_only_that_insect(app_url):
+    engine = database_engine(app_url)
+
+    class ByName(Pages):
+        def open(self, request, timeout):
+            name = parse_qs(urlparse(request.full_url).query)["diseaseWeedName"][0]
+            self.items = {"진딧물": [item(1, disease="진딧물"), item(2, disease="목화진딧물")],
+                          "복숭아혹진딧물": [item(3, disease="복숭아혹진딧물")],
+                          "목화진딧물": [item(2, disease="목화진딧물")]}[name]
+            return super().open(request, timeout)
+
+    result = pesticide_registry.load_vector(engine, KEY, "고추", "진딧물", now=NOW,
+                                            opener=ByName([]))
+    assert result["kept"] == 3 and result["vector"] == "진딧물"
+    with engine.connect() as connection:
+        stored = connection.execute(select(snapshots.c.disease, snapshots.c.rows)).one()
+    assert stored.disease == "진딧물"
+    assert sorted(row["pestiCode"] for row in stored.rows) == ["1", "2", "3"]
+    with pytest.raises(RegistryError, match="disease-vectors"):
+        pesticide_registry.load_vector(engine, KEY, "고추", "합성나방", opener=ByName([]))
+    with connect(app_url) as client:
+        body = client.get(f"/farms/{farm(client)}/pesticide-registrations",
+                          params={"disease": "진딧물"}).json()
+    assert body["vector"] is True and body["available"] and len(body["rows"]) == 3

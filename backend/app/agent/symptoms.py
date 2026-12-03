@@ -36,7 +36,7 @@ from app.farm_location import saved_grid
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL, get_reviewed_actions
 from app.knowledge.models import entities, passages, relations
 from app.knowledge.official_passages import API_ENDPOINTS, search_references
-from app.knowledge.scopes import find_scope, group_of
+from app.knowledge.scopes import find_scope, group_of, noted_lookalikes, vectors_for
 from app.models import Farm, Record, StatusChange
 from app.rules.candidates import Observation, lookalikes, next_sign
 from app.rules.candidates import rank_candidates as apply_rules
@@ -371,12 +371,24 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         focus = [c.id for c in fitting]
     groups = {c.id: g for c in ranking.candidates
               if (g := group_of(crop, labels.get(c.id, c.id)))}
+    noted = noted_lookalikes(crop)
+    said = {pair: entry["similar"]["quote"] for pair, entry in noted.items()}
+
+    def official_note(candidate: str) -> dict | None:
+        entry = next((noted[pair] for c in focus
+                      if (pair := frozenset((c, candidate))) in noted), None)
+        if entry is None:
+            return None
+        return {"part": entry.get("part"), "sign": entry.get("sign"),
+                "similar": entry["similar"], "difference": entry.get("difference")}
+
     similar = [{"id": item.candidate_id, "label": labels.get(item.candidate_id, item.candidate_id),
                 "shared_signs": [labels.get(x, x) for x in item.shared_signs],
                 "shared_parts": [labels.get(x, x) for x in item.shared_parts],
-                "group": item.group, "similar_looks": list(item.similar_looks)}
+                "group": item.group, "similar_looks": list(item.similar_looks),
+                "noted": official_note(item.candidate_id) if item.noted else None}
                for item in lookalikes(crop_id or "", knowledge, focus, sign_labels=labels,
-                                      groups=groups)] if focus else []
+                                      groups=groups, noted=said)] if focus else []
     focus_rows = [by_id[c] for c in focus if c in by_id]
     shown = focus_rows + [by_id[s["id"]] for s in similar if s["id"] in by_id]
     care = shown[:6]
@@ -408,9 +420,28 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         "steps": official_steps(session, care, crop),
         "compare": compare(knowledge, shown, labels, present),
         "pesticide_lookup_url": PESTICIDE_LOOKUP_URL,
+        # Insects the official text says carry the suspected virus; their registered products
+        # are shown next to the disease's own (2026-12-03). Never judged, never chosen.
+        "vectors": vector_rows(crop, judgment),
         "notice": NOTICE,
         "reviewed_relation_count": len(knowledge),
     }
+
+
+def vector_rows(crop: str, judgment: dict) -> list[dict]:
+    """{vector, diseases, sources} for each insect the suspected disease's text names."""
+    if judgment.get("status") != "suspected":
+        return []
+    topics = judgment.get("members") or [judgment.get("label", "")]
+    by_vector: dict[str, dict] = {}
+    for topic in topics:
+        for item in vectors_for(crop, topic):
+            row = by_vector.setdefault(item["vector"], {"vector": item["vector"],
+                                                        "diseases": [], "sources": []})
+            row["diseases"].append(topic)
+            row["sources"].append({"disease": topic, "passage_id": item["passage_id"],
+                                   "quote": item["quote"]})
+    return list(by_vector.values())
 
 
 # Plain-language "why" for a suspected disease. Each step is written from, and shown with, the

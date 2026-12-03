@@ -17,13 +17,18 @@ export type Judgment =
   // kind "group": signs fit only one group of look-alike diseases (e.g. viruses); members are its diseases (0006).
   | { status: "suspected"; kind?: "disease" | "group"; id: string; ids?: string[]; members?: string[]; label: string; title: string; basis: string[]; note: string; more: string; cause?: Cause | null }
   | { status: "held"; reason: string };
+// A pair the NCPMS text itself calls alike, with its sentence and the difference it names.
+export type Passage = { topic: string; passage_id: string; quote: string };
+export type NotedLookalike = { part?: string; sign?: string; similar: Passage; difference?: Passage | null };
 export type Assessment = {
   judgment: Judgment;
   outcome: string; gate_reason: string | null; gate_text: string;
   candidates: { id: string; label: string; has_support: boolean }[];
   // 0006: diseases fitting every seen sign, and symptom look-alikes from the knowledge graph.
   possible?: { id: string; label: string; has_support: boolean }[];
-  lookalikes?: { id: string; label: string; shared_signs: string[]; shared_parts: string[]; group?: string | null; similar_looks?: string[] }[];
+  lookalikes?: { id: string; label: string; shared_signs: string[]; shared_parts: string[]; group?: string | null; similar_looks?: string[]; noted?: NotedLookalike | null }[];
+  // 2026-12-03: insects the official text says carry the suspected virus (registry shown only).
+  vectors?: { vector: string; diseases: string[]; sources: { disease: string; passage_id: string; quote: string }[] }[];
   question: { id: string; label: string } | null;
   // 0006: while the signs fit several diseases, one more sign to check (rules choose it).
   next_sign?: { id: string; label: string; question: string } | null;

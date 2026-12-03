@@ -1,6 +1,7 @@
 """D5 registration list: operator fetch → snapshot in the DB → shown as it is (decision 0003).
 
     uv run --no-sync python -m app.pesticide_registry load --crop 고추 --disease 탄저병
+    uv run --no-sync python -m app.pesticide_registry load --crop 고추 --vectors
     uv run --no-sync python -m app.pesticide_registry list
 
 Only the whitelisted registry fields are kept, rows must name the crop and the disease, and the
@@ -23,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.database import database_engine
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL
-from app.knowledge.scopes import find_scope, scopes_for_crop
+from app.knowledge.scopes import find_scope, read_vectors, scopes_for_crop, vector_names
 from app.models import Base, Farm
 from app.pesticide_probe import ENDPOINT, MAX_BYTES, ProbeError, _xml_items, fetch
 
@@ -128,6 +129,43 @@ def load(engine, key: str, crop: str, disease: str, now: datetime | None = None,
             "kept": len(kept), "excluded": excluded, "fetched_at": now.isoformat()}
 
 
+def load_vector(engine, key: str, crop: str, vector: str, now: datetime | None = None,
+                opener=None) -> dict:
+    """Registered insecticides for a virus-carrying insect (2026-12-03), saved under the
+    vector name. Each search name comes from the official text; rows must contain the vector
+    name ('목화진딧물' is kept for 진딧물). Nothing is stored unless every name was read."""
+    entry = read_vectors().get(crop, {}).get(vector)
+    if not entry:
+        raise RegistryError("disease-vectors.json에 등록된 매개충만 적재합니다.")
+    total, kept, excluded, seen = 0, [], 0, set()
+    for name in entry.get("search_names") or [vector]:
+        try:
+            count, rows, dropped = fetch_all(key, crop, name, opener)
+        except RegistryError as error:
+            if "일치하는" in str(error):
+                continue
+            raise
+        total += count
+        excluded += dropped
+        for row in rows:
+            ident = (row["pestiCode"], row["diseaseUseSeq"], row["cropName"])
+            if vector in row["diseaseWeedName"] and ident not in seen:
+                seen.add(ident)
+                kept.append(row)
+    if not kept:
+        raise RegistryError(
+            "작물·해충이 일치하는 등록 정보가 없습니다. DB는 변경하지 않았습니다."
+        )
+    now = now or datetime.now(UTC)
+    with engine.begin() as connection:
+        connection.execute(insert(snapshots).values(
+            id=str(uuid4()), crop=crop, disease=vector, fetched_at=now, total_count=total,
+            excluded_count=excluded, rows=kept, source="psis_api",
+        ))
+    return {"status": "loaded", "crop": crop, "vector": vector, "total_count": total,
+            "kept": len(kept), "excluded": excluded, "fetched_at": now.isoformat()}
+
+
 def latest(connection, crop: str, disease: str):
     return connection.execute(
         select(snapshots).where(snapshots.c.crop == crop, snapshots.c.disease == disease)
@@ -158,12 +196,14 @@ def registrations(request: Request, farm_id: UUID,
             if crop is None:
                 raise HTTPException(404, "밭을 찾을 수 없어요.")
             scope = find_scope(crop, disease)
-            if scope is None or not scope.enabled:
+            vector = disease in vector_names(crop)
+            if not vector and (scope is None or not scope.enabled):
                 raise HTTPException(404, "이 작물에서 다루지 않는 병해충이에요.")
-            found = latest(session.connection(), scope.crop, scope.topic)
+            name = disease if vector else scope.topic
+            found = latest(session.connection(), crop, name)
     except SQLAlchemyError:
         raise HTTPException(503, "등록 정보를 불러오지 못했어요.") from None
-    base = {"crop": scope.crop, "disease": scope.topic, "notice": NOTICE,
+    base = {"crop": crop, "disease": name, "vector": vector, "notice": NOTICE,
             "lookup_url": PESTICIDE_LOOKUP_URL, "source": "농약안전정보시스템(농촌진흥청)"}
     if found is None:
         return base | {"available": False, "rows": []}
@@ -181,11 +221,26 @@ def main(argv: list[str] | None = None) -> int:
     loader.add_argument("--crop", default="고추")
     loader.add_argument("--disease", default="탄저병")
     loader.add_argument("--all", action="store_true", help="작물의 등록된 병 전부(0006)")
+    loader.add_argument("--vectors", action="store_true",
+                        help="바이러스를 옮기는 해충(disease-vectors.json) 등록 약제")
     commands.add_parser("list")
     args = parser.parse_args(argv)
     settings = Settings()
     engine = database_engine(settings.database_url)
     try:
+        if args.command == "load" and args.vectors:
+            key = settings.pesticide_api_key.get_secret_value()
+            results, failed = [], 0
+            for vector in vector_names(args.crop):
+                try:
+                    results.append(load_vector(engine, key, args.crop, vector))
+                except RegistryError as error:
+                    failed += 1
+                    results.append({"status": "failed", "vector": vector,
+                                    "message": str(error)})
+            for item in results:
+                print(json.dumps(item, ensure_ascii=False))
+            return 1 if failed or not results else 0
         if args.command == "load" and args.all:
             key = settings.pesticide_api_key.get_secret_value()
             results, failed = [], 0
