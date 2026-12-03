@@ -131,5 +131,7 @@ My Farm → 정보 → **비료 · 토양검정** 카드(`frontend/src/component
   응답: `crop_Nm`, 밑거름·웃거름 `pre/post_Fert_N·P·K`, 밑거름 퇴비 `pre_Compost_Cattl·Pig·Chick·Mix`(kg/10a).
 - **처방 작물코드는 표준사용량 코드와 다른 표**다(같은 01001이 표준에서는 '보리(도복강-중북부)', 처방에서는 '맥주보리'). 고추 처방 코드는 아직 모른다:
   `uv run --directory backend python -m app.soil_probe find-prescription --name 고추` (예시 필지로 코드 범위를 조회)로 찾아 `data/knowledge/fertilizer-crops.json`의 `prescription_codes`에 넣는다.
+  2026-12-03 결과(운영자 PC): 고추(노지) **04003**, 고추(시설) **04004**, 꽈리고추(시설) **04005**. 밀식재배는 처방 표에 없다.
+  처방 표는 96개 작물(01 식량 … 08 산채), 표준사용량 표는 161개 작물로 서로 다르다. 다른 작물을 늘릴 때 두 명령으로 각각 찾는다.
 - 동작: 토양검정 조회 때 검정 기록이 있고 처방 코드가 있으면 처방도 받아 함께 저장(`farm_soil_tests.prescription`, 마이그레이션 0022). 처방 조회가 실패해도 검정 결과는 저장.
   화면: '내 밭 비료 처방(토양검정 기반)' 성분량 표와 퇴비 종류별 양. 코드가 없으면 '처방 작물코드 확인 중' 안내.
