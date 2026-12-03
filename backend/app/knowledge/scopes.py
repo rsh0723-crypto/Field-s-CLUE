@@ -25,6 +25,11 @@ GROUPS_PATH = CATALOG_DIR.parent / "knowledge" / "disease-groups.json"
 # Other names farmers use (칼라병, 개구리눈무늬병, CMV …) → NCPMS names; for recognising a
 # disease in a sentence only, never as judgment evidence.
 ALIASES_PATH = CATALOG_DIR.parent / "knowledge" / "disease-aliases.json"
+# Insects that carry a virus disease, with the NCPMS passage saying to control them (2026-12-03).
+# Not judged (pests are out of the MVP); only their registered products are shown with the virus.
+VECTORS_PATH = CATALOG_DIR.parent / "knowledge" / "disease-vectors.json"
+# Disease pairs NCPMS text itself calls alike ("역병의 초기 증상과 비슷"); ordering only.
+NOTED_LOOKALIKES_PATH = CATALOG_DIR.parent / "knowledge" / "noted-lookalikes.json"
 CROP_CODES = {"고추": "pepper"}
 
 
@@ -185,3 +190,48 @@ def group_of(crop: str, topic: str) -> str | None:
 
 def enabled_crops() -> tuple[str, ...]:
     return tuple(dict.fromkeys(scope.crop for scope in enabled_scopes()))
+
+
+@cache
+def read_vectors(path: Path = VECTORS_PATH) -> dict[str, dict[str, dict]]:
+    """{crop: {vector: {"search_names": [...], "diseases": {sickKey: evidence}}}}."""
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8")).get("vectors", {})
+
+
+def vector_names(crop: str | None) -> tuple[str, ...]:
+    return tuple(read_vectors().get(crop or "", {}))
+
+
+def vectors_for(crop: str, topic: str) -> list[dict]:
+    """Vectors the official text of this disease says to control, each with its passage."""
+    scope = find_scope(crop, topic)
+    if scope is None:
+        return []
+    found = []
+    for name, entry in read_vectors().get(crop, {}).items():
+        evidence = entry.get("diseases", {}).get(scope.ncpms_sick_key or "")
+        if evidence and evidence.get("passage_id"):
+            found.append({"vector": name, "disease": topic, "passage_id": evidence["passage_id"],
+                          "quote": evidence["quote"]})
+    return found
+
+
+@cache
+def read_noted_lookalikes(path: Path = NOTED_LOOKALIKES_PATH) -> dict[str, list[dict]]:
+    """{crop: [{"diseases": [sickKey, sickKey], "part", "sign", "similar", "difference"}]}."""
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8")).get("lookalikes", {})
+
+
+def noted_lookalikes(crop: str | None) -> dict[frozenset[str], dict]:
+    """Candidate-id pair → the official sentences that call the two diseases alike."""
+    by_key = {s.ncpms_sick_key: s.candidate_id for s in scopes_for_crop(crop)}
+    found = {}
+    for entry in read_noted_lookalikes().get(crop or "", []):
+        ids = [by_key.get(key) for key in entry.get("diseases", [])]
+        if len(ids) == 2 and all(ids) and entry.get("similar", {}).get("passage_id"):
+            found[frozenset(ids)] = entry
+    return found

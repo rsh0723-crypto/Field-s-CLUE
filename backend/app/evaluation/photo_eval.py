@@ -16,7 +16,10 @@ photo) stays in the photo folder. --label appends only the totals to
 docs/evaluation/photo-history.md: no file names, no pictures, no descriptions.
 
 kind: healthy (멀쩡함) · anthracnose (탄저병 증상) · blight (역병 증상) · unclear (흐림·멂) ·
-not_pepper (고추 아님). expected_signs (optional, ';'-separated CLUE_ ids) scores the signs.
+not_pepper (고추 아님), or (2026-12-03) any NCPMS pepper disease name such as 흰가루병, or
+바이러스병. A virus member name expects the group verdict (바이러스병). Any disease name makes the
+run use every reviewed pepper relation (--cases pepper). expected_signs (optional,
+';'-separated CLUE_ ids) scores the signs.
 """
 
 import argparse
@@ -35,6 +38,7 @@ from app.agent.provider import ProviderError
 from app.agent.symptoms import MAX_IMAGE_BYTES, crop_of, observable_signs, suggest
 from app.database import database_engine
 from app.evaluation.symptom_eval import REPORT, build_database, judge, pct
+from app.knowledge.scopes import group_of, scopes_for_crop
 
 KINDS = {
     "healthy": ("clear", "보류", "멀쩡함"),
@@ -43,6 +47,27 @@ KINDS = {
     "unclear": ("unclear", "보류", "흐림·멂"),
     "not_pepper": ("not_pepper", "보류", "고추 아님"),
 }
+OLD_KINDS = frozenset(KINDS)
+
+
+def kind_of(kind: str) -> tuple[str, str, str] | None:
+    """(expected quality, expected verdict, name) for a label, or None if unknown."""
+    if kind in KINDS:
+        return KINDS[kind]
+    topics = {s.topic for s in scopes_for_crop("고추")}
+    groups = {g for t in topics if (g := group_of("고추", t))}
+    if kind in groups:
+        return ("clear", kind, f"{kind} 증상")
+    if kind in topics:
+        return ("clear", group_of("고추", kind) or kind, f"{kind} 증상")
+    return None
+
+
+def case_set(rows: list[dict]) -> str:
+    """Only 탄저병·역병 and the non-disease kinds keep the original anthracnose knowledge."""
+    return "dev" if all(r["kind"] in OLD_KINDS for r in rows) else "pepper"
+
+
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
 MAX_SIDE = 1600
 
@@ -86,8 +111,9 @@ def read_labels(folder: Path) -> list[dict]:
     for row in rows:
         row["kind"] = (row.get("kind") or "").strip()
         row["expected"] = {s.strip() for s in (row.get("expected_signs") or "").split(";") if s.strip()}
-        if row["kind"] not in KINDS:
-            problems.append(f"{row['file']}: kind 는 {', '.join(KINDS)} 중 하나여야 해요.")
+        if kind_of(row["kind"]) is None:
+            problems.append(f"{row['file']}: kind 는 {', '.join(KINDS)} 또는 고추 병 이름"
+                            "(예: 흰가루병, 바이러스병)이어야 해요.")
         if not (folder / row["file"]).exists():
             problems.append(f"{row['file']}: 파일이 없어요.")
     if problems:
@@ -130,7 +156,7 @@ def evaluate(engine, farm_id: str, folder: Path, rows: list[dict], provider) -> 
         signs = observable_signs(session, crop_id)
         known = {s["id"] for s in signs}
         for index, row in enumerate(rows, 1):
-            quality, verdict, kind_name = KINDS[row["kind"]]
+            quality, verdict, kind_name = kind_of(row["kind"])
             unknown = row["expected"] - known
             if unknown:
                 raise SystemExit(f"{row['file']}: 없는 단서 {sorted(unknown)}")
@@ -252,6 +278,7 @@ def record_history(label: str, results: dict, out: Path = REPORT) -> None:
                     f"{s['seconds_median']}초 | {'—' if cost is None else f'약 {cost}원'} |\n")
     with jl.open("a", encoding="utf-8") as lines:
         lines.write(json.dumps({"label": label, "at": results["generated_at"], "model": results["model"],
+                                "cases": results.get("cases", "dev"),
                                 "won_per_photo": results["won_per_photo"], **s}, ensure_ascii=False) + "\n")
 
 
@@ -273,8 +300,10 @@ def main(argv=None, provider=None) -> int:
     if args.dry_run:
         for row in rows:
             size = len(prepare(folder / row["file"]))
-            print(f"확인: {row['file']} · {KINDS[row['kind']][2]} · 보낼 크기 {size // 1024} KB")
-        print(f"사진 {len(rows)}장 준비됨. 실제 실행 시 AI 호출 {len(rows)}번.")
+            quality, verdict, name = kind_of(row["kind"])
+            print(f"확인: {row['file']} · {name} · 기대 판정 {verdict} · 보낼 크기 {size // 1024} KB")
+        print(f"사진 {len(rows)}장 준비됨({'고추 병 전체' if case_set(rows) == 'pepper' else '탄저병·역병'} 관계로 판정). "
+              f"실제 실행 시 AI 호출 {len(rows)}번.")
         return 0
     if provider is None:
         from app.agent.symptoms import OpenAISymptomProvider
@@ -288,7 +317,7 @@ def main(argv=None, provider=None) -> int:
         provider = OpenAISymptomProvider(key, model, vision_model=model)
     with tempfile.TemporaryDirectory() as tmp:
         url = f"sqlite:///{Path(tmp) / 'eval.sqlite3'}"
-        farm_id = build_database(url)
+        farm_id = build_database(url, case_set(rows))
         engine = database_engine(url)
         try:
             out = evaluate(engine, farm_id, folder, rows, provider)
@@ -296,7 +325,7 @@ def main(argv=None, provider=None) -> int:
             engine.dispose()
     model_name = getattr(provider, "vision_model", None) or type(provider).__name__
     results = {"generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
-               "model": model_name, "scores": scores(out), "rows": out}
+               "model": model_name, "cases": case_set(rows), "scores": scores(out), "rows": out}
     results["won_per_photo"] = won_per_photo(model_name, results["scores"])
     failed = [r for r in out if r["error"]]
     if failed:

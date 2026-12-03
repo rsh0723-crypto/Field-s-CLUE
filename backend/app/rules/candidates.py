@@ -144,6 +144,7 @@ class LookAlike:
     shared_parts: tuple[str, ...]
     group: str | None = None
     similar_looks: tuple[str, ...] = ()
+    noted: str | None = None  # official sentence that calls the two diseases alike
 
 
 # Words that describe how a sign looks, grouped to one name each (e.g. 하얀·희·흰 → 흰).
@@ -162,6 +163,52 @@ def looks_of(text: str) -> set[str]:
     return {name for name, words in LOOKS.items() if any(word in text for word in words)}
 
 
+# Where on the plant a sign is seen, from its wording. The first part named wins ('뿌리·땅가
+# 줄기' is the root). A sign naming no part ('썩은 부위에 …') compares with any part.
+PART_WORDS = {
+    "모": ("어린 모", "유묘"), "열매": ("과실", "열매"), "잎": ("잎",),
+    "뿌리": ("뿌리", "땅가", "지제"), "줄기": ("줄기", "가지"), "포기": ("포기", "지상부"),
+}
+
+
+def part_of(text: str) -> str | None:
+    found = [(text.find(word), part) for part, words in PART_WORDS.items()
+             for word in words if word in text]
+    return min(found)[1] if found else None
+
+
+# Colours alone are weak unless both signs are on the same named part.
+COLOURS = frozenset({"흰", "갈색", "검은", "노란", "회색"})
+
+
+def _alike(mine: set[str], theirs: set[str], same_part: bool) -> set[str]:
+    """Look words two signs share. A single shared colour counts only when both signs name the
+    same part (brown inside a stem vs brown under the stem bark); a sign naming no part needs a
+    shared shape (spot, rot, wilting …) or two words."""
+    shared = mine & theirs
+    return shared if same_part or (shared - COLOURS) or len(shared) >= 2 else set()
+
+
+def _same_part_looks(mine: Iterable[str], theirs: Iterable[str],
+                     labels: dict[str, str]) -> set[str]:
+    """Best look-alike sign pair on the same part (2026-12-03: symptoms first, but only on the
+    part a person is looking at; white powder on a leaf is not white mould on a fruit). A sign
+    naming no part ('썩은 부위에 …') compares with any part."""
+    best: set[str] = set()
+    for one in mine:
+        text = labels.get(one, one)
+        part = part_of(text)
+        for other in theirs:
+            seen = labels.get(other, other)
+            there = part_of(seen)
+            if part is not None and there is not None and part != there:
+                continue
+            shared = _alike(looks_of(text), looks_of(seen), part is not None and part == there)
+            if len(shared) > len(best):
+                best = shared
+    return best
+
+
 def lookalikes(
     crop_id: str,
     relations: Iterable[Relation],
@@ -169,13 +216,15 @@ def lookalikes(
     limit: int = 3,
     sign_labels: dict[str, str] | None = None,
     groups: dict[str, str] | None = None,
+    noted: dict[frozenset[str], str] | None = None,
 ) -> list[LookAlike]:
     """Diseases that look like the focus diseases, from the reviewed graph only (0006).
 
-    Similarity is what a person sees: reviewed supporting signs shared with the focus first;
-    among diseases of the same affected part, those whose sign wording is closest (e.g. a white
-    spot next to white powder). A group of look-alike diseases (viruses) counts once.
-    Diseases sharing neither a sign nor a part are not look-alikes.
+    Similarity is what a person sees, symptoms first: a pair the official text itself calls
+    alike (`noted`), then reviewed supporting signs shared with the focus, then diseases of the
+    same affected part whose signs look alike on that same part (e.g. a white spot next to white
+    powder on leaves), then the same part alone. A group of look-alike diseases (viruses) counts
+    once. Diseases sharing no sign, no look on the same part and no part are not look-alikes.
     """
     focus = set(focus_ids)
     signs: dict[str, set[str]] = defaultdict(set)
@@ -189,13 +238,14 @@ def lookalikes(
     focus_parts = set().union(*(parts[c] for c in focus)) if focus else set()
     labels, groups = sign_labels or {}, groups or {}
     focus_groups = {groups[c] for c in focus if c in groups}
-    focus_looks = set().union(*(looks_of(labels.get(s, s)) for s in focus_signs)) \
-        if focus_signs else set()
+    noted = noted or {}
 
     def looks(candidate: str) -> tuple[str, ...]:
-        mine = set().union(*(looks_of(labels.get(s, s)) for s in signs[candidate])) \
-            if signs[candidate] else set()
-        return tuple(sorted(mine & focus_looks))
+        return tuple(sorted(_same_part_looks(signs[candidate], focus_signs, labels)))
+
+    def noted_for(candidate: str) -> str | None:
+        return next((noted[pair] for c in focus
+                     if (pair := frozenset((c, candidate))) in noted), None)
 
     found = []
     for candidate in set(signs) | set(parts):
@@ -203,12 +253,17 @@ def lookalikes(
             continue
         shared_signs = signs[candidate] & focus_signs
         shared_parts = parts[candidate] & focus_parts
-        if shared_signs or shared_parts:
+        said = noted_for(candidate)
+        alike = looks(candidate)
+        # A sign that looks alike on the same part is enough, even if the reviewed part
+        # relations differ (e.g. leaves wilting green vs lower leaves wilting slowly).
+        if shared_signs or alike or shared_parts or said:
             found.append(LookAlike(candidate, tuple(sorted(shared_signs)),
                                    tuple(sorted(shared_parts)), groups.get(candidate),
-                                   looks(candidate)))
-    found.sort(key=lambda item: (-len(item.shared_signs), -len(item.similar_looks),
-                                 -len(item.shared_parts), item.candidate_id))
+                                   alike, said))
+    found.sort(key=lambda item: (item.noted is None, -len(item.shared_signs),
+                                 -len(item.similar_looks), -len(item.shared_parts),
+                                 item.candidate_id))
     chosen, seen_groups = [], set()
     for item in found:
         if item.group:
