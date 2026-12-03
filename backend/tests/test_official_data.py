@@ -214,7 +214,7 @@ def test_load_dir_loads_every_file_and_reports_bad_ones(app_url, tmp_path):
 
 def test_aliases_name_the_ncpms_diseases():
     names = lambda text: {s.topic for s in named_in(text, "고추")}  # noqa: E731
-    assert names("칼라병 걸린 것 같아요") == {"토마토반점위조바이러스(TSWV)", "원형반점병"}
-    assert names("개구리눈무늬병인가요") == {"갈색점무늬병"}
+    assert names("칼라병 걸린 것 같아요") == set()  # common names are not added (user, 12-03)
+    assert names("개구리눈무늬병인가요") == {"갈색점무늬병"}  # named in the NCPMS text
     assert names("cmv 예방") == {"모자이크병"}  # case-insensitive
     assert names("고추 잎이 이상해요") == set()

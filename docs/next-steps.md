@@ -5,7 +5,7 @@
 | # | 담당 | 할 일 | 완료 확인 |
 | --- | --- | --- | --- |
 | U20 | 사용자 | 비료 카드에서 '토양검정 다시 조회' → 처방 표시 확인(검정 기록 있는 필지) | '내 밭 비료 처방(토양검정 기반)' 표 |
-| U21 | 사용자 | 바이러스 묶음(`backend/data/knowledge/disease-groups.json`)·별칭(`disease-aliases.json`의 '통용명' 항목) 확인 | 틀린 항목 알려 주기 |
+| U21 | 사용자 | 바이러스 묶음(`backend/data/knowledge/disease-groups.json`) 확인 | 틀린 항목 알려 주기 |
 | U22 | 사용자 | 실제 AI 평가(PC): `symptom_eval --cases pepper --model`, 사진 평가(새 병 사진) | 평가 이력에 기록 |
 | U23 | 사용자 | 결정: 원문이 '비슷하다'고 적은 병을 '혼동하기 쉬운 병' 관계로 넣을지(관계 종류 추가), 바이러스 매개충(진딧물·총채벌레) 등록 정보 표시 여부 | 결정 기록 |
 | C20 | Claude | 위 결정에 따른 구현, 관계 수정 요청 반영(관계표 CSV → PR → `load` → `review --topic`) | PR |
