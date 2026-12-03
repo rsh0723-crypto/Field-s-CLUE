@@ -85,6 +85,10 @@ py -3 -m uv run --directory backend python -m app.soil_probe chemistry --url <�
 - 2026-12-03 운영자 PC 결과: 표준사용량 작물코드 고추(노지재배) **04001**, 시설재배 04002, 밀식재배 04003, 꽈리고추(시설) 04005
   (`backend/data/knowledge/fertilizer-crops.json`). 코드는 앞 두 자리가 작물 묶음(00 벼, 01 식량, 02 유지, 03 서류, 04 과채, 05 근채, 06 인경, 07 엽채, 08 산채).
   비료사용처방 두 번째 후보도 모두 '서비스 없음' → data.go.kr 상세기능의 미리보기 주소로 확인 필요. 토양검정(`getSoilExam`, 법정동코드)은 빈 응답 → `raw_preview`로 응답 모양 확인.
+- 2026-12-03 실제 응답(운영자 PC, data.go.kr 예시 필지):
+  - 토양검정 `getSoilExam`: 법정동코드만으로는 `204 필수 요청변수 미입력`. 필지번호(`PNU_CD`)로는 1건 — 항목 `PNU_Cd, Any_Year, Exam_Day, Exam_Type, PNU_Nm(지번 주소), ACID(pH), VLDPHA(유효인산), VLDSIA(유효규산), OM(유기물), POSIFERT_MG·K·CA(치환성 Mg·K·Ca), ELCD(EC)`.
+  - 표준사용량 `getSoilFrtlzrQyList?fstd_Crop_Code=04001`: 고추(노지재배) 밑거름 N 10.3·P 11.2·K 9.1, 웃거름 N 8.7·P 0·K 5.8 (kg/10a).
+  - 비료사용처방 경로는 아직 미확인(미리보기 주소 필요).
 - 요청 경로(operation 이름)는 페이지에 한글 이름만 있어 추정값이다. 404가 나면 data.go.kr 마이페이지 → 활용신청 상세의 **요청주소**를 `--url`로 넘긴다. 토양검정 화학성 V2는 요청주소가 확인되지 않아 `--url`이 필수다.
 - 출력은 터미널에만. 키는 출력하지 않고, 응답에 키가 섞이면 출력을 멈춘다.
 

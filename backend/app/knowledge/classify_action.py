@@ -1,7 +1,9 @@
 """Record the display classification of a reviewed action version."""
 
 import argparse
+import csv
 import sys
+from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import select
@@ -49,15 +51,48 @@ def classify_action(
     )
 
 
-def main() -> int:
+def classify_reviewed(connection: Connection, csv_path: Path,
+                      pesticide: set[str]) -> dict[str, list[str]]:
+    """Every action of a relation CSV whose treated_by is reviewed: general, or pesticide if listed.
+
+    Actions not reviewed yet are left alone and reported, so this can run after each review.
+    """
+    with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        action_ids = sorted({row["object_id"] for row in csv.DictReader(stream)
+                             if row["relation"] == "treated_by"})
+    done: dict[str, list[str]] = {"general": [], "pesticide": [], "not_reviewed": []}
+    for action_id in action_ids:
+        version = connection.scalar(select(entities.c.version).where(entities.c.id == action_id))
+        kind: DisplayKind = "pesticide" if action_id in pesticide else "general"
+        try:
+            classify_action(connection, action_id, version or 0, kind)
+            done[kind].append(action_id)
+        except ValueError:
+            done["not_reviewed"].append(action_id)
+    return done
+
+
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action_id")
-    parser.add_argument("entity_version", type=int)
-    parser.add_argument("kind", choices=("general", "pesticide"))
-    args = parser.parse_args()
+    parser.add_argument("action_id", nargs="?")
+    parser.add_argument("entity_version", type=int, nargs="?")
+    parser.add_argument("kind", choices=("general", "pesticide"), nargs="?")
+    parser.add_argument("--reviewed-in", type=Path,
+                        help="관계 CSV의 조치 중 검토된 것을 한 번에 분류(나머지는 general)")
+    parser.add_argument("--pesticide", default="",
+                        help="--reviewed-in과 함께: pesticide로 둘 조치 ID(쉼표로 구분)")
+    args = parser.parse_args(argv)
+    if not args.reviewed_in and None in (args.action_id, args.entity_version, args.kind):
+        parser.error("조치 ID·버전·분류, 또는 --reviewed-in 관계 CSV를 적어 주세요.")
     engine = database_engine(Settings().database_url)
     try:
         with engine.begin() as connection:
+            if args.reviewed_in:
+                pesticide = {item.strip() for item in args.pesticide.split(",") if item.strip()}
+                done = classify_reviewed(connection, args.reviewed_in, pesticide)
+                for kind, ids in done.items():
+                    print(f"{kind}: {len(ids)}개 {', '.join(ids)}")
+                return 0
             classify_action(connection, args.action_id, args.entity_version, args.kind)
     except ValueError as error:
         print(str(error), file=sys.stderr)
