@@ -71,7 +71,7 @@ RESULT_TAGS = {"Result_Code", "result_Code", "resultCode"}
 STANDARD_FIELDS = ("pre_Fert_N", "pre_Fert_P", "pre_Fert_K",
                    "post_Fert_N", "post_Fert_P", "post_Fert_K")
 COMPOST_FIELDS = ("pre_Compost_Cattl", "pre_Compost_Pig", "pre_Compost_Chick", "pre_Compost_Mix")
-WAITING = "이 작물의 처방 작물코드를 확인 중이라 필지 처방은 아직 보여 드리지 못해요."
+WAITING = "이 재배 방식은 비료사용처방 작물 목록에 없어 필지 처방은 보여 드리지 못해요. 표준량을 참고하세요."
 NOTICE = (
     "공식 표준량과 토양검정 값을 그대로 보여 줘요. 비료 종류·제품을 고르지 않아요. "
     "내 밭에 맞는 처방서는 시군 농업기술센터에 흙을 맡기면 무료로 받을 수 있어요."

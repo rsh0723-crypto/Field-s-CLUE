@@ -114,8 +114,10 @@ def test_standard_amounts_are_shown_as_given_and_cached(client):
     assert body["standard"]["amounts"]["pre_Fert_N"] == "10.3"
     assert body["standard"]["unit"] == "kg/10a"
     assert body["parcel"] is None and body["soil_test"] is None
-    assert body["prescription"]["available"] is False
+    assert body["prescription"]["available"] is True  # pepper prescription code is known
     assert again["variant"] == "시설재배"
+    dense = client.get(f"/farms/{fid}/fertilizer", params={"variant": "밀식재배"}).json()
+    assert dense["prescription"]["available"] is False and dense["prescription"]["reason"]
     calls = [u for u in client.app.state.soil_opener.urls if "fstd_Crop_Code=04001" in u]
     client.get(f"/farms/{fid}/fertilizer")
     assert len([u for u in client.app.state.soil_opener.urls if "fstd_Crop_Code=04001" in u]) == \
@@ -169,9 +171,9 @@ def test_prescription_comes_with_the_soil_test_once_the_crop_code_is_known(clien
     fid = farm(client)
     client.patch(f"/farms/{fid}/fertilizer/parcel", json={
         "selection_token": choose_lot(client, fid), "is_my_field": True, "agree_to_send": True})
-    unknown = client.post(f"/farms/{fid}/fertilizer/soil-test").json()
-    assert unknown["prescription"] is None  # no confirmed prescription code yet
-    assert client.get(f"/farms/{fid}/fertilizer").json()["prescription"]["available"] is False
+    unknown = client.post(f"/farms/{fid}/fertilizer/soil-test",
+                          params={"variant": "밀식재배"}).json()
+    assert unknown["prescription"] is None  # no prescription code for this cultivation type
     monkeypatch.setattr(fertilizer, "prescription_code", lambda crop, variant: "09999")
     known = client.post(f"/farms/{fid}/fertilizer/soil-test").json()
     rx = known["prescription"]
@@ -179,4 +181,14 @@ def test_prescription_comes_with_the_soil_test_once_the_crop_code_is_known(clien
     assert rx["compost"]["pre_Compost_Mix"] == "541" and rx["unit"] == "kg/10a"
     assert any("getSoilFrtlzrExamInfo" in url and f"PNU_Code={PNU}" in url
                for url in client.app.state.soil_opener.urls)
-    assert client.get(f"/farms/{fid}/fertilizer").json()["prescription"]["available"] is True
+    pepper = client.post(f"/farms/{fid}/fertilizer/soil-test").json()["prescription"]
+    assert pepper["crop_code"] == "09999"  # the patched code is what is sent
+
+
+def test_pepper_prescription_codes_differ_from_standard_codes():
+    from app.fertilizer import crop_variants, prescription_code
+
+    assert crop_variants("고추")["노지재배"] == "04001"
+    assert prescription_code("고추", "노지재배") == "04003"
+    assert prescription_code("고추", "시설재배") == "04004"
+    assert prescription_code("고추", "밀식재배") is None  # not in the prescription table
