@@ -160,3 +160,38 @@ def test_reasoning_models_get_effort_and_room_and_usage_is_kept(monkeypatch):
         assert "max_output_tokens" in error.detail
     else:
         raise AssertionError("an incomplete answer must fail with its reason")
+
+
+class FakeLeaf:
+    """500 px = white powder on a leaf, 600 px = mosaic on a leaf."""
+
+    def extract(self, payload, image):
+        width = Image.open(io.BytesIO(__import__("base64").b64decode(image))).width
+        word = "흰 가루" if width == 500 else "모자이크"
+        sign = [i for i, s in enumerate(payload["signs"]) if word in s["label"]][0]
+        return {"observations": [{"clue": sign, "state": "support", "why": word}],
+                "photo": "clear", "seen": f"잎에 {word}가 보여요."}
+
+
+def test_any_pepper_disease_name_is_a_kind_and_uses_every_pepper_relation(tmp_path):
+    folder, history = tmp_path / "photos", tmp_path / "docs"
+    folder.mkdir()
+    history.mkdir()
+    photo(folder / "powder.jpg", 500)
+    photo(folder / "mosaic.jpg", 600)
+    with (folder / "labels.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["file", "kind", "expected_signs", "note"])
+        writer.writerows([["powder.jpg", "흰가루병", "CLUE_LEAF_WHITE_POWDER", ""],
+                          ["mosaic.jpg", "모자이크병", "CLUE_LEAF_MOSAIC", ""]])
+    assert main(["--dir", str(folder), "--dry-run"]) == 0
+    assert main(["--dir", str(folder), "--label", "합성 병 전체", "--history-dir", str(history)],
+                provider=FakeLeaf()) == 0
+    result = json.loads((folder / "photo-eval.json").read_text(encoding="utf-8"))
+    assert result["cases"] == "pepper"
+    rows = {r["file"]: r for r in result["rows"]}
+    assert rows["powder.jpg"]["expected_judgment"] == rows["powder.jpg"]["judged"] == "흰가루병"
+    # A virus member's photo expects the group verdict.
+    assert rows["mosaic.jpg"]["expected_judgment"] == rows["mosaic.jpg"]["judged"] == "바이러스병"
+    assert result["scores"]["sick_found"] == 1.0
+    assert '"cases": "pepper"' in (history / "photo-history.jsonl").read_text(encoding="utf-8")
