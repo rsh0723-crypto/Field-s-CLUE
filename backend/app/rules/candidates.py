@@ -142,6 +142,24 @@ class LookAlike:
     candidate_id: str
     shared_signs: tuple[str, ...]
     shared_parts: tuple[str, ...]
+    group: str | None = None
+    similar_looks: tuple[str, ...] = ()
+
+
+# Words that describe how a sign looks, grouped to one name each (e.g. 하얀·희·흰 → 흰).
+# Used only to order diseases of the same part; reviewed relations stay the evidence.
+LOOKS = {
+    "흰": ("흰", "하얀", "희고", "하얗"), "갈색": ("갈색",), "검은": ("검은", "검게", "흑색"),
+    "노란": ("노란", "누렇", "황색"), "회색": ("회색", "잿빛", "회갈색"), "가루": ("가루",),
+    "곰팡이": ("곰팡이",), "반점": ("반점", "점무늬"), "겹무늬": ("겹무늬",),
+    "모자이크": ("모자이크",), "썩음": ("썩", "물러", "무르"), "시듦": ("시들", "시듦"),
+    "떨어짐": ("떨어",), "마름": ("마름", "말라", "마르"), "쪼그라듦": ("쪼그라", "위축"),
+    "움푹": ("움푹", "오목"), "테두리": ("테두리",), "구멍": ("구멍", "찢어"),
+}
+
+
+def looks_of(text: str) -> set[str]:
+    return {name for name, words in LOOKS.items() if any(word in text for word in words)}
 
 
 def lookalikes(
@@ -149,11 +167,15 @@ def lookalikes(
     relations: Iterable[Relation],
     focus_ids: Collection[str],
     limit: int = 3,
+    sign_labels: dict[str, str] | None = None,
+    groups: dict[str, str] | None = None,
 ) -> list[LookAlike]:
     """Diseases that look like the focus diseases, from the reviewed graph only (0006).
 
-    Similarity is what a person sees: reviewed supporting signs shared with the focus first,
-    then the same affected part. Diseases sharing neither are not look-alikes.
+    Similarity is what a person sees: reviewed supporting signs shared with the focus first;
+    among diseases of the same affected part, those whose sign wording is closest (e.g. a white
+    spot next to white powder). A group of look-alike diseases (viruses) counts once.
+    Diseases sharing neither a sign nor a part are not look-alikes.
     """
     focus = set(focus_ids)
     signs: dict[str, set[str]] = defaultdict(set)
@@ -165,18 +187,36 @@ def lookalikes(
             parts[item.candidate_id].add(item.object_id)
     focus_signs = set().union(*(signs[c] for c in focus)) if focus else set()
     focus_parts = set().union(*(parts[c] for c in focus)) if focus else set()
+    labels, groups = sign_labels or {}, groups or {}
+    focus_groups = {groups[c] for c in focus if c in groups}
+    focus_looks = set().union(*(looks_of(labels.get(s, s)) for s in focus_signs)) \
+        if focus_signs else set()
+
+    def looks(candidate: str) -> tuple[str, ...]:
+        mine = set().union(*(looks_of(labels.get(s, s)) for s in signs[candidate])) \
+            if signs[candidate] else set()
+        return tuple(sorted(mine & focus_looks))
+
     found = []
     for candidate in set(signs) | set(parts):
-        if candidate in focus:
+        if candidate in focus or groups.get(candidate) in focus_groups:
             continue
         shared_signs = signs[candidate] & focus_signs
         shared_parts = parts[candidate] & focus_parts
         if shared_signs or shared_parts:
             found.append(LookAlike(candidate, tuple(sorted(shared_signs)),
-                                   tuple(sorted(shared_parts))))
-    found.sort(key=lambda item: (-len(item.shared_signs), -len(item.shared_parts),
-                                 item.candidate_id))
-    return found[:limit]
+                                   tuple(sorted(shared_parts)), groups.get(candidate),
+                                   looks(candidate)))
+    found.sort(key=lambda item: (-len(item.shared_signs), -len(item.similar_looks),
+                                 -len(item.shared_parts), item.candidate_id))
+    chosen, seen_groups = [], set()
+    for item in found:
+        if item.group:
+            if item.group in seen_groups:
+                continue
+            seen_groups.add(item.group)
+        chosen.append(item)
+    return chosen[:limit]
 
 
 def _known(observations: Iterable[Observation]) -> dict[str, set[ClueState]]:

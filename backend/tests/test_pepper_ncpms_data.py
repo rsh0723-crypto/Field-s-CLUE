@@ -92,3 +92,15 @@ def test_lookalikes_follow_shared_signs_and_parts(reviewed):
     assert virus["next_sign"]["id"] == "CLUE_NEW_LEAF_NARROW_FERN"
     possible = {c["label"] for c in brown["possible"]}
     assert possible == {"점무늬병", "점무늬병, 흰별무늬병", "겹무늬병"}
+
+
+def test_same_part_lookalikes_prefer_close_wording_and_count_a_group_once(reviewed):
+    with connect(reviewed.url.render_as_string(hide_password=False)) as client:
+        fid = farm(client)
+        powdery = assess(client, fid, "CLUE_LEAF_WHITE_POWDER")
+    names = [item["label"] for item in powdery["lookalikes"]]
+    groups = [item["group"] for item in powdery["lookalikes"]]
+    # Leaf diseases that look alike (white spots, leaves dropping) first; not the viruses by id.
+    assert names[0] == "세균점무늬병" and "흰" in powdery["lookalikes"][0]["similar_looks"]
+    assert not {"누른모자이크병", "모자이크병", "옆맥투명병", "위조병"} & set(names)
+    assert groups.count("바이러스병") <= 1

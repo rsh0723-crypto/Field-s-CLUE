@@ -369,10 +369,14 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         focus = judgment.get("ids") or [judgment["id"]]
     else:
         focus = [c.id for c in fitting]
+    groups = {c.id: g for c in ranking.candidates
+              if (g := group_of(crop, labels.get(c.id, c.id)))}
     similar = [{"id": item.candidate_id, "label": labels.get(item.candidate_id, item.candidate_id),
                 "shared_signs": [labels.get(x, x) for x in item.shared_signs],
-                "shared_parts": [labels.get(x, x) for x in item.shared_parts]}
-               for item in lookalikes(crop_id or "", knowledge, focus)] if focus else []
+                "shared_parts": [labels.get(x, x) for x in item.shared_parts],
+                "group": item.group, "similar_looks": list(item.similar_looks)}
+               for item in lookalikes(crop_id or "", knowledge, focus, sign_labels=labels,
+                                      groups=groups)] if focus else []
     focus_rows = [by_id[c] for c in focus if c in by_id]
     shown = focus_rows + [by_id[s["id"]] for s in similar if s["id"] in by_id]
     care = shown[:6]
