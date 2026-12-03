@@ -1,6 +1,6 @@
 # 토양 기반 비료 처방 · 가능성 검토와 설계 (2026-12-02)
 
-상태: **검토·설계와 API 확인 명령(`app.soil_probe`)까지. 앱 기능은 아직 구현하지 않았다.** 사용자 요청(2026-12-02): 토양 데이터로 비료 등을 안내하는 기능을 더해 범용 서비스로 키운다.
+상태: **1단계 구현(2026-12-03): 작물 표준 사용량 + 내 밭 토양검정 값.** 필지 비료사용처방 API는 요청 경로 확인 후 연결. 사용자 요청(2026-12-02): 토양 데이터로 비료 등을 안내하는 기능을 더해 범용 서비스로 키운다.
 원칙은 병과 같다([0003](decisions/0003-facts-judgment-explanation.md)): 수치는 공식 API 값을 그대로, 판단은 규칙, AI는 설명만. 비료량을 AI가 만들거나 고르지 않는다.
 
 ## 1. 지금 가진 데이터로는 안 된다
@@ -101,3 +101,26 @@ py -3 -m uv run --directory backend python -m app.soil_probe chemistry --url <�
 | Claude | 승인 후: 운영자 확인 명령(실제 응답 필드·고추 작물코드 확인, DB 변경 없음) → PNU 저장(마이그레이션) → 처방 조회·표시 → 시험(가짜 응답) |
 
 실제 응답(특히 고추 코드와 토양검정 없는 필지의 응답 형식)을 확인하기 전에는 화면을 만들지 않는다.
+
+
+## 8. 구현 (2026-12-03, 1단계)
+
+My Farm → 정보 → **비료 · 토양검정** 카드(`frontend/src/components/farm-fertilizer.tsx`, `backend/app/fertilizer.py`, 마이그레이션 `0021_fertilizer`).
+
+| 화면 | 근거 | 동작 |
+| --- | --- | --- |
+| 표준 사용량(토양검정 전 기준) | 작물별 비료 표준사용량 API, 작물코드 `data/knowledge/fertilizer-crops.json`(고추 노지 04001 등) | 밑거름·웃거름 질소·인산·칼리 성분량(kg/10a) 그대로. 서버가 작물코드별로 30일 보관(`fertilizer_standards`). 재배 방식 선택 |
+| 내 밭 면적 계산 | 위 값 × 면적 ÷ 1,000㎡ | 평·㎡ 입력. 곱셈만 하고 비료 제품·양은 고르지 않음 |
+| 내 밭 토양검정 | 토양검정 화학성 V2 API(`PNU_CD`) | 지번 찾기 → "내가 경작하는 밭" + 전송 동의 두 확인 → 필지번호 서버 저장(`farm_parcels`) → 조회 결과 저장(`farm_soil_tests`, 검정일·pH·유기물·유효인산·치환성 K·Ca·Mg·유효규산·EC). 적정 범위 판정 없음 |
+| 지번 지우기 | — | 필지번호와 받은 검정 결과를 함께 삭제. 다른 지번을 고르면 이전 결과도 삭제 |
+
+- 필지번호는 그 밭의 주소 검색 결과(카카오 지번)에서만 만들고, 직접 입력할 수 없다. 화면·응답에는 지번 주소만 나간다. 검색 결과 토큰은 검색한 밭에서만 쓸 수 있다.
+- 권한·한도: 공용 체험 밭·검토자는 읽기만(기존 규칙). 지번 찾기는 주소 검색 한도, 토양검정 조회는 분당 5·하루 `DEMO_SOIL_DAILY_LIMIT`(기본 50)·방문자 하루 5회.
+- 요청 방식은 기존 CORS 허용 목록(GET·POST·PATCH·DELETE) 안에서: 지번 저장은 PATCH.
+- 시험: `tests/test_fertilizer.py`(가짜 카카오·토양 응답), `frontend/tests/fertilizer.test.mjs`. 로컬 화면 확인(가짜 응답): 표준량·면적 계산·지번 확인·검정 표시.
+
+### Render 적용
+
+1. Render Environment에 `SoilEnviron_OPENAPI_KEY` 추가(로컬 `.env`와 같은 키) → 재배포
+2. Render Shell(`backend`): `uv run --no-sync alembic upgrade head` → `0021_fertilizer (head)`
+3. 내 밭에서 카드 확인: 표준량이 보이면 키·경로 정상. 지번 조회는 카카오 키(`KAKAO_REST_API_KEY`)가 있어야 한다.

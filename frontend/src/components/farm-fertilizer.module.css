@@ -1,0 +1,39 @@
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 20px; margin: 16px 0; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.head h3 { margin: 0; }
+.variant { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.variant select, .inputs select { min-height: 44px; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--surface); color: var(--ink); }
+.block { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.block h4 { margin: 4px 0 10px; font-size: 17px; }
+.tag { font-size: 13px; font-weight: 500; color: var(--soil-ink); background: var(--soil-pale); border-radius: 10px; padding: 2px 8px; margin-left: 6px; white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.table caption { text-align: left; font-size: 14px; color: var(--muted); padding-bottom: 6px; }
+.table th, .table td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.table th:first-child { text-align: left; }
+.table thead th { font-weight: 600; color: var(--muted); font-size: 14px; }
+.calc { background: var(--soil-pale); border-radius: var(--radius-sm); padding: 12px 14px; }
+.calc label { font-weight: 600; }
+.inputs { display: flex; gap: 8px; margin: 6px 0 8px; }
+.inputs input { min-width: 0; flex: 1; min-height: 44px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; }
+.sum { list-style: none; margin: 0; padding: 0; }
+.sum li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.sum b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; align-items: center; }
+.secondary { background: var(--surface); color: var(--leaf); border: 1px solid var(--leaf); }
+.confirm { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 15px; }
+.search { display: flex; gap: 8px; margin: 8px 0; }
+.search input { flex: 1; min-width: 0; min-height: 46px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; }
+.consent fieldset { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px; margin: 8px 0; }
+.radio, .check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 15px; }
+.radio input, .check input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
+.error { color: #9b2c1f; }
+@media (max-width: 640px) { .grid { grid-template-columns: minmax(0, 1fr); } .card { padding: 16px; } .search { flex-direction: column; } }
+/* Global form rules (globals.css) make inputs block and full width; these rows lay them out inline. */
+.variant { white-space: nowrap; }
+.variant select { width: auto; margin-top: 0; min-height: 44px; padding: 0 10px; }
+.inputs input { width: auto; margin-top: 0; min-height: 44px; padding: 0 10px; }
+.inputs select { flex: none; width: auto; margin-top: 0; min-height: 44px; padding: 0 10px; }
+.search input { width: auto; margin-top: 0; }
+.radio input, .check input { width: 18px; min-height: 18px; margin: 5px 0 0; padding: 0; }

@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     demo_session_minutes: int = Field(default=120, ge=5, le=240)
     demo_geocode_daily_limit: int = Field(default=100, ge=0, le=10000)
     demo_forecast_daily_limit: int = Field(default=100, ge=0, le=10000)
+    demo_soil_daily_limit: int = Field(default=50, ge=0, le=10000)
     demo_ai_daily_limit: int = Field(default=20, ge=0, le=1000)
     # Visitors enter with a nickname, get their own farms, and read the shared demo farms.
     demo_visitor_enabled: bool = True
