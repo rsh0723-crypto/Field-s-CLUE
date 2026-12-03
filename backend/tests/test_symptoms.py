@@ -84,7 +84,9 @@ def test_rule_suggestions_and_assessment_without_saving(app_url):
     assert result["candidates"][0]["label"] == "탄저병"
     assert {c["label"] for c in result["candidates"]} == {"탄저병", "역병"}
     conditions = {(c["candidate"], c["condition"]) for c in result["conditions"]}
-    assert ("탄저병", "장마기 비·바람") in conditions and ("역병", "같은 밭 이어짓기") in conditions
+    # Conditions of the suspected disease and its look-alikes only; blight shares no sign or part.
+    assert ("탄저병", "장마기 비·바람") in conditions
+    assert not any(candidate == "역병" for candidate, _ in conditions)
     texts = [step["text"] for step in result["steps"]]
     assert any("건전종자" in text for text in texts)  # official prevention passage
     assert all("약제" not in text or "등록약제" in text for text in texts)
@@ -94,14 +96,10 @@ def test_rule_suggestions_and_assessment_without_saving(app_url):
     assert judged["basis"] == ["과실에 약간 움푹 들어간 원형 반점"]
     assert "확진이 아니에요" in judged["note"]
     assert result["weather"]["official_prediction"] is False
-    pair = result["compare"]
-    first, second = pair["candidates"]
-    assert first["label"] == "탄저병" and first["parts"] == ["과실"]
-    seen = [s["label"] for s in first["signs"] if s["seen"]]
-    assert seen == ["과실에 약간 움푹 들어간 원형 반점"]
-    assert second["label"] == "역병" and "뿌리·지제부" in second["parts"]
-    assert not any(s["seen"] for s in second["signs"])
-    assert "병든 종자·부위가 남아 있음(월동 전염원)" in pair["shared_conditions"]
+    # 0006: look-alikes are diseases sharing a seen-type sign or the affected part (graph), not
+    # whichever disease sorts first. Anthracnose (fruit) and blight (root) share neither.
+    assert result["lookalikes"] == [] and result["compare"] is None
+    assert [c["label"] for c in result["possible"]] == ["탄저병"]
 
 
 def test_model_suggestions_are_limited_to_the_listed_signs(app_url):

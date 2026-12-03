@@ -38,7 +38,7 @@ from app.knowledge.models import entities, passages, relations
 from app.knowledge.official_passages import API_ENDPOINTS, search_references
 from app.knowledge.scopes import find_scope, group_of
 from app.models import Farm, Record, StatusChange
-from app.rules.candidates import Observation, next_sign
+from app.rules.candidates import Observation, lookalikes, next_sign
 from app.rules.candidates import rank_candidates as apply_rules
 
 logger = logging.getLogger(__name__)
@@ -360,32 +360,49 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
     crop = labels.get(crop_id or "", "")
     judgment = with_cause(session, judge(ranking, knowledge, usable, labels, signs, crop),
                           crop_id)
-    # A suspected group shows the care steps of each of its diseases; otherwise the top two.
-    members = judgment.get("members") or []
-    care = ([c for c in candidates if c["label"] in members] if members else candidates[:2])
+    # Focus: the suspected disease (or a group's members), else the diseases that fit every
+    # seen sign. Look-alikes come from the reviewed graph (shared signs, then the same part).
+    present = {o["clue_id"] for o in usable if o["state"] == "support"}
+    fitting = covering(knowledge, [c for c in ranking.candidates if c.has_support], present)
+    by_id = {c["id"]: c for c in candidates}
+    if judgment["status"] == "suspected":
+        focus = judgment.get("ids") or [judgment["id"]]
+    else:
+        focus = [c.id for c in fitting]
+    similar = [{"id": item.candidate_id, "label": labels.get(item.candidate_id, item.candidate_id),
+                "shared_signs": [labels.get(x, x) for x in item.shared_signs],
+                "shared_parts": [labels.get(x, x) for x in item.shared_parts]}
+               for item in lookalikes(crop_id or "", knowledge, focus)] if focus else []
+    focus_rows = [by_id[c] for c in focus if c in by_id]
+    shown = focus_rows + [by_id[s["id"]] for s in similar if s["id"] in by_id]
+    care = shown[:6]
     return {
         "judgment": judgment,
         "outcome": ranking.outcome,
         "gate_reason": ranking.gate_reason,
         "gate_text": GATE_TEXT.get(ranking.gate_reason or "", ""),
         "candidates": candidates,
+        # Diseases that fit every seen sign (what '함께 볼 가능성' lists), and symptom look-alikes.
+        "possible": [by_id[c.id] for c in fitting if c.id in by_id],
+        "lookalikes": similar,
         "question": (
             {"id": ranking.question.id, "label": labels.get(ranking.question.id, "")}
             if ranking.question else None
         ),
         # Asked only while the judgment is held between diseases; answers become observations.
+        # Also inside a suspected group (e.g. viruses), when a sign can still tell members apart.
         "next_sign": (narrowing(knowledge, crop_id, ranking, usable, answered or set(), labels)
-                      if judgment["status"] == "held" else None),
+                      if judgment["status"] == "held" or judgment.get("kind") == "group"
+                      else None),
         # Similar-weather alerts compare forecasts at the farm's own saved location only.
         "has_location": saved_grid(session, farm_id) is not None,
         "observations": [
             {**o, "label": signs[o["clue_id"]]["label"]} for o in usable
         ],
-        "conditions": linked_conditions(session, crop_id, [c["id"] for c in candidates]),
+        "conditions": linked_conditions(session, crop_id, [c["id"] for c in shown]),
         "weather": weather | {"note": "저장된 단기예보 요약이에요. 공식 발병 예측이 아니에요."},
         "steps": official_steps(session, care, crop),
-        "compare": compare(knowledge, candidates, labels,
-                           {o["clue_id"] for o in usable if o["state"] == "support"}),
+        "compare": compare(knowledge, shown, labels, present),
         "pesticide_lookup_url": PESTICIDE_LOOKUP_URL,
         "notice": NOTICE,
         "reviewed_relation_count": len(knowledge),
@@ -543,7 +560,7 @@ def with_cause(session: Session, judgment: dict, crop_id: str | None = None) -> 
 
 
 def compare(knowledge, candidates: list[dict], labels: dict, present: set[str]) -> dict | None:
-    """Side-by-side view of the first two candidates from reviewed relations only.
+    """Side-by-side view of the focus disease and its look-alikes, from reviewed relations only.
 
     For each: where it mostly appears (applies_to parts), its signs (marked when the person said
     '있음'), its risk conditions; plus the conditions both share. No new facts are written here.
@@ -551,7 +568,7 @@ def compare(knowledge, candidates: list[dict], labels: dict, present: set[str]) 
     if len(candidates) < 2:
         return None
     rows = []
-    for candidate in candidates[:2]:
+    for candidate in candidates[:4]:
         mine = [r for r in knowledge if r.candidate_id == candidate["id"]]
         rows.append({
             "label": candidate["label"],

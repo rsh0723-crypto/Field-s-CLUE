@@ -124,3 +124,12 @@ My Farm → 정보 → **비료 · 토양검정** 카드(`frontend/src/component
 1. Render Environment에 `SoilEnviron_OPENAPI_KEY` 추가(로컬 `.env`와 같은 키) → 재배포
 2. Render Shell(`backend`): `uv run --no-sync alembic upgrade head` → `0021_fertilizer (head)`
 3. 내 밭에서 카드 확인: 표준량이 보이면 키·경로 정상. 지번 조회는 카카오 키(`KAKAO_REST_API_KEY`)가 있어야 한다.
+
+## 9. 필지 비료사용처방 연결 (2026-12-03)
+
+- 경로(사용자 data.go.kr 미리보기): 벼 `FrtlzrUse/getSoilFrtlzrExamRiceInfo`, 벼 이외 `FrtlzrUse/getSoilFrtlzrExamInfo` (`PNU_Code`, `crop_Code`).
+  응답: `crop_Nm`, 밑거름·웃거름 `pre/post_Fert_N·P·K`, 밑거름 퇴비 `pre_Compost_Cattl·Pig·Chick·Mix`(kg/10a).
+- **처방 작물코드는 표준사용량 코드와 다른 표**다(같은 01001이 표준에서는 '보리(도복강-중북부)', 처방에서는 '맥주보리'). 고추 처방 코드는 아직 모른다:
+  `uv run --directory backend python -m app.soil_probe find-prescription --name 고추` (예시 필지로 코드 범위를 조회)로 찾아 `data/knowledge/fertilizer-crops.json`의 `prescription_codes`에 넣는다.
+- 동작: 토양검정 조회 때 검정 기록이 있고 처방 코드가 있으면 처방도 받아 함께 저장(`farm_soil_tests.prescription`, 마이그레이션 0022). 처방 조회가 실패해도 검정 결과는 저장.
+  화면: '내 밭 비료 처방(토양검정 기반)' 성분량 표와 퇴비 종류별 양. 코드가 없으면 '처방 작물코드 확인 중' 안내.

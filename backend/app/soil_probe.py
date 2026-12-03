@@ -32,7 +32,8 @@ BASE = "https://apis.data.go.kr/1390802/SoilEnviron/"
 # answered `discover` on the operator PC. The prescription path is still unknown.
 STANDARD = BASE + "FrtlzrStdUse/getSoilFrtlzrQyList"
 CHEMISTRY = BASE + "SoilExam/V2/getSoilExam"
-PRESCRIPTION = BASE + "FrtlzrUse/getSoilFrtlzrUse"
+PRESCRIPTION = BASE + "FrtlzrUse/getSoilFrtlzrExamInfo"  # data.go.kr preview (user, 12-03)
+SAMPLE_PNU = "5271033027106720012"  # the data.go.kr page's example parcel (has a soil test)
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -118,7 +119,8 @@ def code_ranges(text: str) -> list[int]:
 
 
 def find_standard(name: str, key: str, ranges: str = SURVEY, opener=None, pause: float = 0.1,
-                  sleep=time.sleep, url: str = STANDARD, max_calls: int = 400) -> dict:
+                  sleep=time.sleep, url: str = STANDARD, max_calls: int = 400,
+                  code_param: str = "fstd_Crop_Code", extra: dict | None = None) -> dict:
     """Crop codes that answer, and those whose crop name contains `name`.
 
     The code table is not published with the API, so codes are tried in ranges. The report also
@@ -129,7 +131,7 @@ def find_standard(name: str, key: str, ranges: str = SURVEY, opener=None, pause:
     for index, number in enumerate(numbers):
         code = f"{number:05d}"
         try:
-            result = call(url, {"fstd_Crop_Code": code}, key, opener)
+            result = call(url, {**(extra or {}), code_param: code}, key, opener)
         except ProbeError as error:
             stopped = f"{code}에서 멈춤: {error}"
             break
@@ -198,6 +200,12 @@ def main(argv=None) -> int:
     prescription.add_argument("--pnu", required=True)
     prescription.add_argument("--crop-code", required=True)
     prescription.add_argument("--url", default=PRESCRIPTION, help="벼 이외 작물 요청주소")
+    rx = commands.add_parser("find-prescription",
+                             help="작물 이름으로 비료사용처방 작물코드 찾기(예시 필지로 조회)")
+    rx.add_argument("--name", required=True)
+    rx.add_argument("--pnu", default=SAMPLE_PNU)
+    rx.add_argument("--ranges", default=SURVEY)
+    rx.add_argument("--max-calls", type=int, default=400)
     discoverer = commands.add_parser("discover", help="서비스의 실제 요청 경로 찾기")
     discoverer.add_argument("--service", choices=sorted(CANDIDATES), action="append",
                             help="기본: 세 서비스 모두")
@@ -219,6 +227,10 @@ def main(argv=None) -> int:
         elif args.command == "find-standard":
             result = find_standard(args.name, key, args.ranges, url=args.url,
                                    max_calls=args.max_calls)
+        elif args.command == "find-prescription":
+            result = find_standard(args.name, key, args.ranges, url=PRESCRIPTION,
+                                   max_calls=args.max_calls, code_param="crop_Code",
+                                   extra={"PNU_Code": args.pnu})
         elif args.command == "discover":
             result = {service: discover(service, key) for service in
                       (args.service or sorted(CANDIDATES))}

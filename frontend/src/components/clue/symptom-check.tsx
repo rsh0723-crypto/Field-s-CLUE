@@ -188,7 +188,12 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
   const judged = result.judgment.status === "suspected" ? result.judgment : null;
   // A suspected group (e.g. 바이러스병) covers its member diseases: their care steps and registry tables.
   const covered = judged?.members?.length ? judged.members : judged ? [judged.label] : [];
-  const others = result.candidates.filter((candidate) => !covered.includes(candidate.label));
+  // Judged: symptom look-alikes from the knowledge graph (shared signs, then the same part).
+  // Held: the diseases that fit every sign the person saw. Never just the first disease by id.
+  const similar = result.lookalikes ?? [];
+  const others = judged ? similar : (result.possible ?? []).map((c) => ({ ...c, shared_signs: [] as string[], shared_parts: [] as string[] }));
+  const why = (item: (typeof others)[number]) => item.shared_signs.length
+    ? `같은 단서: ${item.shared_signs.join(", ")}` : item.shared_parts.length ? `같은 부위(${item.shared_parts.join(", ")})에 생겨요` : "";
   return <>
     {judged ? <section className={styles.verdict}>
       <span className={styles.verdictChip}>규칙 판정 · 확진 아님</span>
@@ -222,9 +227,11 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
           <PesticideRegistry farmId={farmId} disease={disease} grouped defaultOpen={index === 0} />
         </div>)}
       </details>}
-      {others.length > 0 && <details><summary><b>{judged ? `${withGwa(others[0].label)} 어떻게 달라요?` : "함께 볼 가능성"}</b>
-        <span className={styles.meta}>{judged ? "관리 방법과 모습" : others.map((c) => c.label).join(", ")} ›</span></summary>
-        {others.slice(0, 2).map((candidate) => <div key={candidate.id} className={styles.otherCare}>
+      {others.length > 0 && <details><summary><b>{judged ? (others.length === 1 ? `${withGwa(others[0].label)} 어떻게 달라요?` : "비슷한 병과 어떻게 달라요?") : "함께 볼 가능성"}</b>
+        <span className={styles.meta}>{others.map((c) => c.label).join(", ")} ›</span></summary>
+        {judged && <p className={styles.meta}>증상이 겹치는 병이에요(검토된 관계의 같은 단서·같은 부위 기준).</p>}
+        {others.slice(0, 3).map((candidate) => <div key={candidate.id} className={styles.otherCare}>
+          {why(candidate) && <p className={styles.meta}><b>{candidate.label}</b> · {why(candidate)}</p>}
           {steps.some((step) => step.candidate === candidate.label) && <CareCard title={`${candidate.label}이라면 이렇게 관리해요`}
             steps={steps.filter((step) => step.candidate === candidate.label)} />}
           <FeatureCard side={result.compare?.candidates.find((side) => side.label === candidate.label)} />

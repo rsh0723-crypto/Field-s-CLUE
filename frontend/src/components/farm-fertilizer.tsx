@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useCanWrite } from "@/components/demo-access";
 import { api } from "@/lib/api";
-import { AREA_UNITS, type AreaUnit, type Fertilizer, type Lot, examDay, forArea } from "@/lib/fertilizer";
+import { AREA_UNITS, type AreaUnit, COMPOST, type Fertilizer, type Lot, examDay, forArea } from "@/lib/fertilizer";
 import styles from "./farm-fertilizer.module.css";
 
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
@@ -93,11 +93,14 @@ export function FarmFertilizer({ farmId }: { farmId: string }) {
     <div className={styles.block}>
       <h4>내 밭 토양검정</h4>
       {data.parcel ? <Parcel data={data} canWrite={canWrite} busy={busy}
-        onFetch={() => act(async () => { await api(`${base}/soil-test`, { method: "POST" }); await load(variant); })}
+        onFetch={() => act(async () => {
+          await api(`${base}/soil-test${data.variant ? `?variant=${encodeURIComponent(data.variant)}` : ""}`, { method: "POST" });
+          await load(variant);
+        })}
         onForget={() => act(async () => { await api(`${base}/parcel`, { method: "DELETE" }); await load(variant); })} />
         : canWrite ? <ChooseLot base={base} busy={busy} onSaved={() => load(variant)} act={act} />
           : <p className="hint">토양검정 값은 ‘내 밭’에서 밭 지번을 확인하고 동의한 뒤에 볼 수 있어요.</p>}
-      <p className="hint">{data.prescription.reason} 지금은 표준량과 내 밭 검정 값을 따로 보여 드려요.</p>
+      {data.prescription.reason && <p className="hint">{data.prescription.reason}</p>}
     </div>
   </section>;
 }
@@ -125,6 +128,7 @@ function Parcel({ data, canWrite, busy, onFetch, onForget }: {
             <tbody>{Object.entries(test.fields).map(([name, field]) =>
               <tr key={name}><th scope="row">{field.label}</th><td>{latest[name] || "—"}{latest[name] && field.unit ? ` ${field.unit}` : ""}</td></tr>)}</tbody>
           </table></div>
+          {test.prescription && <Prescribed rx={test.prescription} />}
           {test.exams.length > 1 && <p className="hint">이전 검정 {test.exams.length - 1}건: {test.exams.slice(1).map((exam) => examDay(exam.Exam_Day)).join(", ")}</p>}
           <p className="hint">적정 범위 판정은 하지 않아요(검증된 기준 연결 전). 단위는 토양검정에서 쓰는 표준 단위로 표시했어요. 출처: {test.source} · 조회 {time(test.fetched_at)}</p>
         </>}
@@ -173,4 +177,23 @@ function ChooseLot({ base, busy, onSaved, act }: {
         <button type="submit" disabled={busy || !picked || !mine || !agree}>동의하고 저장</button>
       </form>)}
   </>;
+}
+
+function Prescribed({ rx }: { rx: NonNullable<NonNullable<Fertilizer["soil_test"]>["prescription"]> }) {
+  return <div className={styles.rx}>
+    <h4>내 밭 비료 처방 <span className={styles.tag}>토양검정 기반</span></h4>
+    <div className={styles.scroll}><table className={styles.table}>
+      <caption>{rx.crop_name} · 10a당 성분량 · kg</caption>
+      <thead><tr><th scope="col">시기</th>{NUTRIENTS.map(([, name]) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+      <tbody>
+        <tr><th scope="row">밑거름</th>{NUTRIENTS.map(([k]) => <td key={k}>{rx.amounts[`pre_Fert_${k}`]}</td>)}</tr>
+        <tr><th scope="row">웃거름</th>{NUTRIENTS.map(([k]) => <td key={k}>{rx.amounts[`post_Fert_${k}`]}</td>)}</tr>
+      </tbody>
+    </table></div>
+    <div className={styles.scroll}><table className={styles.table}>
+      <caption>밑거름 퇴비 · 10a당 kg · 쓰는 퇴비 종류의 양을 보세요</caption>
+      <tbody>{COMPOST.map(([key, name]) => <tr key={key}><th scope="row">{name}</th><td>{rx.compost[key] || "—"}</td></tr>)}</tbody>
+    </table></div>
+    <p className="hint">처방서 값을 그대로 보여 드려요. 출처: {rx.source} · 처방 작물코드 {rx.crop_code}</p>
+  </div>;
 }

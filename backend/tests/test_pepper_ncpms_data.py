@@ -74,3 +74,21 @@ def test_reviewed_relations_judge_diseases_groups_and_narrow(reviewed):
     assert len(virus["judgment"]["members"]) == 4
     assert sunken["judgment"]["status"] == "held" and sunken["next_sign"]  # 탄저병 or 검은곰팡이병
     assert both["judgment"]["title"] == "탄저병 의심"
+
+
+def test_lookalikes_follow_shared_signs_and_parts(reviewed):
+    with connect(reviewed.url.render_as_string(hide_password=False)) as client:
+        fid = farm(client)
+        anthracnose = assess(client, fid, "CLUE_FRUIT_SUNKEN_ROUND_SPOT",
+                             "CLUE_FRUIT_CONCENTRIC_RINGS")
+        virus = assess(client, fid, "CLUE_LEAF_MOSAIC")
+        brown = assess(client, fid, "CLUE_LEAF_SMALL_BROWN_SPOTS")
+    first = anthracnose["lookalikes"][0]
+    assert first["label"] == "검은곰팡이병"
+    assert first["shared_signs"] == ["과실에 약간 움푹 들어간 원형 반점"]
+    assert all(item["label"] != "역병" for item in anthracnose["lookalikes"])
+    assert {c["label"] for c in anthracnose["compare"]["candidates"]} >= {"탄저병", "검은곰팡이병"}
+    # Inside the virus group a sign that only 모자이크병 has is still asked.
+    assert virus["next_sign"]["id"] == "CLUE_NEW_LEAF_NARROW_FERN"
+    possible = {c["label"] for c in brown["possible"]}
+    assert possible == {"점무늬병", "점무늬병, 흰별무늬병", "겹무늬병"}

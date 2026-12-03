@@ -8,7 +8,8 @@ farm's own soil test values, with their source and fetch time.
 - Soil test chemistry (토양검정 화학성 V2): by the farm's parcel number (PNU). The PNU comes only
   from the farm's own address search (never typed in), is kept on the server, shown as the lot
   address, sent only to the RDA service, and only after the person confirms the lot and agrees.
-- Parcel prescription (비료사용처방): not connected yet; its request path is unconfirmed.
+- Parcel prescription (비료사용처방, 토양검정 기반): same parcel number and the crop's prescription
+  code (its own code table, not the standard-use one; data/knowledge/fertilizer-crops.json).
 """
 
 import json
@@ -50,6 +51,8 @@ from app.routes import farm_exists
 BASE = "https://apis.data.go.kr/1390802/SoilEnviron/"
 STANDARD_URL = BASE + "FrtlzrStdUse/getSoilFrtlzrQyList"
 SOIL_TEST_URL = BASE + "SoilExam/V2/getSoilExam"
+# 2026-12-03: paths from the data.go.kr preview (user): rice and non-rice crops.
+PRESCRIPTION_URL = BASE + "FrtlzrUse/getSoilFrtlzrExamInfo"
 SOURCE = "농촌진흥청 국립농업과학원 (공공데이터포털, 공공누리 제4유형)"
 CROPS_FILE = Path(__file__).resolve().parents[1] / "data" / "knowledge" / "fertilizer-crops.json"
 STANDARD_TTL = timedelta(days=30)
@@ -67,6 +70,8 @@ EXAM_FIELDS = ("Any_Year", "Exam_Day", "Exam_Type")
 RESULT_TAGS = {"Result_Code", "result_Code", "resultCode"}
 STANDARD_FIELDS = ("pre_Fert_N", "pre_Fert_P", "pre_Fert_K",
                    "post_Fert_N", "post_Fert_P", "post_Fert_K")
+COMPOST_FIELDS = ("pre_Compost_Cattl", "pre_Compost_Pig", "pre_Compost_Chick", "pre_Compost_Mix")
+WAITING = "이 작물의 처방 작물코드를 확인 중이라 필지 처방은 아직 보여 드리지 못해요."
 NOTICE = (
     "공식 표준량과 토양검정 값을 그대로 보여 줘요. 비료 종류·제품을 고르지 않아요. "
     "내 밭에 맞는 처방서는 시군 농업기술센터에 흙을 맡기면 무료로 받을 수 있어요."
@@ -90,6 +95,8 @@ farm_soil_tests = Table(
     Column("fetched_at", DateTime(timezone=True), nullable=False),
     Column("status", String(12), nullable=False),  # found | none
     Column("exams", JSON, nullable=False),
+    # 0022: the parcel's prescription for the chosen crop code, when one was found.
+    Column("prescription", JSON),
 )
 fertilizer_standards = Table(
     "fertilizer_standards",
@@ -161,10 +168,36 @@ def standard_use(key: str, crop_code: str, opener=None) -> dict | None:
             "amounts": {name: item.get(name, "") for name in STANDARD_FIELDS}}
 
 
+def prescription(key: str, pnu: str, crop_code: str, opener=None) -> dict | None:
+    """The parcel's soil-test-based prescription for one crop, or None when it has none."""
+    if not PNU.match(pnu):
+        raise SoilApiError("필지 번호 형식이 맞지 않아요.")
+    code, items = fetch_items(PRESCRIPTION_URL, {"PNU_Code": pnu, "crop_Code": crop_code},
+                              key, opener)
+    if not items:
+        if code not in {"", "301", "03"}:
+            raise SoilApiError(f"비료사용처방 조회가 거절됐어요(결과 코드 {code}).")
+        return None
+    item = items[0]
+    return {"crop_code": crop_code, "crop_name": item.get("crop_Nm", ""),
+            "amounts": {name: item.get(name, "") for name in STANDARD_FIELDS},
+            "compost": {name: item.get(name, "") for name in COMPOST_FIELDS},
+            "unit": "kg/10a", "source": SOURCE}
+
+
+def _crops_file() -> dict:
+    return json.loads(CROPS_FILE.read_text(encoding="utf-8"))
+
+
 def crop_variants(crop: str) -> dict[str, str]:
     """Cultivation type → standard crop code for one crop (data/knowledge/fertilizer-crops.json)."""
-    data = json.loads(CROPS_FILE.read_text(encoding="utf-8"))
-    return data.get("crops", {}).get(crop, {})
+    return _crops_file().get("crops", {}).get(crop, {})
+
+
+def prescription_code(crop: str, variant: str | None) -> str | None:
+    """The prescription service's crop code for this crop and cultivation type, if confirmed."""
+    codes = _crops_file().get("prescription_codes", {}).get(crop, {})
+    return codes.get(variant or "") or None
 
 
 router = APIRouter(prefix="/farms/{farm_id}/fertilizer", tags=["fertilizer"])
@@ -215,7 +248,7 @@ def latest_test(session: Session, farm_id: str) -> dict | None:
     if row is None:
         return None
     return {"status": row["status"], "fetched_at": aware(row["fetched_at"]).isoformat(),
-            "exams": row["exams"], "source": SOURCE,
+            "exams": row["exams"], "source": SOURCE, "prescription": row["prescription"],
             "fields": {name: {"label": label, "unit": unit}
                        for name, (label, unit) in SOIL_FIELDS.items()}}
 
@@ -235,8 +268,8 @@ def fertilizer(farm_id: UUID, request: Request, variant: str | None = None):
             return {"crop": crop, "variants": list(variants), "variant": chosen,
                     "standard": standard, "parcel": parcel_view(session, str(farm_id)),
                     "soil_test": latest_test(session, str(farm_id)),
-                    "prescription": {"available": False,
-                                     "reason": "필지 비료사용처방 연결은 준비 중이에요."},
+                    "prescription": {"available": bool(prescription_code(crop, chosen)),
+                                     "reason": "" if prescription_code(crop, chosen) else WAITING},
                     "notice": NOTICE}
     except SQLAlchemyError:
         raise HTTPException(503, "비료 정보를 불러오지 못했어요.") from None
@@ -309,26 +342,36 @@ def delete_parcel(farm_id: UUID, request: Request):
 
 
 @router.post("/soil-test")
-def fetch_soil_test(farm_id: UUID, request: Request):
-    """Ask the RDA service for this farm's lot and keep the answer with its time."""
+def fetch_soil_test(farm_id: UUID, request: Request, variant: str | None = None):
+    """Ask the RDA services for this farm's lot (soil test, and prescription when the crop code is
+    known) and keep the answer with its time."""
     key = request.app.state.settings.soil_environ_api_key.get_secret_value()
     opener = getattr(request.app.state, "soil_opener", None)
     with Session(request.app.state.engine) as session:
-        farm_exists(session, farm_id)
+        crop = _crop(session, farm_id)
         pnu = session.scalar(select(farm_parcels.c.pnu)
                              .where(farm_parcels.c.farm_id == str(farm_id)))
+    variants = crop_variants(crop)
+    chosen = variant if variant in variants else next(iter(variants), None)
+    crop_code = prescription_code(crop, chosen)
     if pnu is None:
         raise HTTPException(409, "먼저 밭의 지번을 확인하고 동의해 주세요.")
     try:
         exams = soil_test(key, pnu, opener)
     except SoilApiError as error:
         raise HTTPException(502, str(error)) from None
+    prescribed = None
+    if exams and crop_code:
+        try:
+            prescribed = prescription(key, pnu, crop_code, opener)
+        except SoilApiError:
+            prescribed = None  # the soil test is still worth keeping
     now = datetime.now(UTC)
     try:
         with Session(request.app.state.engine) as session, session.begin():
             session.execute(insert(farm_soil_tests).values(
                 id=str(uuid4()), farm_id=str(farm_id), fetched_at=now,
-                status="found" if exams else "none", exams=exams))
+                status="found" if exams else "none", exams=exams, prescription=prescribed))
             return latest_test(session, str(farm_id))
     except SQLAlchemyError:
         raise HTTPException(503, "토양검정 결과를 저장하지 못했어요.") from None
