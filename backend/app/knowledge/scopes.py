@@ -18,8 +18,9 @@ from pathlib import Path
 
 CATALOG_DIR = Path(__file__).resolve().parents[2] / "data" / "official"
 CATALOG_FORMAT = "fields-clue-ncpms-catalog/1"
-# Look-alike groups reviewed by a person (0006): {crop: {group: [sickKey, ...]}}. Kept apart from
-# the fetched catalog so fetching again never drops them.
+# Look-alike groups reviewed by a person (0006): {crop: {group: {sickKey: evidence}}}, where the
+# evidence names the NCPMS passage that says why the disease belongs. Kept apart from the
+# fetched catalog so fetching again never drops them.
 GROUPS_PATH = CATALOG_DIR.parent / "knowledge" / "disease-groups.json"
 # Other names farmers use (칼라병, 개구리눈무늬병, CMV …) → NCPMS names; for recognising a
 # disease in a sentence only, never as judgment evidence.
@@ -57,12 +58,18 @@ BUILT_IN: tuple[Scope, ...] = (
 
 
 def read_groups(path: Path) -> dict[tuple[str, str], str]:
-    """(crop, sickKey) → group name."""
+    """(crop, sickKey) → group name. Each member names the NCPMS passage that puts it in the
+    group (format 2); a member without a cited passage is not read."""
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
-    return {(crop, key): group for crop, groups in data.get("groups", {}).items()
-            for group, keys in groups.items() for key in keys}
+    found = {}
+    for crop, groups in data.get("groups", {}).items():
+        for group, members in groups.items():
+            for key, evidence in members.items():
+                if isinstance(evidence, dict) and evidence.get("passage_id"):
+                    found[(crop, key)] = group
+    return found
 
 
 def read_catalog(path: Path) -> list[Scope]:
