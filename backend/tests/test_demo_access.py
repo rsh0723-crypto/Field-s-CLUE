@@ -163,6 +163,7 @@ def test_render_defaults_to_auth_and_bad_config_fails_closed(app_url, monkeypatc
     ("/location/address-search", "demo_geocode_daily_limit", 422),
     ("/checklists/refresh", "demo_forecast_daily_limit", 422),
     ("/cases/{case}/assistant/preview", "demo_ai_daily_limit", 404),
+    ("/cases/{case}/assistant/preview", "demo_ai_minute_limit", 404),  # site-wide, per minute
 ])
 def test_external_budgets_survive_new_sessions_and_restart(app_url, path, limit_name, first_status):
     config = settings(app_url, **{limit_name: 1})

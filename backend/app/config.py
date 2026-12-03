@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     demo_forecast_daily_limit: int = Field(default=100, ge=0, le=10000)
     demo_soil_daily_limit: int = Field(default=50, ge=0, le=10000)
     demo_ai_daily_limit: int = Field(default=20, ge=0, le=1000)
+    # AI calls per minute across the whole site (all users). Raise for an event where several
+    # people try the app at once; the daily limits still cap the cost.
+    demo_ai_minute_limit: int = Field(default=3, ge=1, le=60)
     # Visitors enter with a nickname, get their own farms, and read the shared demo farms.
     demo_visitor_enabled: bool = True
     # Days a symptom record must age before its weather is compared with new forecasts.
