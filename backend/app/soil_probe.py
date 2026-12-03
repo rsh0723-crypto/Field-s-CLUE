@@ -97,7 +97,11 @@ def call(url: str, params: dict[str, str], key: str, opener=None) -> dict:
     text = raw.decode("utf-8-sig", errors="replace")
     if key and (key in text or _key(key) in text):
         raise ProbeError("응답에 키가 들어 있어 출력하지 않습니다.")
-    return flatten(text)
+    found = flatten(text)
+    if not found["header"] and not found["items"]:
+        # Unfamiliar shape (2026-12-03: SoilExam answered with neither): show it to read the fields.
+        found["raw_preview"] = " ".join(text.split())[:2000]
+    return found
 
 
 # The prescription page's sample crop code is 01001 and the standard-use page's is 00001, so codes
