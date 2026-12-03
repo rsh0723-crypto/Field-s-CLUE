@@ -58,7 +58,12 @@ OFFICIAL = BACKEND / "data" / "official"
 CASES = BACKEND / "data" / "eval" / "symptom_cases.csv"
 # dev: sentences we look at while improving. holdout: written before any change and only scored,
 # so its numbers are not tuned to. Report holdout numbers.
-CASE_SETS = {"dev": CASES, "holdout": BACKEND / "data" / "eval" / "symptom_cases_holdout.csv"}
+CASE_SETS = {"dev": CASES, "holdout": BACKEND / "data" / "eval" / "symptom_cases_holdout.csv",
+             # 0006: every pepper disease (NCPMS passages and draft relations, reviewed for the run).
+             "pepper": BACKEND / "data" / "eval" / "symptom_cases_pepper.csv"}
+RELATION_FILES = {"dev": ("relations-pepper-anthracnose.csv",),
+                  "holdout": ("relations-pepper-anthracnose.csv",),
+                  "pepper": ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv")}
 REPORT = BACKEND.parent / "docs" / "evaluation"
 NOW = datetime(2026, 11, 26, tzinfo=UTC)
 
@@ -92,18 +97,23 @@ def read_cases(path: Path = CASES) -> list[Case]:
                      r["expected_judgment"], r["note"]) for r in csv.DictReader(stream)]
 
 
-def build_database(url: str) -> str:
+def build_database(url: str, case_set: str = "dev") -> str:
     """Fresh schema, official passages, reviewed relations and one synthetic farm."""
     os.environ["DATABASE_URL"] = url
     command.upgrade(Config(str(BACKEND / "alembic.ini")), "head")
     engine = database_engine(url)
-    for path in sorted(OFFICIAL.glob("*.json")):
-        load_passages(engine, read_manifest(path), now=NOW)
-    relations = OFFICIAL / "relations-pepper-anthracnose.csv"
-    load_relations(engine, relations)
-    with relations.open(encoding="utf-8") as stream:
-        ids = [row["relation_id"] for row in csv.DictReader(stream)]
-    review(engine, ids, "평가용(원문 대조 검토본)", now=NOW)
+    folders = [OFFICIAL] + ([OFFICIAL / "ncpms-pepper"] if case_set == "pepper" else [])
+    for folder in folders:
+        for path in sorted(folder.glob("*.json")):
+            if path.name.startswith("ncpms-catalog-"):
+                continue
+            load_passages(engine, read_manifest(path), now=NOW)
+    for name in RELATION_FILES[case_set]:
+        relations = OFFICIAL / name
+        load_relations(engine, relations)
+        with relations.open(encoding="utf-8") as stream:
+            ids = [row["relation_id"] for row in csv.DictReader(stream)]
+        review(engine, ids, "평가용(원문 대조 검토본)", now=NOW)
     with engine.begin() as connection:
         farm_id = connection.execute(insert(Farm).values(
             name="평가용 합성 밭", crop="고추", repeat_cropping=False).returning(Farm.id)).scalar_one()
@@ -361,7 +371,7 @@ def main(argv=None) -> int:
     cases = read_cases(CASE_SETS[args.cases])
     with tempfile.TemporaryDirectory() as tmp:
         url = f"sqlite:///{Path(tmp) / 'eval.sqlite3'}"
-        farm_id = build_database(url)
+        farm_id = build_database(url, args.cases)
         engine = database_engine(url)
         try:
             runs = {"rules": evaluate(engine, farm_id, cases, variant=args.variant)}

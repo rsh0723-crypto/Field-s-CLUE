@@ -28,7 +28,7 @@ from app.demo_registry import is_seeded, seeded
 from app.knowledge.actions import PESTICIDE_LOOKUP_URL, public_source_url
 from app.knowledge.models import entities, passages, relations, sources
 from app.knowledge.official_passages import API_ENDPOINTS, search_references
-from app.knowledge.scopes import Scope, enabled_crops, named_in, scopes_for_crop
+from app.knowledge.scopes import Scope, enabled_crops, name_parts, named_in, scopes_for_crop
 from app.models import Farm, Record
 
 Intent = Literal[
@@ -117,7 +117,7 @@ UNLOADED_ANSWER = (
 
 
 def unknown_disease(question: str, crop: str) -> str | None:
-    known = {s.topic for s in scopes_for_crop(crop)} | {
+    known = {name for s in scopes_for_crop(crop) for name in name_parts(s.topic)} | {
         s.group for s in scopes_for_crop(crop) if s.group}
     tokens = [token for word in question.split() for token in DISEASE_TOKEN.findall(word)]
     for token in tokens:

@@ -84,7 +84,7 @@ def test_farm_endpoint_shows_latest_snapshot_as_stored(app_url):
         load(engine, KEY, "고추", "탄저병", now=NOW.replace(hour=5),
              opener=Pages([item(1), item(2)]))
         body = client.get(path, params={"disease": "탄저병"}).json()
-        assert client.get(path, params={"disease": "흰가루병"}).status_code == 404
+        assert client.get(path, params={"disease": "합성없는병"}).status_code == 404
         assert client.get(path).status_code == 422
     assert body["available"] and body["total_count"] == 2 and len(body["rows"]) == 2
     assert body["fetched_at"].startswith("2026-11-23T05:00")

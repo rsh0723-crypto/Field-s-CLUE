@@ -4,7 +4,24 @@
 검토는 "관계가 인용한 공식 원문 문단이 정말 그렇게 말하는가"를 대조하는 운영자 검토다. 전문가 감수가 아니므로
 검토자 표시는 실명 대신 `운영자(원문 대조)`를 권한다(화면에 그대로 보인다).
 
-## 초안
+## 고추 병 전체 초안 (2026-12-03, 0006)
+
+[`backend/data/official/relations-pepper-ncpms.csv`](../backend/data/official/relations-pepper-ncpms.csv) — 199개, NCPMS 고추 병 22개(탄저병·역병은 아래 기존 표).
+모두 `ncpms-pepper/` 원문 문단을 인용하는 Claude 초안이며 검토 전이다. 열 `note`에 인용 문단 앞부분을 적어 두었다.
+
+| 관계 | 개수 | 읽는 법 |
+| --- | --- | --- |
+| applies_to | 46 | 고추·부위(잎·과실·줄기·뿌리·지제부·어린 모) |
+| has_clue | 53 | 눈에 보이는 단서. 여러 병이 같은 단서를 가지면 같은 ID(예: 잎 모자이크, 잎 갈색 작은 점무늬, 과실 움푹한 원형 반점) |
+| risk_condition | 44 | 원문이 말하는 발생 조건(수치 기준 아님) |
+| treated_by | 56 | 일반 관리. 등록약제 살포 문단은 관계로 만들지 않고 등록 정보로 안내. `ACT_APHID_CONTROL`(진딧물 방제)은 살충제 관련이라 검토 후 pesticide로 분류 |
+
+- 같은 단서 ID를 여러 병이 쓰므로, 검토 후 '움푹한 원형 반점'만으로는 탄저병·검은곰팡이병 사이에서 보류하고 구분 단서(겹무늬, 검은 곰팡이)를 묻는다.
+- 바이러스 묶음(`backend/data/knowledge/disease-groups.json`)도 함께 본다: 누른모자이크병·모자이크병·옆맥투명병·위조병·원형반점병·TSWV.
+  누른모자이크병·옆맥투명병·위조병은 원문 증상 문장이 같다(BBWV). TSWV는 NCPMS에 설명이 없고, 원형반점병 항목에 TSWV 설명이 있다.
+- 병 단위로 읽고 검토한다(`show --status draft --topic 흰가루병` → `review --topic 흰가루병`). 판정에 쓰이는 has_clue·applies_to를 먼저 본다.
+
+## 초안 (탄저병·역병, 2026-11-23)
 
 [`backend/data/official/relations-pepper-anthracnose.csv`](../backend/data/official/relations-pepper-anthracnose.csv) — 30개(탄저병 13·역병 17), 모두 공식 원문 문단 ID를 인용한다.
 

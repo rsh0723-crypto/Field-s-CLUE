@@ -60,7 +60,7 @@ def test_fetch_builds_a_scoped_manifest():
 @pytest.mark.parametrize("crop, topic, key, body", [
     ("고추", "역병", "D00000999", {"service": {**DETAIL["service"], "sickNameKor": "탄저병"}}),
     ("고추", "역병", "bad", DETAIL),
-    ("고추", "흰가루병", "D00000999", DETAIL),
+    ("고추", "합성없는병", "D00000999", DETAIL),
 ])
 def test_fetch_refuses_mismatches(crop, topic, key, body):
     with pytest.raises(LoadError):
@@ -96,7 +96,7 @@ def _detail(name, key):
 LISTING = [
     {"cropName": "고추", "sickNameKor": "탄저병", "sickKey": "D00000001"},
     {"cropName": "고추냉이", "sickNameKor": "탄저병", "sickKey": "D00000002"},
-    {"cropName": "고추", "sickNameKor": "흰가루병", "sickKey": "D00000003"},
+    {"cropName": "고추", "sickNameKor": "합성없는병", "sickKey": "D00000003"},
     {"cropName": "고추", "sickNameKor": "역병", "sickKey": "D00000004"},
 ]
 
@@ -114,7 +114,7 @@ def test_crop_fetch_writes_catalog_and_files_without_overwrite(tmp_path):
     from app.knowledge.official_passages import Manifest, fetch_ncpms_crop, read_manifest
 
     details = {"D00000001": _detail("탄저병", "D00000001"),
-               "D00000003": _detail("흰가루병", "D00000003"),
+               "D00000003": _detail("합성없는병", "D00000003"),
                "D00000004": _detail("탄저병", "D00000004")}  # wrong disease name: refused
     kept = tmp_path / "ncpms-pepper-D00000001.json"
     kept.write_text("이전 파일", encoding="utf-8")
@@ -128,7 +128,7 @@ def test_crop_fetch_writes_catalog_and_files_without_overwrite(tmp_path):
     saved = Manifest.model_validate_json(path.read_text(encoding="utf-8"))
     with pytest.raises(LoadError):  # loading still needs the disease in scopes.py
         read_manifest(path)
-    assert saved.source.topic == "흰가루병" and saved.source.crop == "고추"
+    assert saved.source.topic == "합성없는병" and saved.source.crop == "고추"
     assert all("옮기지 않는" not in p.text for p in saved.passages)
     item = next(i for i in result["diseases"] if i["sickKey"] == "D00000003")
     assert "chemicalPrvnbeMth" in item["detail_fields"]

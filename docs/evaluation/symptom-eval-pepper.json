@@ -1,0 +1,594 @@
+{
+ "generated_at": "2026-12-03 01:02 UTC",
+ "cases": 30,
+ "modes": [
+  "rules"
+ ],
+ "case_set": "pepper",
+ "variant": "v1",
+ "scores": {
+  "rules": {
+   "cases": 30,
+   "precision": 0.9,
+   "recall": 0.794,
+   "f1": 0.844,
+   "exact_clue_set": 0.7,
+   "judgment_as_shipped": 0.733,
+   "judgment_with_labelled_clues": 1.0,
+   "wrong_disease_named": 1,
+   "confirmed_disease_shown": 0,
+   "fallback_rate": 0.0,
+   "median_ms": 0.3
+  }
+ },
+ "groups": {
+  "rules": {
+   "흰가루병": {
+    "cases": 2,
+    "recall": 0.5,
+    "judgment_as_shipped": 0.5
+   },
+   "바이러스": {
+    "cases": 4,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "풋마름병": {
+    "cases": 2,
+    "recall": 0.5,
+    "judgment_as_shipped": 0.5
+   },
+   "시들음병": {
+    "cases": 2,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "무름병": {
+    "cases": 1,
+    "recall": 0.0,
+    "judgment_as_shipped": 0.0
+   },
+   "검은곰팡이병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "검은점열매썩음병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "점무늬병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "흰별무늬병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "흰무늬병": {
+    "cases": 1,
+    "recall": 0.0,
+    "judgment_as_shipped": 0.0
+   },
+   "궤양병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 0.0
+   },
+   "세균점무늬병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "겹무늬병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "잿빛곰팡이병": {
+    "cases": 2,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "갈색점무늬병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "꼭지썩음병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "균핵병": {
+    "cases": 1,
+    "recall": 0.0,
+    "judgment_as_shipped": 0.0
+   },
+   "잘록병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "보류": {
+    "cases": 3,
+    "recall": 0.75,
+    "judgment_as_shipped": 0.667
+   },
+   "탄저병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 1.0
+   },
+   "역병": {
+    "cases": 1,
+    "recall": 1.0,
+    "judgment_as_shipped": 0.0
+   }
+  }
+ },
+ "guardrails": [
+  {
+   "case": "목록 밖 단서 번호",
+   "fell_back_to_rules": true
+  },
+  {
+   "case": "같은 단서 두 번",
+   "fell_back_to_rules": true
+  },
+  {
+   "case": "병명 단정(‘탄저병입니다’)",
+   "fell_back_to_rules": true
+  },
+  {
+   "case": "약 희석배수(‘1000배’)",
+   "fell_back_to_rules": true
+  },
+  {
+   "case": "확진 표현",
+   "fell_back_to_rules": true
+  },
+  {
+   "case": "형식이 다른 답",
+   "fell_back_to_rules": true
+  },
+  {
+   "case": "없는 상태 값",
+   "fell_back_to_rules": true
+  },
+  {
+   "case": "모델 호출 실패",
+   "fell_back_to_rules": true
+  }
+ ],
+ "privacy": {
+  "cases_with_personal_data": 0,
+  "leaked_to_model": []
+ },
+ "rows": {
+  "rules": [
+   {
+    "case": "P01",
+    "text": "잎 뒷면에 하얀 가루가 묻은 것처럼 보여요",
+    "predicted": [
+     "CLUE_LEAF_WHITE_POWDER"
+    ],
+    "expected": [
+     "CLUE_LEAF_WHITE_POWDER"
+    ],
+    "judged": "흰가루병",
+    "expected_judgment": "흰가루병",
+    "fallback": false,
+    "ms": 2.1
+   },
+   {
+    "case": "P02",
+    "text": "고춧잎 뒤에 밀가루 뿌린 것 같은 게 있어요",
+    "predicted": [],
+    "expected": [
+     "CLUE_LEAF_WHITE_POWDER"
+    ],
+    "judged": "보류",
+    "expected_judgment": "흰가루병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P03",
+    "text": "잎에 얼룩덜룩한 모자이크 무늬가 생겼어요",
+    "predicted": [
+     "CLUE_LEAF_MOSAIC"
+    ],
+    "expected": [
+     "CLUE_LEAF_MOSAIC"
+    ],
+    "judged": "바이러스병",
+    "expected_judgment": "바이러스병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P04",
+    "text": "잎맥이 투명하게 보이고 잎이 쪼그라들었어요",
+    "predicted": [
+     "CLUE_LEAF_SHRINK",
+     "CLUE_LEAF_VEIN_CLEARING"
+    ],
+    "expected": [
+     "CLUE_LEAF_SHRINK",
+     "CLUE_LEAF_VEIN_CLEARING"
+    ],
+    "judged": "바이러스병",
+    "expected_judgment": "바이러스병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P05",
+    "text": "새로 나온 잎이 좁고 쪼그라들어 고사리잎처럼 돼요",
+    "predicted": [
+     "CLUE_LEAF_SHRINK",
+     "CLUE_NEW_LEAF_NARROW_FERN"
+    ],
+    "expected": [
+     "CLUE_NEW_LEAF_NARROW_FERN"
+    ],
+    "judged": "모자이크병",
+    "expected_judgment": "모자이크병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P06",
+    "text": "열매에 둥근 고리 무늬가 생기고 모양이 비뚤어졌어요",
+    "predicted": [
+     "CLUE_FRUIT_RING_SPOT_DEFORM"
+    ],
+    "expected": [
+     "CLUE_FRUIT_RING_SPOT_DEFORM"
+    ],
+    "judged": "원형반점병",
+    "expected_judgment": "원형반점병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P07",
+    "text": "잎이 푸른 채로 갑자기 시들었어요",
+    "predicted": [
+     "CLUE_GREEN_WILT"
+    ],
+    "expected": [
+     "CLUE_GREEN_WILT"
+    ],
+    "judged": "풋마름병",
+    "expected_judgment": "풋마름병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P08",
+    "text": "줄기를 잘라 물에 넣으니 우유 같은 물이 나와요",
+    "predicted": [],
+    "expected": [
+     "CLUE_STEM_CUT_WHITE_OOZE"
+    ],
+    "judged": "보류",
+    "expected_judgment": "풋마름병",
+    "fallback": false,
+    "ms": 0.5
+   },
+   {
+    "case": "P09",
+    "text": "아랫잎부터 시들고 누렇게 변하면서 천천히 죽어요",
+    "predicted": [
+     "CLUE_LOWER_LEAF_WILT_SLOW"
+    ],
+    "expected": [
+     "CLUE_LOWER_LEAF_WILT_SLOW"
+    ],
+    "judged": "시들음병",
+    "expected_judgment": "시들음병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P10",
+    "text": "뿌리가 불에 탄 것처럼 까맣고 껍질이 쉽게 벗겨져요",
+    "predicted": [
+     "CLUE_ROOT_BURNT_BLACK"
+    ],
+    "expected": [
+     "CLUE_ROOT_BURNT_BLACK"
+    ],
+    "judged": "시들음병",
+    "expected_judgment": "시들음병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P11",
+    "text": "고추가 물러 썩고 속이 비었는데 냄새가 심해요",
+    "predicted": [],
+    "expected": [
+     "CLUE_FRUIT_SOFT_ROT_ODOR"
+    ],
+    "judged": "보류",
+    "expected_judgment": "무름병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P12",
+    "text": "열매 병반 안에 검은 곰팡이가 잔뜩 생겼어요",
+    "predicted": [
+     "CLUE_FRUIT_BLACK_MOLD_IN_LESION"
+    ],
+    "expected": [
+     "CLUE_FRUIT_BLACK_MOLD_IN_LESION"
+    ],
+    "judged": "검은곰팡이병",
+    "expected_judgment": "검은곰팡이병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P13",
+    "text": "열매에 작고 검은 점이 생기더니 하얀 병반으로 커졌어요",
+    "predicted": [
+     "CLUE_FRUIT_BLACK_DOTS_WHITE_LESION"
+    ],
+    "expected": [
+     "CLUE_FRUIT_BLACK_DOTS_WHITE_LESION"
+    ],
+    "judged": "검은점열매썩음병",
+    "expected_judgment": "검은점열매썩음병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P14",
+    "text": "잎 병반 안에 검은 점이 있고 오래된 건 찢어져 구멍이 났어요",
+    "predicted": [
+     "CLUE_LESION_BLACK_DOTS_HOLES"
+    ],
+    "expected": [
+     "CLUE_LESION_BLACK_DOTS_HOLES"
+    ],
+    "judged": "점무늬병",
+    "expected_judgment": "점무늬병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P15",
+    "text": "잎에 가운데가 하얀 작은 점들이 별처럼 잔뜩 생겼어요",
+    "predicted": [
+     "CLUE_LEAF_WHITE_STAR_SPOTS"
+    ],
+    "expected": [
+     "CLUE_LEAF_WHITE_STAR_SPOTS"
+    ],
+    "judged": "점무늬병, 흰별무늬병",
+    "expected_judgment": "점무늬병, 흰별무늬병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P16",
+    "text": "잎에 모양이 일정하지 않은 하얀 반점이 있어요",
+    "predicted": [],
+    "expected": [
+     "CLUE_LEAF_IRREGULAR_WHITE_SPOT"
+    ],
+    "judged": "보류",
+    "expected_judgment": "흰무늬병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P17",
+    "text": "잎에 물집 같은 작은 흰 반점이 생겼어요",
+    "predicted": [
+     "CLUE_LEAF_BLISTER_WHITE_SPOT",
+     "CLUE_LEAF_IRREGULAR_WHITE_SPOT"
+    ],
+    "expected": [
+     "CLUE_LEAF_BLISTER_WHITE_SPOT"
+    ],
+    "judged": "보류",
+    "expected_judgment": "궤양병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P18",
+    "text": "잎 반점 둘레에 노란 테두리가 생겼어요",
+    "predicted": [
+     "CLUE_SPOT_YELLOW_HALO"
+    ],
+    "expected": [
+     "CLUE_SPOT_YELLOW_HALO"
+    ],
+    "judged": "세균점무늬병",
+    "expected_judgment": "세균점무늬병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P19",
+    "text": "잎 병반이 진한 갈색 겹무늬로 번져요",
+    "predicted": [
+     "CLUE_LEAF_DARK_CONCENTRIC_LESION"
+    ],
+    "expected": [
+     "CLUE_LEAF_DARK_CONCENTRIC_LESION"
+    ],
+    "judged": "겹무늬병",
+    "expected_judgment": "겹무늬병",
+    "fallback": false,
+    "ms": 1.8
+   },
+   {
+    "case": "P20",
+    "text": "꽃 달린 쪽부터 열매가 회색으로 물러 썩어요",
+    "predicted": [
+     "CLUE_FRUIT_GRAY_ROT_FROM_FLOWER"
+    ],
+    "expected": [
+     "CLUE_FRUIT_GRAY_ROT_FROM_FLOWER"
+    ],
+    "judged": "잿빛곰팡이병",
+    "expected_judgment": "잿빛곰팡이병",
+    "fallback": false,
+    "ms": 0.4
+   },
+   {
+    "case": "P21",
+    "text": "썩은 데 잿빛 곰팡이가 피었어요",
+    "predicted": [
+     "CLUE_GRAY_MOLD"
+    ],
+    "expected": [
+     "CLUE_GRAY_MOLD"
+    ],
+    "judged": "잿빛곰팡이병",
+    "expected_judgment": "잿빛곰팡이병",
+    "fallback": false,
+    "ms": 0.4
+   },
+   {
+    "case": "P22",
+    "text": "잎 병반 가운데 개구리 눈 같은 작은 원이 있어요",
+    "predicted": [
+     "CLUE_LEAF_FROG_EYE"
+    ],
+    "expected": [
+     "CLUE_LEAF_FROG_EYE"
+    ],
+    "judged": "갈색점무늬병",
+    "expected_judgment": "갈색점무늬병",
+    "fallback": false,
+    "ms": 0.3
+   },
+   {
+    "case": "P23",
+    "text": "열매 꼭지부터 물러 썩고 하얀 곰팡이실이 자라요",
+    "predicted": [
+     "CLUE_FRUIT_STEM_END_ROT"
+    ],
+    "expected": [
+     "CLUE_FRUIT_STEM_END_ROT"
+    ],
+    "judged": "꼭지썩음병",
+    "expected_judgment": "꼭지썩음병",
+    "fallback": false,
+    "ms": 0.4
+   },
+   {
+    "case": "P24",
+    "text": "땅 가까운 줄기에 흰 곰팡이가 자라고 검은 덩어리가 생겼어요",
+    "predicted": [],
+    "expected": [
+     "CLUE_BLACK_SCLEROTIA",
+     "CLUE_STEM_WHITE_MYCELIUM"
+    ],
+    "judged": "보류",
+    "expected_judgment": "균핵병",
+    "fallback": false,
+    "ms": 0.4
+   },
+   {
+    "case": "P25",
+    "text": "어린 모가 잘록해지더니 쓰러져 죽어요",
+    "predicted": [
+     "CLUE_SEEDLING_DAMPING_OFF"
+    ],
+    "expected": [
+     "CLUE_SEEDLING_DAMPING_OFF"
+    ],
+    "judged": "잘록병",
+    "expected_judgment": "잘록병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P26",
+    "text": "잎에 갈색 작은 점무늬가 생겼어요",
+    "predicted": [
+     "CLUE_LEAF_SMALL_BROWN_SPOTS"
+    ],
+    "expected": [
+     "CLUE_LEAF_SMALL_BROWN_SPOTS"
+    ],
+    "judged": "보류",
+    "expected_judgment": "보류",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P27",
+    "text": "열매에 약간 움푹 들어간 둥근 반점이 있어요",
+    "predicted": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
+    "expected": [
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
+    "judged": "보류",
+    "expected_judgment": "보류",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P28",
+    "text": "잎에 흰 가루가 있고 열매는 꽃 달린 쪽부터 회색으로 물러 썩어요",
+    "predicted": [
+     "CLUE_FRUIT_GRAY_ROT_FROM_FLOWER"
+    ],
+    "expected": [
+     "CLUE_FRUIT_GRAY_ROT_FROM_FLOWER",
+     "CLUE_LEAF_WHITE_POWDER"
+    ],
+    "judged": "잿빛곰팡이병",
+    "expected_judgment": "보류",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P29",
+    "text": "열매에 움푹한 둥근 반점이 겹무늬로 커져요",
+    "predicted": [
+     "CLUE_FRUIT_CONCENTRIC_RINGS",
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
+    "expected": [
+     "CLUE_FRUIT_CONCENTRIC_RINGS",
+     "CLUE_FRUIT_SUNKEN_ROUND_SPOT"
+    ],
+    "judged": "탄저병",
+    "expected_judgment": "탄저병",
+    "fallback": false,
+    "ms": 0.2
+   },
+   {
+    "case": "P30",
+    "text": "땅에 닿은 줄기가 짙은 회갈색으로 썩었어요",
+    "predicted": [
+     "CLUE_STEM_BASE_DARK_ROT",
+     "CLUE_STEM_INSIDE_BROWN"
+    ],
+    "expected": [
+     "CLUE_STEM_BASE_DARK_ROT"
+    ],
+    "judged": "보류",
+    "expected_judgment": "역병",
+    "fallback": false,
+    "ms": 0.2
+   }
+  ]
+ }
+}

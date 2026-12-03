@@ -71,10 +71,20 @@ def other_crop(text: str) -> str | None:
     return found.group(1) if found else None
 
 
+# Written when only anthracnose and blight were reviewed (2026-11-26). Since 0006 other diseases
+# share the everyday words, so a pattern stays quiet when the text names another disease's sign:
+# white mold with black lumps (균핵병) or at the fruit stem end (꼭지썩음병) is not blight's
+# white spore mass (evaluation P23·P24, 2026-12-03).
+NOT_EVERYDAY: dict[str, str] = {
+    "CLUE_WHITE_SPORE_MASS": r"검은\s?(덩어리|알갱이)|균핵|꼭지|곰팡이\s?실",
+}
+
+
 def everyday_suggest(text: str, sign_ids: set[str]) -> list[str]:
     return [
         sign for sign, patterns in EVERYDAY.items()
         if sign in sign_ids and any(all(re.search(p, text) for p in groups) for groups in patterns)
+        and not (sign in NOT_EVERYDAY and re.search(NOT_EVERYDAY[sign], text))
     ]
 
 

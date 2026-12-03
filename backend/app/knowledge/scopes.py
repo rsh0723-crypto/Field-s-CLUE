@@ -11,12 +11,16 @@ passages are loaded, and judged only once a person has reviewed its relations.
 """
 
 import json
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
 CATALOG_DIR = Path(__file__).resolve().parents[2] / "data" / "official"
 CATALOG_FORMAT = "fields-clue-ncpms-catalog/1"
+# Look-alike groups reviewed by a person (0006): {crop: {group: [sickKey, ...]}}. Kept apart from
+# the fetched catalog so fetching again never drops them.
+GROUPS_PATH = CATALOG_DIR.parent / "knowledge" / "disease-groups.json"
 CROP_CODES = {"고추": "pepper"}
 
 
@@ -47,6 +51,15 @@ BUILT_IN: tuple[Scope, ...] = (
     Scope("고추", "pepper", "역병", "phytophthora-blight", "D00000198", True,
           candidate="CAND_PEPPER_PHYTOPHTHORA"),
 )
+
+
+def read_groups(path: Path) -> dict[tuple[str, str], str]:
+    """(crop, sickKey) → group name."""
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {(crop, key): group for crop, groups in data.get("groups", {}).items()
+            for group, keys in groups.items() for key in keys}
 
 
 def read_catalog(path: Path) -> list[Scope]:
@@ -83,11 +96,21 @@ def _merge(built_in: tuple[Scope, ...], catalog: list[Scope]) -> tuple[Scope, ..
 
 
 @cache
-def all_scopes(catalog_dir: Path = CATALOG_DIR) -> tuple[Scope, ...]:
+def all_scopes(catalog_dir: Path = CATALOG_DIR,
+               groups_path: Path = GROUPS_PATH) -> tuple[Scope, ...]:
+    """Built-in scopes, then every catalog under the folder (fetched into subfolders too)."""
+    groups = read_groups(groups_path)
     catalog = []
-    for path in sorted(catalog_dir.glob("ncpms-catalog-*.json")):
-        catalog += read_catalog(path)
-    return _merge(BUILT_IN, catalog)
+    for path in sorted(catalog_dir.rglob("ncpms-catalog-*.json")):
+        for scope in read_catalog(path):
+            group = groups.get((scope.crop, scope.ncpms_sick_key or ""), scope.group)
+            catalog.append(Scope(scope.crop, scope.crop_code, scope.topic, scope.topic_code,
+                                 scope.ncpms_sick_key, scope.enabled, group, scope.candidate))
+    built_in = tuple(
+        Scope(s.crop, s.crop_code, s.topic, s.topic_code, s.ncpms_sick_key, s.enabled,
+              groups.get((s.crop, s.ncpms_sick_key or ""), s.group), s.candidate)
+        for s in BUILT_IN)
+    return _merge(built_in, catalog)
 
 
 def enabled_scopes() -> tuple[Scope, ...]:
@@ -107,13 +130,22 @@ def disease_names(crop: str | None) -> tuple[str, ...]:
     return tuple(sorted({s.topic for s in scopes_for_crop(crop)}, key=lambda n: (-len(n), n)))
 
 
+def name_parts(topic: str) -> list[str]:
+    """Names a person may type for one NCPMS disease name: '점무늬병, 흰별무늬병' gives both,
+    '토마토반점위조바이러스(TSWV)' gives the Korean name and TSWV."""
+    parts = [topic] + [part.strip() for part in re.split(r"[,()]", topic) if part.strip()]
+    return list(dict.fromkeys(parts))
+
+
 def named_in(text: str, crop: str | None) -> tuple[Scope, ...]:
-    """Scopes whose disease name appears in the text (full name, or without the final 병)."""
+    """Scopes whose disease name appears in the text (a name part, or it without the final 병)."""
     found = []
     for scope in scopes_for_crop(crop):
-        stem = scope.topic[:-1] if scope.topic.endswith("병") and len(scope.topic) > 2 else ""
-        if scope.topic in text or (len(stem) >= 2 and stem in text):
-            found.append(scope)
+        for name in name_parts(scope.topic):
+            stem = name[:-1] if name.endswith("병") and len(name) > 2 else ""
+            if name in text or (len(stem) >= 2 and stem in text):
+                found.append(scope)
+                break
     return tuple(found)
 
 
