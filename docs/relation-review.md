@@ -20,6 +20,8 @@
 - 바이러스 묶음(`backend/data/knowledge/disease-groups.json`)도 함께 본다: 누른모자이크병·모자이크병·옆맥투명병·위조병·원형반점병·TSWV.
   누른모자이크병·옆맥투명병·위조병은 원문 증상 문장이 같다(BBWV). TSWV는 NCPMS에 설명이 없고, 원형반점병 항목에 TSWV 설명이 있다.
 - 병 단위로 읽고 검토한다(`show --status draft --topic 흰가루병` → `review --topic 흰가루병`). 판정에 쓰이는 has_clue·applies_to를 먼저 본다.
+- 조치 분류 일괄(검토 뒤, 몇 번이든 다시 실행 가능): `uv run --no-sync python -m app.knowledge.classify_action --reviewed-in data/official/relations-pepper-ncpms.csv --pesticide ACT_APHID_CONTROL`.
+  검토된 조치만 분류하고(진딧물 방제는 등록 살충제 안내라 pesticide, 나머지 general), 아직 검토 안 된 조치는 `not_reviewed`로 알려 준다.
 
 ## 초안 (탄저병·역병, 2026-11-23)
 

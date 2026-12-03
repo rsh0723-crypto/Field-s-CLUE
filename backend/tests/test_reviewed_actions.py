@@ -141,3 +141,37 @@ def test_operator_cli_persists_classification(engine, monkeypatch):
     assert classifier.main() == 0
     with engine.connect() as connection:
         assert get_reviewed_actions(connection, CANDIDATE).actions[0].action_id == GENERAL
+
+
+def test_bulk_classification_covers_reviewed_actions_only(app_url, tmp_path):
+    import csv as csv_module
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from app.database import database_engine
+    from app.knowledge.classify_action import classify_reviewed
+    from app.knowledge.models import action_display_policies
+    from app.knowledge.official_passages import load as load_passages
+    from app.knowledge.official_passages import load_dir, read_manifest
+    from app.knowledge.relation_drafts import load as load_relations
+    from app.knowledge.relation_drafts import review
+
+    official = Path(__file__).resolve().parents[1] / "data" / "official"
+    engine = database_engine(app_url)
+    for path in sorted(official.glob("*.json")):
+        load_passages(engine, read_manifest(path))
+    load_dir(engine, official / "ncpms-pepper")
+    relation_csv = official / "relations-pepper-ncpms.csv"
+    load_relations(engine, relation_csv)
+    with relation_csv.open(encoding="utf-8") as stream:
+        powdery = [r["relation_id"] for r in csv_module.DictReader(stream)
+                   if r["relation_id"].startswith(("R_PMD_", "R_BBW1_"))]
+    review(engine, powdery, "운영자(원문 대조)")
+    with engine.begin() as connection:
+        done = classify_reviewed(connection, relation_csv, {"ACT_APHID_CONTROL"})
+        kinds = dict(connection.execute(select(action_display_policies.c.action_id,
+                                               action_display_policies.c.kind)).all())
+    assert "ACT_AVOID_EXCESS_NITROGEN" in done["general"]
+    assert done["pesticide"] == ["ACT_APHID_CONTROL"] and kinds["ACT_APHID_CONTROL"] == "pesticide"
+    assert "ACT_LIME_PH" in done["not_reviewed"] and "ACT_LIME_PH" not in kinds
