@@ -20,6 +20,7 @@ from app.demo_access import router as auth_router
 from app.demo_fixture_routes import router as demo_fixture_router
 from app.farm_layout import router as layout_router
 from app.farm_location import router as location_router
+from app.fertilizer import router as fertilizer_router
 from app.geocoding import AddressSearch
 from app.knowledge.routes import router as knowledge_router
 from app.pesticide_registry import router as pesticide_router
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(symptom_router)
     app.include_router(pattern_router)
     app.include_router(pattern_jobs_router)
+    app.include_router(fertilizer_router)
     app.add_middleware(DemoAccessMiddleware, service=app.state.demo_access)
     app.add_middleware(JsonCharsetMiddleware)
     app.add_middleware(

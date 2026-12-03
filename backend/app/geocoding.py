@@ -32,6 +32,26 @@ class AddressMatch:
     longitude: float = field(repr=False)
     nx: int
     ny: int
+    # Parcel number (PNU) and lot address from the 지번 part of the result; server-only, used
+    # for the soil test lookup the person agrees to (docs/soil-fertilizer.md).
+    pnu: str | None = field(default=None, repr=False)
+    jibun: str | None = field(default=None, repr=False)
+
+
+def parcel_of(document: dict) -> tuple[str | None, str | None]:
+    """PNU from Kakao's 지번 address: 법정동코드 10 + 산 여부 1 (1 일반, 2 산) + 본번 4 + 부번 4."""
+    lot = document.get("address")
+    if not isinstance(lot, dict):
+        return None, None
+    code, main = str(lot.get("b_code") or ""), str(lot.get("main_address_no") or "")
+    sub = str(lot.get("sub_address_no") or "0")
+    if not (len(code) == 10 and code.isdigit() and main.isdigit() and sub.isdigit()
+            and 0 < int(main) < 10000 and int(sub) < 10000):
+        return None, None
+    mountain = "2" if lot.get("mountain_yn") == "Y" else "1"
+    label = lot.get("address_name")
+    jibun = label if isinstance(label, str) and 1 <= len(label) <= 200 else None
+    return f"{code}{mountain}{int(main):04d}{int(sub):04d}", jibun
 
 
 def lookup_address(query, key):
@@ -76,7 +96,8 @@ def lookup_address(query, key):
             if signature in seen:
                 continue
             seen.add(signature)
-            matches.append(AddressMatch(label, kind, latitude, longitude, nx, ny))
+            pnu, jibun = parcel_of(document)
+            matches.append(AddressMatch(label, kind, latitude, longitude, nx, ny, pnu, jibun))
         return matches
     except (UnicodeError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         raise AddressError(
@@ -131,6 +152,8 @@ class AddressSearch:
                         "address_type": match.kind,
                         "grid_nx": match.nx,
                         "grid_ny": match.ny,
+                        # The lot address only (never the PNU); fertilizer search shows it.
+                        "jibun": match.jibun if match.pnu else None,
                     })
             return results
         finally:

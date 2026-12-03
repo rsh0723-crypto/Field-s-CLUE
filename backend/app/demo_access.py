@@ -320,6 +320,15 @@ class DemoAccess:
         if path.endswith("/location/address-search"):
             limits += [("geocode_minute", 60, 10),
                        ("geocode_day", 86400, self.settings.demo_geocode_daily_limit)]
+        elif path.endswith("/fertilizer/parcel-search"):
+            limits += [("geocode_minute", 60, 10),
+                       ("geocode_day", 86400, self.settings.demo_geocode_daily_limit)]
+        elif path.endswith("/fertilizer/soil-test"):
+            # Official soil service calls: per farm owner and overall (docs/soil-fertilizer.md).
+            limits += [("soil_minute", 60, 5),
+                       ("soil_day", 86400, self.settings.demo_soil_daily_limit)]
+            if role == "visitor":
+                limits += [(f"vsoil:{visitor}", 86400, 5)]
         elif path.endswith("/checklists/refresh") or path.endswith("/alerts/pattern-check"):
             limits += [("forecast_minute", 60, 5),
                        ("forecast_day", 86400, self.settings.demo_forecast_daily_limit)]
