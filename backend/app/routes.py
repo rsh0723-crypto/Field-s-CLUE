@@ -2,13 +2,15 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import and_, insert, or_, select, update
+from sqlalchemy import and_, delete, insert, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.demo_access import FIXED_DEMO_FARM_ID, fixed_demo_present, visitor_farms
-from app.models import Farm, Record, StatusChange
+from app.models import Farm, Record, StatusChange, farm_cultivations
 from app.schemas import (
     ChangeOutput,
+    CultivationInput,
     FarmInput,
     FarmOutput,
     RecordInput,
@@ -37,12 +39,13 @@ def demo_session(request: Request) -> dict | None:
     return getattr(request.state, "demo_session", None)
 
 
-def farm_view(farm: Farm, owner: str | None, account: dict | None) -> FarmOutput:
+def farm_view(farm: Farm, owner: str | None, account: dict | None,
+              cultivation: str | None = None) -> FarmOutput:
     role = account["role"] if account else "admin"
     visitor = account["visitor_id"] if account else None
     editable = role == "admin" or (role == "visitor" and owner is not None and owner == visitor)
     return FarmOutput.model_validate(farm).model_copy(update={
-        "shared": owner is None, "editable": editable,
+        "shared": owner is None, "editable": editable, "cultivation": cultivation or "노지재배",
     })
 
 
@@ -66,7 +69,14 @@ def list_farms(request: Request):
             statement = statement.where(or_(
                 shared, visitor_farms.c.visitor_id == account["visitor_id"],
             ))
-        return [farm_view(farm, owner, account) for farm, owner in session.execute(statement)]
+        rows = list(session.execute(statement))
+        try:
+            kinds = dict(session.execute(select(farm_cultivations.c.farm_id,
+                                                farm_cultivations.c.cultivation)).all())
+        except SQLAlchemyError:  # a database before 0023: every farm reads as 노지재배
+            session.rollback()
+            kinds = {}
+        return [farm_view(farm, owner, account, kinds.get(farm.id)) for farm, owner in rows]
 
 
 @router.post("", response_model=FarmOutput, status_code=201)
@@ -74,15 +84,36 @@ def create_farm(body: FarmInput, request: Request):
     account = demo_session(request)
     owner = account["visitor_id"] if account and account["role"] == "visitor" else None
     with Session(request.app.state.engine, expire_on_commit=False) as session:
-        farm = Farm(**body.model_dump())
+        farm = Farm(**body.model_dump(exclude={"cultivation"}))
         session.add(farm)
         session.flush()
         if owner is not None:
             session.execute(insert(visitor_farms).values(
                 farm_id=farm.id, visitor_id=owner, created_at=datetime.now(UTC),
             ))
+        if body.cultivation != "노지재배":  # no row means 노지재배 (0023)
+            session.execute(insert(farm_cultivations).values(
+                farm_id=farm.id, cultivation=body.cultivation))
         session.commit()
-        return farm_view(farm, owner, account)
+        return farm_view(farm, owner, account, body.cultivation)
+
+
+@router.patch("/{farm_id}/cultivation", response_model=FarmOutput)
+def set_cultivation(farm_id: UUID, body: CultivationInput, request: Request):
+    """노지재배 or 시설재배: the fertilizer card's standard amounts and prescription follow it."""
+    account = demo_session(request)
+    with Session(request.app.state.engine, expire_on_commit=False) as session:
+        farm = session.get(Farm, str(farm_id))
+        if farm is None:
+            raise HTTPException(404, "밭을 찾을 수 없습니다.")
+        session.execute(delete(farm_cultivations).where(farm_cultivations.c.farm_id == farm.id))
+        if body.cultivation != "노지재배":
+            session.execute(insert(farm_cultivations).values(
+                farm_id=farm.id, cultivation=body.cultivation))
+        owner = session.scalar(select(visitor_farms.c.visitor_id)
+                               .where(visitor_farms.c.farm_id == farm.id))
+        session.commit()
+        return farm_view(farm, owner, account, body.cultivation)
 
 
 @router.get("/{farm_id}/records", response_model=list[RecordOutput])

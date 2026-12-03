@@ -1,7 +1,18 @@
 from datetime import date, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -84,3 +95,21 @@ class FarmSoil(Base):
     suitability: Mapped[dict] = mapped_column(JSON)
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+# 0023: the farm's cultivation type for fertilizer guidance (노지재배 | 시설재배). Kept beside
+# farms rather than in it, so older databases still read farms; no row means 노지재배.
+farm_cultivations = Table(
+    "farm_cultivations",
+    Base.metadata,
+    Column("farm_id", ForeignKey("farms.id"), primary_key=True),
+    Column("cultivation", String(12), nullable=False),
+)
+
+
+def cultivation_of(session, farm_id: str) -> str:
+    from sqlalchemy import select
+
+    value = session.scalar(select(farm_cultivations.c.cultivation)
+                           .where(farm_cultivations.c.farm_id == farm_id))
+    return value or "노지재배"

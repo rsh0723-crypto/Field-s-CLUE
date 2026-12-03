@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 from app.checklists import aware
 from app.forecast import NoRedirect
 from app.geocoding import AddressError
-from app.models import Base, Farm
+from app.models import Base, Farm, cultivation_of
 from app.routes import farm_exists
 
 BASE = "https://apis.data.go.kr/1390802/SoilEnviron/"
@@ -205,8 +205,14 @@ router = APIRouter(prefix="/farms/{farm_id}/fertilizer", tags=["fertilizer"])
 
 
 def _crop(session: Session, farm_id: UUID) -> str:
+    return _farm(session, farm_id)[0]
+
+
+def _farm(session: Session, farm_id: UUID) -> tuple[str, str]:
+    """(crop, cultivation) of the farm; cultivation is the farm's saved type (0023)."""
     farm_exists(session, farm_id)
-    return session.scalar(select(Farm.crop).where(Farm.id == str(farm_id))) or ""
+    crop = session.scalar(select(Farm.crop).where(Farm.id == str(farm_id))) or ""
+    return crop, cultivation_of(session, str(farm_id))
 
 
 def cached_standard(session: Session, key: str, crop_code: str, now: datetime,
@@ -255,14 +261,14 @@ def latest_test(session: Session, farm_id: str) -> dict | None:
 
 
 @router.get("")
-def fertilizer(farm_id: UUID, request: Request, variant: str | None = None):
+def fertilizer(farm_id: UUID, request: Request):
     now = datetime.now(UTC)
     key = request.app.state.settings.soil_environ_api_key.get_secret_value()
     try:
         with Session(request.app.state.engine) as session:
-            crop = _crop(session, farm_id)
+            crop, cultivation = _farm(session, farm_id)
             variants = crop_variants(crop)
-            chosen = variant if variant in variants else next(iter(variants), None)
+            chosen = cultivation if cultivation in variants else next(iter(variants), None)
             opener = getattr(request.app.state, "soil_opener", None)
             standard = (cached_standard(session, key, variants[chosen], now, opener)
                         if chosen else None)
@@ -343,17 +349,17 @@ def delete_parcel(farm_id: UUID, request: Request):
 
 
 @router.post("/soil-test")
-def fetch_soil_test(farm_id: UUID, request: Request, variant: str | None = None):
+def fetch_soil_test(farm_id: UUID, request: Request):
     """Ask the RDA services for this farm's lot (soil test, and prescription when the crop code is
     known) and keep the answer with its time."""
     key = request.app.state.settings.soil_environ_api_key.get_secret_value()
     opener = getattr(request.app.state, "soil_opener", None)
     with Session(request.app.state.engine) as session:
-        crop = _crop(session, farm_id)
+        crop, cultivation = _farm(session, farm_id)
         pnu = session.scalar(select(farm_parcels.c.pnu)
                              .where(farm_parcels.c.farm_id == str(farm_id)))
     variants = crop_variants(crop)
-    chosen = variant if variant in variants else next(iter(variants), None)
+    chosen = cultivation if cultivation in variants else next(iter(variants), None)
     crop_code = prescription_code(crop, chosen)
     if pnu is None:
         raise HTTPException(409, "먼저 밭의 지번을 확인하고 동의해 주세요.")

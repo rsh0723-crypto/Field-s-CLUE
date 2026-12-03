@@ -31,7 +31,9 @@
 .error { color: #9b2c1f; }
 @media (max-width: 640px) { .grid { grid-template-columns: minmax(0, 1fr); } .card { padding: 16px; } .search { flex-direction: column; } }
 /* Global form rules (globals.css) make inputs block and full width; these rows lay them out inline. */
-.variant { white-space: nowrap; }
+.variant { white-space: nowrap; flex-wrap: wrap; }
+.variant button { min-height: 40px; padding: 6px 14px; }
+.on { background: var(--leaf); color: #fff; border: 1px solid var(--leaf); }
 .variant select { width: auto; margin-top: 0; min-height: 44px; padding: 0 10px; }
 .inputs input { width: auto; margin-top: 0; min-height: 44px; padding: 0 10px; }
 .inputs select { flex: none; width: auto; margin-top: 0; min-height: 44px; padding: 0 10px; }

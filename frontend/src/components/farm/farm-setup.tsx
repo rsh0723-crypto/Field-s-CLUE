@@ -23,6 +23,7 @@ export function FarmSetup({ formOnly = false, onCreated }: { formOnly?: boolean;
       await addFarm({
         name: String(values.get("name") || ""),
         repeat_cropping: values.get("repeat_cropping") === "on",
+        cultivation: values.get("cultivation") === "시설재배" ? "시설재배" : "노지재배",
       });
       form.reset(); setMessage("밭을 등록했어요."); onCreated?.();
     } catch (e) { setError((e as Error).message); }
@@ -32,6 +33,10 @@ export function FarmSetup({ formOnly = false, onCreated }: { formOnly?: boolean;
   // One plain form (no inner box): beginners only need a name.
   const registerForm = <form onSubmit={submit} className="farm-form"><fieldset disabled={busy}>
     <label>밭 이름<input name="name" required maxLength={80} placeholder="예: 베란다 텃밭, 주말농장" /></label>
+    <fieldset className="farm-cultivation"><legend>재배 방식</legend>
+      <label className="checkbox"><input type="radio" name="cultivation" value="노지재배" defaultChecked />노지(밭)</label>
+      <label className="checkbox"><input type="radio" name="cultivation" value="시설재배" />시설(하우스)</label>
+    </fieldset>
     <label className="checkbox"><input type="checkbox" name="repeat_cropping" />작년에도 같은 자리에 고추를 심었어요</label>
     <button type="submit">밭 등록하기</button>
   </fieldset></form>;
@@ -44,7 +49,7 @@ export function FarmSetup({ formOnly = false, onCreated }: { formOnly?: boolean;
 
   return <section className="farm-setup" aria-label="밭 정보">
     {farm && <div className="farm-card">
-      <div><strong>{farm.name}</strong><p className="hint">{[farm.crop, farm.planted_on && `${farm.planted_on} 정식`, farm.repeat_cropping && "연작"].filter(Boolean).join(" · ")}</p></div>
+      <div><strong>{farm.name}</strong><p className="hint">{[farm.crop, farm.cultivation === "시설재배" ? "시설" : "노지", farm.planted_on && `${farm.planted_on} 정식`, farm.repeat_cropping && "연작"].filter(Boolean).join(" · ")}</p></div>
       {fixture?.farm_id === farm.id && <span className="chip chip-synthetic">합성 예시</span>}
       {role === "visitor" && <span className="chip chip-synthetic">{farm.editable ? "내 밭" : "공용 · 읽기 전용"}</span>}
     </div>}

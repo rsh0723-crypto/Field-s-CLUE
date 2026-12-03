@@ -18,25 +18,21 @@ export function FarmFertilizer({ farmId }: { farmId: string }) {
   const canWrite = useCanWrite();
   const base = `/farms/${farmId}/fertilizer`;
   const [data, setData] = useState<Fertilizer | null>(null);
-  const [variant, setVariant] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [area, setArea] = useState("300");
   const [unit, setUnit] = useState<AreaUnit>("pyeong");
 
-  const path = useCallback((chosen: string | null) =>
-    chosen ? `${base}?variant=${encodeURIComponent(chosen)}` : base, [base]);
-  const load = useCallback(async (chosen: string | null) => {
-    setData(await api<Fertilizer>(path(chosen)));
-  }, [path]);
+  const load = useCallback(async () => { setData(await api<Fertilizer>(base)); }, [base]);
   useEffect(() => {
     let active = true;
-    api<Fertilizer>(path(variant)).then(
+    api<Fertilizer>(base).then(
       (next) => { if (active) { setData(next); setError(""); } },
       (failure: Error) => { if (active) setError(failure.message); },
     );
     return () => { active = false; };
-  }, [path, variant]);
+  }, [base, reload]);
 
   const act = async (work: () => Promise<void>) => {
     setBusy(true); setError("");
@@ -53,10 +49,16 @@ export function FarmFertilizer({ farmId }: { farmId: string }) {
   return <section className={styles.card} aria-labelledby="fert-title">
     <div className={styles.head}>
       <h3 id="fert-title">비료 · 토양검정</h3>
-      {data.variants.length > 1 && <label className={styles.variant}>재배 방식
-        <select value={data.variant ?? ""} onChange={(event) => setVariant(event.target.value)}>
-          {data.variants.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select></label>}
+      {data.variants.length > 1 && <div className={styles.variant} role="group" aria-label="이 밭의 재배 방식">
+        <span>재배 방식</span>
+        {data.variants.map((name) => <button type="button" key={name} aria-pressed={data.variant === name}
+          className={data.variant === name ? styles.on : styles.secondary} disabled={busy || (!canWrite && data.variant !== name)}
+          onClick={() => canWrite && data.variant !== name && act(async () => {
+            // Saved on the farm (밭 정보): standard amounts and the parcel prescription follow it.
+            await api(`/farms/${farmId}/cultivation`, { method: "PATCH", body: JSON.stringify({ cultivation: name }) });
+            setReload((count) => count + 1);
+          })}>{name.replace("재배", "")}</button>)}
+      </div>}
     </div>
     <p className="hint">{data.notice}</p>
     {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -94,11 +96,11 @@ export function FarmFertilizer({ farmId }: { farmId: string }) {
       <h4>내 밭 토양검정</h4>
       {data.parcel ? <Parcel data={data} canWrite={canWrite} busy={busy}
         onFetch={() => act(async () => {
-          await api(`${base}/soil-test${data.variant ? `?variant=${encodeURIComponent(data.variant)}` : ""}`, { method: "POST" });
-          await load(variant);
+          await api(`${base}/soil-test`, { method: "POST" });
+          await load();
         })}
-        onForget={() => act(async () => { await api(`${base}/parcel`, { method: "DELETE" }); await load(variant); })} />
-        : canWrite ? <ChooseLot base={base} busy={busy} onSaved={() => load(variant)} act={act} />
+        onForget={() => act(async () => { await api(`${base}/parcel`, { method: "DELETE" }); await load(); })} />
+        : canWrite ? <ChooseLot base={base} busy={busy} onSaved={load} act={act} />
           : <p className="hint">토양검정 값은 ‘내 밭’에서 밭 지번을 확인하고 동의한 뒤에 볼 수 있어요.</p>}
       {data.prescription.reason && <p className="hint">{data.prescription.reason}</p>}
     </div>
