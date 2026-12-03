@@ -29,7 +29,7 @@ BASE = "https://apis.data.go.kr/1390802/SoilEnviron/"
 # Operation names are not confirmed (the pages list Korean names only): pass --url with the
 # 요청주소 shown on the approved data.go.kr page if these return 404.
 # 2026-12-03: the standard-use path is named on its data.go.kr page; the soil test paths
-# answered `discover` on the operator PC. The prescription path is still unknown (all candidates: no service).
+# answered `discover` on the operator PC. The prescription path is still unknown.
 STANDARD = BASE + "FrtlzrStdUse/getSoilFrtlzrQyList"
 CHEMISTRY = BASE + "SoilExam/V2/getSoilExam"
 PRESCRIPTION = BASE + "FrtlzrUse/getSoilFrtlzrUse"
