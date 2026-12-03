@@ -4,6 +4,7 @@ Real committed data (official text, Claude drafts), reviewed here only inside th
 """
 
 import csv
+import json
 from pathlib import Path
 
 import pytest
@@ -11,10 +12,10 @@ from test_checklists import farm
 from test_records import connect
 
 from app.database import database_engine
-from app.knowledge.official_passages import load, load_dir, read_manifest
+from app.knowledge.official_passages import load, load_dir, passage_id, read_manifest
 from app.knowledge.relation_drafts import load as load_relations
 from app.knowledge.relation_drafts import review
-from app.knowledge.scopes import all_scopes, scopes_for_crop
+from app.knowledge.scopes import GROUPS_PATH, all_scopes, read_groups, scopes_for_crop
 
 OFFICIAL = Path(__file__).resolve().parents[1] / "data" / "official"
 CSVS = ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv")
@@ -40,7 +41,35 @@ def test_catalog_registers_every_pepper_disease_and_the_virus_group():
     scopes = scopes_for_crop("고추")
     assert len(scopes) == 25
     viruses = {s.topic for s in all_scopes() if s.group == "바이러스병"}
-    assert {"모자이크병", "원형반점병", "토마토반점위조바이러스(TSWV)"} <= viruses
+    assert viruses == {"누른모자이크병", "모자이크병", "옆맥투명병", "위조병", "원형반점병"}
+    # 2026-12-03: TSWV has no NCPMS text saying it is a virus disease, so it is judged alone.
+    assert "토마토반점위조바이러스(TSWV)" not in viruses
+
+
+def test_every_group_member_cites_a_passage_that_says_virus():
+    """Each member of disease-groups.json names an NCPMS passage committed here whose text
+    says 바이러스, and the quote matches that passage word for word."""
+    data = json.loads(GROUPS_PATH.read_text(encoding="utf-8"))
+    passages = {}
+    for path in (OFFICIAL / "ncpms-pepper").glob("ncpms-pepper-*.json"):
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        source = manifest["source"]
+        for ordinal, item in enumerate(manifest["passages"], start=1):
+            passages[passage_id(source["id"], ordinal)] = (source["topic"], item["text"])
+    members = data["groups"]["고추"]["바이러스병"]
+    assert "D00004471" not in members
+    for key, evidence in members.items():
+        topic, text = passages[evidence["passage_id"]]
+        assert key in evidence["passage_id"] and topic == evidence["topic"]
+        assert evidence["quote"] == text and "바이러스" in text
+
+
+def test_a_member_without_a_cited_passage_is_not_grouped(tmp_path):
+    path = tmp_path / "groups.json"
+    path.write_text(json.dumps({"groups": {"고추": {"바이러스병": {
+        "D1": {"topic": "합성병가", "passage_id": "NCPMS-D1-x-P001", "quote": "바이러스"},
+        "D2": {"topic": "합성병나"}}}}}, ensure_ascii=False), encoding="utf-8")
+    assert read_groups(path) == {("고추", "D1"): "바이러스병"}
 
 
 def test_drafts_cite_loaded_passages_of_their_own_disease(engine):

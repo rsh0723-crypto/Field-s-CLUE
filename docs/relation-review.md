@@ -17,8 +17,20 @@
 | treated_by | 56 | 일반 관리. 등록약제 살포 문단은 관계로 만들지 않고 등록 정보로 안내. `ACT_APHID_CONTROL`(진딧물 방제)은 살충제 관련이라 검토 후 pesticide로 분류 |
 
 - 같은 단서 ID를 여러 병이 쓰므로, 검토 후 '움푹한 원형 반점'만으로는 탄저병·검은곰팡이병 사이에서 보류하고 구분 단서(겹무늬, 검은 곰팡이)를 묻는다.
-- 바이러스 묶음(`backend/data/knowledge/disease-groups.json`)도 함께 본다: 누른모자이크병·모자이크병·옆맥투명병·위조병·원형반점병·TSWV.
-  누른모자이크병·옆맥투명병·위조병은 원문 증상 문장이 같다(BBWV). TSWV는 NCPMS에 설명이 없고, 원형반점병 항목에 TSWV 설명이 있다.
+- 바이러스 묶음(`backend/data/knowledge/disease-groups.json`)도 함께 본다: 누른모자이크병·모자이크병·옆맥투명병·위조병·원형반점병.
+  병마다 NCPMS 원문에서 '바이러스'라고 적힌 문단(`passage_id`)과 그 문장(`quote`)을 적는다. 근거 문단이 없는 병은 넣지 않는다.
+
+  | 병 | 근거 문단 | 원문 |
+  | --- | --- | --- |
+  | 누른모자이크병 | `NCPMS-D00000188-ded0ed98b267-P007` | "…이 바이러스에 의한 병 발생이 확인되었다." |
+  | 모자이크병 | `NCPMS-D00000189-298fc93e8f2e-P001` | "4종류의 바이러스에 의해서 발생한다." |
+  | 옆맥투명병 | `NCPMS-D00004094-34b8c136ff84-P007` | "…이 바이러스에 의한 병발생이 확인되었다." |
+  | 위조병 | `NCPMS-D00004097-80a4659fc5bf-P007` | "…이 바이러스에 의한 병 발생이 확인되었다." |
+  | 원형반점병 | `NCPMS-D00004098-fef8bda2575a-P001` | "토마토반점위조바이러스에 감염된 작물체는…" |
+
+  누른모자이크병·옆맥투명병·위조병은 원문 증상 문장이 같다(BBWV). 토마토반점위조바이러스(TSWV, D00004471)는 NCPMS에 설명 문단이 없어
+  묶음에서 뺐다(사용자 결정 2026-12-03). TSWV는 다른 병처럼 따로 판정되며, 검토된 관계가 없으므로 판정에 나오지 않는다.
+  시험(`test_every_group_member_cites_a_passage_that_says_virus`)이 근거 문단이 저장소 원문에 있고 '바이러스'를 담는지 확인한다.
 - 병 단위로 읽고 검토한다(`show --status draft --topic 흰가루병` → `review --topic 흰가루병`). 판정에 쓰이는 has_clue·applies_to를 먼저 본다.
 - 조치 분류 일괄(검토 뒤, 몇 번이든 다시 실행 가능): `uv run --no-sync python -m app.knowledge.classify_action --reviewed-in data/official/relations-pepper-ncpms.csv --pesticide ACT_APHID_CONTROL`.
   검토된 조치만 분류하고(진딧물 방제는 등록 살충제 안내라 pesticide, 나머지 general), 아직 검토 안 된 조치는 `not_reviewed`로 알려 준다.
