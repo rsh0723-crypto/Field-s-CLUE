@@ -1,0 +1,67 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000207-5140324a1d4c",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 잿빛곰팡이병 · sickKey D00000207",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "잿빛곰팡이병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000207 · 증상(symptoms) · 문단 1",
+      "text": "과실과 줄기 및 가지에서 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 증상(symptoms) · 문단 2",
+      "text": "과실에서는 풋고추의 꽃이 달린 부위에서부터 회색으로 물러 썩으며 진전되면 과실의 안쪽으로 썩어 올라간다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 증상(symptoms) · 문단 3",
+      "text": "감염부위에는 후에 잿빛의 곰팡이가 많이 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 증상(symptoms) · 문단 4",
+      "text": "줄기와 가지에서는 상처부위 혹은 꽃잎이 떨어져 붙어 있던 자리를 중심으로 병반이 형성되어 진전되면 줄기와 가지가 빙 둘러 썩으며 병반이 확대되고, 감염부위 위쪽은 말라죽게 된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 부위에서 균핵 혹은 분생포자의 형태로 겨울을 지나고 전염원이 된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 발생생태(developmentCondition) · 문단 2",
+      "text": "시설재배 시 기온이 20℃내외이고 습도가 높을 때 많이 발생하며, 노지재배 시는 여름철 장마기 때 주로 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 발생생태(developmentCondition) · 문단 3",
+      "text": "과실의 감염은 주로 꽃이 달린 부위에서부터 시작되므로 과실이 커지면서 꽃이 쉽사리 떨어지지 않는 품종에서 발생이 심하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 실내의 온도와 습도관리에 특히 유의해야 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 병든 과일이나 잎은 제거하고 포장을 청결하게 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 통풍과 투광을 좋게 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 방제방법(preventionMethod) · 문단 4",
+      "text": "- 분생포자의 밀도증가가 매우 빠르므로 초기 방제가 매우 중요하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000207 · 방제방법(preventionMethod) · 문단 5",
+      "text": "- 병원균의 약제내성이 매우 빠르게 나타남으로 계통이 다른 등록약제를 교호 살포한다."
+    }
+  ]
+}

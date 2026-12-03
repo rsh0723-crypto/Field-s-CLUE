@@ -1,0 +1,47 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000199-5a51939c7f44",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 잘록병 · sickKey D00000199",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "잘록병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000199 · 증상(symptoms) · 문단 1",
+      "text": "유묘기에 잘록증상으로 나타나며, 병든 묘는 잘 쓰러지고, 말라 죽는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000199 · 발생생태(developmentCondition) · 문단 1",
+      "text": "발병에 관여하는 병원균의 균사융합군 및 배양형은 AG-1(IB), AG-2-1, AG-4인데, 주 로 AG-4에 의해서 병이 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000199 · 발생생태(developmentCondition) · 문단 2",
+      "text": "병원균은 병든 식물체의 조직 혹은 토양내에서 균사나 균핵의 형태로 존재하며, 겨울을 지난 후 발아하여 균사가 식물체의 지제부 혹은 지하부를 침해하여 병을 일으킨다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000199 · 발생생태(developmentCondition) · 문단 3",
+      "text": "보통 습기가 많은 토양에서 발병이 잘 된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000199 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 병이 발생하지 않은 포장의 토양을 상토(床土)로 사용하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000199 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 묘상(苗床)의 토양이 다습(多濕)하지 않도록 주의한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000199 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 발병이 우려될 경우에는 등록약제를 처리한다."
+    }
+  ]
+}

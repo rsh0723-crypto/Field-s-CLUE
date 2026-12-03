@@ -1,0 +1,484 @@
+{
+  "format": "fields-clue-ncpms-catalog/1",
+  "crop": "고추",
+  "source": "https://ncpms.rda.go.kr/npmsAPI/service",
+  "fetched_at": "2026-12-03T00:54:41.506141+00:00",
+  "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+  "diseases": [
+    {
+      "sickKey": "D00000188",
+      "sickNameKor": "누른모자이크병",
+      "sickNameEng": "Yellow mosiac",
+      "file": "ncpms-pepper-D00000188.json",
+      "status": "saved",
+      "passages": 11,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000189",
+      "sickNameKor": "모자이크병",
+      "sickNameEng": "Mosaic",
+      "file": "ncpms-pepper-D00000189.json",
+      "status": "saved",
+      "passages": 43,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000191",
+      "sickNameKor": "무름병",
+      "sickNameEng": "Soft rot",
+      "file": "ncpms-pepper-D00000191.json",
+      "status": "saved",
+      "passages": 10,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000192",
+      "sickNameKor": "풋마름병",
+      "sickNameEng": "Bacterial wilt",
+      "file": "ncpms-pepper-D00000192.json",
+      "status": "saved",
+      "passages": 12,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000193",
+      "sickNameKor": "검은곰팡이병",
+      "sickNameEng": "Black mold",
+      "file": "ncpms-pepper-D00000193.json",
+      "status": "saved",
+      "passages": 9,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000194",
+      "sickNameKor": "점무늬병",
+      "sickNameEng": "Ascochyta leaf spot",
+      "file": "ncpms-pepper-D00000194.json",
+      "status": "saved",
+      "passages": 6,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000195",
+      "sickNameKor": "탄저병",
+      "sickNameEng": "Anthracnose",
+      "file": "ncpms-pepper-D00000195.json",
+      "status": "saved",
+      "passages": 12,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusImgList",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000196",
+      "sickNameKor": "검은점열매썩음병",
+      "sickNameEng": "Black dot fruit rot",
+      "file": "ncpms-pepper-D00000196.json",
+      "status": "saved",
+      "passages": 6,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms"
+      ]
+    },
+    {
+      "sickKey": "D00000197",
+      "sickNameKor": "흰가루병",
+      "sickNameEng": "Powdery mildew",
+      "file": "ncpms-pepper-D00000197.json",
+      "status": "saved",
+      "passages": 13,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusImgList",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000198",
+      "sickNameKor": "역병",
+      "sickNameEng": "Phytophthora blight",
+      "file": "ncpms-pepper-D00000198.json",
+      "status": "saved",
+      "passages": 14,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusImgList",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000199",
+      "sickNameKor": "잘록병",
+      "sickNameEng": "Damping-off",
+      "file": "ncpms-pepper-D00000199.json",
+      "status": "saved",
+      "passages": 7,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000200",
+      "sickNameKor": "흰무늬병",
+      "sickNameEng": "White leaf spot",
+      "file": "ncpms-pepper-D00000200.json",
+      "status": "saved",
+      "passages": 5,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000201",
+      "sickNameKor": "점무늬병, 흰별무늬병",
+      "sickNameEng": "Leaf spot, White leaf spot",
+      "file": "ncpms-pepper-D00000201.json",
+      "status": "saved",
+      "passages": 13,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusImgList"
+      ]
+    },
+    {
+      "sickKey": "D00000203",
+      "sickNameKor": "궤양병",
+      "sickNameEng": "Bacterial canker",
+      "file": "ncpms-pepper-D00000203.json",
+      "status": "saved",
+      "passages": 9,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000204",
+      "sickNameKor": "세균점무늬병",
+      "sickNameEng": "Bacterial spot",
+      "file": "ncpms-pepper-D00000204.json",
+      "status": "saved",
+      "passages": 9,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000205",
+      "sickNameKor": "겹무늬병",
+      "sickNameEng": "Alternaria leaf spot, Early blight",
+      "file": "ncpms-pepper-D00000205.json",
+      "status": "saved",
+      "passages": 7,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000207",
+      "sickNameKor": "잿빛곰팡이병",
+      "sickNameEng": "Gray mold",
+      "file": "ncpms-pepper-D00000207.json",
+      "status": "saved",
+      "passages": 12,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000208",
+      "sickNameKor": "갈색점무늬병",
+      "sickNameEng": "Cercospora leaf spot",
+      "file": "ncpms-pepper-D00000208.json",
+      "status": "saved",
+      "passages": 11,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000214",
+      "sickNameKor": "꼭지썩음병",
+      "sickNameEng": "Rhizopus fruit rot",
+      "file": "ncpms-pepper-D00000214.json",
+      "status": "saved",
+      "passages": 7,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00000215",
+      "sickNameKor": "균핵병",
+      "sickNameEng": "Sclerotinia rot",
+      "file": "ncpms-pepper-D00000215.json",
+      "status": "saved",
+      "passages": 12,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00004094",
+      "sickNameKor": "옆맥투명병",
+      "sickNameEng": "Vein clearing",
+      "file": "ncpms-pepper-D00004094.json",
+      "status": "saved",
+      "passages": 11,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00004097",
+      "sickNameKor": "위조병",
+      "sickNameEng": "",
+      "file": "ncpms-pepper-D00004097.json",
+      "status": "saved",
+      "passages": 11,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00004098",
+      "sickNameKor": "원형반점병",
+      "sickNameEng": "",
+      "file": "ncpms-pepper-D00004098.json",
+      "status": "saved",
+      "passages": 12,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "imageList",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00004099",
+      "sickNameKor": "시들음병",
+      "sickNameEng": "Fusarium wilt",
+      "file": "ncpms-pepper-D00004099.json",
+      "status": "saved",
+      "passages": 14,
+      "detail_fields": [
+        "chemicalPrvnbeMth",
+        "cropName",
+        "developmentCondition",
+        "preventionMethod",
+        "sickNameChn",
+        "sickNameEng",
+        "sickNameKor",
+        "symptoms",
+        "virusList"
+      ]
+    },
+    {
+      "sickKey": "D00004471",
+      "sickNameKor": "토마토반점위조바이러스(TSWV)",
+      "sickNameEng": "",
+      "file": "ncpms-pepper-D00004471.json",
+      "status": "error",
+      "error": "NCPMS 증상·발생생태·방제방법 본문을 찾지 못했습니다. 응답에 있는 항목: chemicalPrvnbeMth, cropName, imageList, sickNameKor"
+    }
+  ]
+}

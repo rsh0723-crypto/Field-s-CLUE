@@ -1,0 +1,75 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00004099-43b32a49c9c2",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 시들음병 · sickKey D00004099",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "시들음병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00004099 · 증상(symptoms) · 문단 1",
+      "text": "초기에는 아랫잎이 시들며 밑으로 처지는데, 역병의 초기 증상과 비슷하지만 병 진전이 느리고 잎이 약간 누렇게 변하면서 서서히 죽는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 증상(symptoms) · 문단 2",
+      "text": "주로 곁뿌리가 나온 부분으로 병원균이 침입하는데, 병든 부위는 암갈색을 띠고, 괴저가 생기며, 진전되면 지제부의 둘레가 썩는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 증상(symptoms) · 문단 3",
+      "text": "병든 뿌리나 땅가 줄기는 불에 탄 것처럼 검게 보이고 껍질은 쉽게 벗겨지는 것이 특징이다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 증상(symptoms) · 문단 4",
+      "text": "역병과는 달리 지상부위는 직접 침해를 받지 않으나 병든 그루의 과실은 작고 품질이 나빠진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 식물체의 조직속이나 토양에서 균사나 후막포자의 형태로 월동한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 발생생태(developmentCondition) · 문단 2",
+      "text": "보통 토양중에 널리 분포하며, 물로 이동되는 거리는 매우 짧은데, 주로 흙 입자에 묻혀 농기구나 사람 등을 통해 먼 거리로 이동된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 발생생태(developmentCondition) · 문단 3",
+      "text": "병원균은 식물체의 가는 뿌리나 상처를 통해 침입하며, 서늘한 지방에서는 병발생이 적고, 감염되어도 병증상이 나타나지 않다가 수확기에 기온이 올라가면 증상이 나타나기도 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 발생생태(developmentCondition) · 문단 4",
+      "text": "병발생에 적합한 온도는 24℃ 이상이며, 16℃ 이하와 33℃ 이상에서는 발병되지 않는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 발생생태(developmentCondition) · 문단 5",
+      "text": "토양이 산성(pH 5.0-5.5)이고, 배수가 양호한 사질양토에서 발생이 많은데, 월동체인 후막포자는 기주식물 없이도 토양중에서 수 년간 생존하기 때문에 방제가 매우 어려운 병해이다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 연작을 피하고, 병발생이 심한 토양은 5년 이상 돌려짓기를 해야한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 석회시용으로 토양 산토를 높이고(pH 6.5~7.0) 토양 선충이나 토양 미소동물에 의해 뿌리에 상처가 나지 않도록 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 미숙퇴비 시용을 금하고 토양내 염류 농도가 높지 않게 주의한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 방제방법(preventionMethod) · 문단 4",
+      "text": "- 토양을 장기간 담수하거나 태양열소독을 하면 병원균의 밀도를 줄일 수 있다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004099 · 방제방법(preventionMethod) · 문단 5",
+      "text": "- 필요시 등록약제를 처리한다."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000193-04c4313ebe5a",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 검은곰팡이병 · sickKey D00000193",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "검은곰팡이병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000193 · 증상(symptoms) · 문단 1",
+      "text": "과실에 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 증상(symptoms) · 문단 2",
+      "text": "감염부위는 약간 움푹 들어가고, 원형 또는 부정형의 병반으로 나타나며, 그 내부에 검은 곰팡이가 많이 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 증상(symptoms) · 문단 3",
+      "text": "병반의 가장자리는 담황색 혹은 회백색으로 변하여 마른다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 증상(symptoms) · 문단 4",
+      "text": "심하게 병든 열매는 모양이 쭈그러지고 말라서 상품가치를 잃게 된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 종자 혹은 감염부위에서 균사나 분생포자의 형태로 겨울을 지난 후, 분생포자를 형성하여 공기전염 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 발생생태(developmentCondition) · 문단 2",
+      "text": "이 병은 노지포장에서 주로 발생하며, 여름철 고온이 계속되어 과실이 열상(熱傷) 혹은 생리적 장해 등에 의해 피해를 받았을 때 발생하기 쉽다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 재배포장에 퇴비와 석회를 충분히 사용한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 재배 시 균형있게 비료를 사용 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000193 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 토양에 수분이 부족하지 않도록 한다."
+    }
+  ]
+}

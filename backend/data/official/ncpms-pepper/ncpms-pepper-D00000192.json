@@ -1,0 +1,67 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000192-9b379b84e4d6",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 풋마름병 · sickKey D00000192",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "풋마름병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000192 · 증상(symptoms) · 문단 1",
+      "text": "초기에는 식물체의 지상부가 푸른 상태로 시들고, 발병이 좋은 환경이 되면 급속히 전체적으로 시든다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 증상(symptoms) · 문단 2",
+      "text": "초기 증상이 나타난 후 2～3일이 지나면 완전히 시든다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 증상(symptoms) · 문단 3",
+      "text": "줄기 내부는 갈색으로 변하며, 줄기를 잘라 물에 담가 보면 하얀 우유빛의 세균액이 분출된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 토양내에서 수 년간 생존할 수 있으며, 병든 식물체의 잔재속에서 겨울을 난다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 발생생태(developmentCondition) · 문단 2",
+      "text": "주로 식물의 지하부에 생겨난 상처를 통해 침입하지만, 간혹 지상부의 조직에 생긴 상처를 통해서도 침입한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 발생생태(developmentCondition) · 문단 3",
+      "text": "병원균은 농기구, 곤충 및 인축(人畜)에 의해 전반된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 발생생태(developmentCondition) · 문단 4",
+      "text": "고온,다습한 조건에서 급격히 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 연작을 피하고, 육묘를 건전하게 하여야 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 포장을 청결하게 하고 관리작업 시 상처를 내지 않도록 주의한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 기온이 높지 않도록 피복물로 토양피복을 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 방제방법(preventionMethod) · 문단 4",
+      "text": "- 배수구를 설치하고, 질소비료를 적정량으로 시비한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000192 · 방제방법(preventionMethod) · 문단 5",
+      "text": "- 등록된 토양소독제를 활용한다."
+    }
+  ]
+}

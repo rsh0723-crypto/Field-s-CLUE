@@ -1,0 +1,55 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000203-254c30c4ac8a",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 궤양병 · sickKey D00000203",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "궤양병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000203 · 증상(symptoms) · 문단 1",
+      "text": "잎에는  처음에 수포(水泡)와 같은 작은 흰색의 반점으로 나타나고, 진전되면 점점 커진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 증상(symptoms) · 문단 2",
+      "text": "반점의 중심에는 괴사가 일어나고 갈색으로 변하며, 약간의 하얀색 테두리가 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 증상(symptoms) · 문단 3",
+      "text": "잎 뒷면에는 반점이 돌출되어 더뎅이를 형성한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 증상(symptoms) · 문단 4",
+      "text": "피망의 과실에서는 작고 희며 돌출된 둥근 반점이 생겨 진전되면서 점점 커져 새눈 모양의 반점이 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 발생생태(developmentCondition) · 문단 1",
+      "text": "발생생태 및 전염경로는 아직 조사된 바 없으나, 종자 및 토양으로부터 전염되는 것으로 추정되고 있다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 건전한 종자를 사용한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 모판흙을 소독하여 사용한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 작업시에 식물체에 상처가 생기지 않도록 유의한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000203 · 방제방법(preventionMethod) · 문단 4",
+      "text": "- 병든 식물체는 일찍 제거하여 불 태우거나 땅속 깊이 묻는다."
+    }
+  ]
+}

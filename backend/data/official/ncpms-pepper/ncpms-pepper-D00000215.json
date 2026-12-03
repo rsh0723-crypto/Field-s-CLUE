@@ -1,0 +1,67 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000215-9d6fad072819",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 균핵병 · sickKey D00000215",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "균핵병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000215 · 증상(symptoms) · 문단 1",
+      "text": "지상부의 여러 부위에서 발생하나, 주로 줄기와 가지에 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 증상(symptoms) · 문단 2",
+      "text": "줄기에서는 지제부에서부터 표피층이 약간 무르고, 흰 균사가 자라다가 후에 부정형의 검은 균핵이 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 증상(symptoms) · 문단 3",
+      "text": "감염된 식물체는 지상부가 시들고, 생육이 부진하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 증상(symptoms) · 문단 4",
+      "text": "후에 감염부위는 지상 약 10㎝까지 변색되어 약간 잘록해진 모습으로 나타난다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 증상(symptoms) · 문단 5",
+      "text": "가지에서는 주로 상처부위에서 발생하며, 감염부위에는 흰 균사가 자라고, 후에 줄기에서와 같은 균핵이 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 식물체의 조직 및 토양내에서 균핵의 형태로 혹은 감염된 식물체내에서 균사상태로 겨울을 지난 다음, 발아하여 자낭반과 자낭포자를 형성한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 발생생태(developmentCondition) · 문단 2",
+      "text": "자낭포자는 식물체의 약한 부위에 부착하여 침입하며, 균핵 및 균사체로부터 발아하여 뻗어 나온 균사가 식물체를 직접 침해하기도 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 발생생태(developmentCondition) · 문단 3",
+      "text": "습도가 높고, 기온이 15～25℃의 서늘한 상태에서 병 발생이 심하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 병든 식물체는 그 주변의 흙과 함께 일찍 뽑아내어 땅속 깊이 파묻는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 시설재배 포장에서는 저온,다습(低溫多濕)하지 않도록 주의한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 정식 후 비닐을 멀칭하여 재배하면 멀칭하지 않은 재배에 비해 병 발생 억제효과가 있다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000215 · 방제방법(preventionMethod) · 문단 4",
+      "text": "- 물 가두기가 가능한 곳에서는 여름철 장마기에 물 가두기하여 균핵을 부패시킨다."
+    }
+  ]
+}

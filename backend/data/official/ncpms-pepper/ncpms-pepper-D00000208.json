@@ -1,0 +1,63 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000208-db1f92386f61",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 갈색점무늬병 · sickKey D00000208",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "갈색점무늬병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000208 · 증상(symptoms) · 문단 1",
+      "text": "잎, 잎자루, 과경, 가지에 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 증상(symptoms) · 문단 2",
+      "text": "잎에서는 처음에 흰 점무늬로 나타나고, 진전되면 원형의 둥근 갈색 병반으로 확대된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 증상(symptoms) · 문단 3",
+      "text": "병반의 안쪽에는 눈동자와 같은 작은 원형병반이 한 개 형성되어 있어 두 개의 겹무늬반점으로 보인다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 증상(symptoms) · 문단 4",
+      "text": "병반의 모양이 개구리눈과 닮았다 하여 일명 개구리눈무늬병이라고도 불린다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 증상(symptoms) · 문단 5",
+      "text": "심하게 감염된 잎은 마르고 잘 떨어진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 증상(symptoms) · 문단 6",
+      "text": "잎자루와 과경 및 가지에서는 암갈색의 원형 내지 부정형 반점을 형성한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 조직에서 겨울을 지난 후 분생포자를 형성하여 공기전염 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 발생생태(developmentCondition) · 문단 2",
+      "text": "여름에서 가을까지 고온,다습한 시기에 많이 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 병든 잎은 일찍 제거한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 고온 시 비료가 부족하면 많이 발생하므로 비료주기에 유의한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000208 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 병 발생 초기에 등록약제를 사용방법에 따라 살포한다."
+    }
+  ]
+}

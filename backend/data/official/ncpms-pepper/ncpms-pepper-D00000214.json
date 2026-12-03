@@ -1,0 +1,47 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000214-51a932a66418",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 꼭지썩음병 · sickKey D00000214",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "꼭지썩음병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000214 · 증상(symptoms) · 문단 1",
+      "text": "과실에 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000214 · 증상(symptoms) · 문단 2",
+      "text": "처음에는 과실의 꼭지부위가 물러 썩는 증상으로 나타나고, 진전되면 흰 균사가 자라면서 과실의 끝쪽으로 썩어 들어간다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000214 · 증상(symptoms) · 문단 3",
+      "text": "감염부위에는 흑색의 둥글고, 검은 입자모양의 포자낭이 많이 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000214 · 발생생태(developmentCondition) · 문단 1",
+      "text": "일반적으로 포장에서는 발생하지 않고, 수확 후 온도와 습도가 높은 조건에서 오래 저장하거나 수송 혹은 판매 시 많이 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000214 · 발생생태(developmentCondition) · 문단 2",
+      "text": "전염은 포자의 비산에 의해 이루어지며, 비온 후 바로 수확하거나 비에 젖은 과실을 수확하여 보관하는 경우에 발생하기 쉽다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000214 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 고추 열매의 수확 시 비에 젖지 않도록 주의한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000214 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 저장 혹은 수송 시 상자내부가 습하지 않도록 주의한다."
+    }
+  ]
+}

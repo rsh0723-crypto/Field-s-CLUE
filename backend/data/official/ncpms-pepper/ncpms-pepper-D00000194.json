@@ -1,0 +1,43 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000194-2a70eb63b700",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 점무늬병 · sickKey D00000194",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "점무늬병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000194 · 증상(symptoms) · 문단 1",
+      "text": "잎에 처음에는 갈색의 작은 점무늬로 나타나고, 진전되면 원형 내지 부정형의 암갈색 반점으로 확대된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000194 · 증상(symptoms) · 문단 2",
+      "text": "후에 병반의 내부에는 검은 소립점이 보이고, 오래된 병반은 잘 찢어지며, 구멍이 생기기도 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000194 · 증상(symptoms) · 문단 3",
+      "text": "잎의 가장자리로부터 병반이 형성된 경우에는 대부분 병반의 내부가 탈락하여 없어진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000194 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 부위에서 병자각으로 겨울을 지낸 후, 전염원이 되는 것으로 추정되나 아직 확실하게 밝혀지지 않았다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000194 · 발생생태(developmentCondition) · 문단 2",
+      "text": "여름철 노지포장에서 간혹 발생하나 고추의 병해로서 큰 문제는 되지 않는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000194 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 재배 시 균형시비(均衡施肥)를 한다."
+    }
+  ]
+}

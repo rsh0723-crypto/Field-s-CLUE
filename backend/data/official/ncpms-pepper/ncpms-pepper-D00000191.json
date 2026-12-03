@@ -1,0 +1,59 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000191-99e8984c0ce0",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 무름병 · sickKey D00000191",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "무름병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000191 · 증상(symptoms) · 문단 1",
+      "text": "과실에 주로 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 증상(symptoms) · 문단 2",
+      "text": "주로 과실의 상처 부위에서 감염이 시작되며, 병든 과실은 물러 썩고 속이 소실되며, 회백색으로 변하며. 심한 악취를 발산한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 증상(symptoms) · 문단 3",
+      "text": "잎이나 줄기에도 발생하지만 크게 문제되지 않는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 식물체의 잔재(殘滓), 혹은 토양 속에서 존재하다가 1차 전염원이 된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 발생생태(developmentCondition) · 문단 2",
+      "text": "또한 고자리파리를 위시한 파리목 곤충의 번데기속에서 독립적으로 겨울을 지나고 1차 전염원이 되기도 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 발생생태(developmentCondition) · 문단 3",
+      "text": "병원균은 보통 곤충의 유충이 기주를 가해함과 동시에 침입하며, 또한 일반적인 상처를 통해 침입하기도 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 발생생태(developmentCondition) · 문단 4",
+      "text": "침입한 세균은 펙틴분해효소를 분비하여 세포벽 중엽(中葉)의 펙틴질을 분해하고, 또한 섬유소 분해효소로 세포벽 섬유소를 분해하여, 세포사이로 이동하면서 인접한 세포를 파괴함으로서 무름증상을 나타낸다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 벼과나 콩과 작물로 윤작한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 이 병원균은 건조에 약하므로 배수와 통풍이 잘되는 밭을 선택한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000191 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 담배나방 유충을 제거한다."
+    }
+  ]
+}

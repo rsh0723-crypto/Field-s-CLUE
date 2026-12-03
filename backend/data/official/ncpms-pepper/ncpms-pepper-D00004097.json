@@ -1,0 +1,63 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00004097-80a4659fc5bf",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 위조병 · sickKey D00004097",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "위조병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00004097 · 증상(symptoms) · 문단 1",
+      "text": "초기에는 약한 모자이크가 엽맥투명(葉脈透明)으로 나타나며, 진전되면 잎이 위축되기도 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 발생생태(developmentCondition) · 문단 1",
+      "text": "BBWV2는 기주범위가 넓고, 기주가 되는 잡초나 작물이 넓게 분포하고 있어서 전염원은 어느 곳에나 존재하고 있다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 발생생태(developmentCondition) · 문단 2",
+      "text": "BBWV2는 진딧물에 의해 비영속형으로 쉽게 전염된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 발생생태(developmentCondition) · 문단 3",
+      "text": "진딧물 중에서도 복숭아혹진딧물과 목화진딧물의 전염율이 높아서 60～90%나 된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 발생생태(developmentCondition) · 문단 4",
+      "text": "또한 즙액전염이 잘 되어 작업중 전염될 가능성이 많다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 발생생태(developmentCondition) · 문단 5",
+      "text": "그러나 종자전염이나 토양전염은 되지 않는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 발생생태(developmentCondition) · 문단 6",
+      "text": "호주, 미국, 일본, 유럽 등에 분포하고 있으며, 국내에서는 고추 외에 시금치 등에서도 이 바이러스에 의한 병 발생이 확인되었다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 방제방법(preventionMethod) · 문단 1",
+      "text": "○ 등록된 살충제를 살포하여 진딧물을 방제하고, 진딧물의 기주를 제거한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 방제방법(preventionMethod) · 문단 2",
+      "text": "○ 전 작물의 잔재물을 제거하고, 작물의 파종시기 및 이식시기를 조절한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 방제방법(preventionMethod) · 문단 3",
+      "text": "○ 병든 식물체는 일찍 제거한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00004097 · 방제방법(preventionMethod) · 문단 4",
+      "text": "○ 병 발생이 심한 포장은 가지과와 콩과 작물 이외의 비기주작물과 돌려짓기를 한다."
+    }
+  ]
+}

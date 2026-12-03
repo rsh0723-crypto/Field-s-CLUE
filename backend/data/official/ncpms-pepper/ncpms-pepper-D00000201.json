@@ -1,0 +1,71 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000201-884e4af52c64",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 점무늬병, 흰별무늬병 · sickKey D00000201",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "점무늬병, 흰별무늬병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000201 · 증상(symptoms) · 문단 1",
+      "text": "주로 잎에 나타나며 과경, 과탁에 발생하기도 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 증상(symptoms) · 문단 2",
+      "text": "농가에서는 육묘 중 발생하면 피해가 심하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 증상(symptoms) · 문단 3",
+      "text": "고추 잎에 처음에는 작은 갈색점이 생겨 직경 2∼3mm 정도로 확대되면서 중심부는 오목해지고 흰색으로 되며 잎에 수많은 반점이 형성되어 흰별이 흩뿌려진 것같이 된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 종자전염을 할 수 있으며 병든 식물조직에 붙어서 월동하여 다음 해의 작물에 병을 일으킨다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 발생생태(developmentCondition) · 문단 2",
+      "text": "야간 온도 20℃, 주간 온도 30℃ 이하로 내려가는 산간 지방에 발생하기 쉽다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 발생생태(developmentCondition) · 문단 3",
+      "text": "감염 최적 온도는 15℃～25℃ 정도이다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 발생생태(developmentCondition) · 문단 4",
+      "text": "감염에는 온도보다 엽면수분 존재시간이 영향을 미치며 이 시간이 길수록 병 발생이 많아진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 방제방법(preventionMethod) · 문단 1",
+      "text": "피해가 심하지 않아 등록된 약제는 없다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 방제방법(preventionMethod) · 문단 2",
+      "text": "가을에 병든 낙엽 등을 제거하거나 소각하여 다음 해의 전염원을 없앤다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 방제방법(preventionMethod) · 문단 3",
+      "text": "피해를 줄이기 위해서는 정식 전 어린 식물체부터 세밀한 관찰이 필요하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 방제방법(preventionMethod) · 문단 4",
+      "text": "가능하면 스프링클러에 의한 관수를 자제한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 방제방법(preventionMethod) · 문단 5",
+      "text": "식물"
+    },
+    {
+      "locator": "SVC05 sickKey D00000201 · 방제방법(preventionMethod) · 문단 6",
+      "text": "체의 잎이 젖어있는 시간의 길이를 최소화하고 고추와 토마토를 인접해서 재배하지 않는다."
+    }
+  ]
+}
