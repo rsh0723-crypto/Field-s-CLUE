@@ -28,7 +28,10 @@ from app.forecast import NoRedirect
 BASE = "https://apis.data.go.kr/1390802/SoilEnviron/"
 # Operation names are not confirmed (the pages list Korean names only): pass --url with the
 # 요청주소 shown on the approved data.go.kr page if these return 404.
-STANDARD = BASE + "FrtlzrStdUse/getSoilFrtlzrStdUse"
+# 2026-12-03: the standard-use path is named on its data.go.kr page; the soil test paths
+# answered `discover` on the operator PC. The prescription path is still unknown.
+STANDARD = BASE + "FrtlzrStdUse/getSoilFrtlzrQyList"
+CHEMISTRY = BASE + "SoilExam/V2/getSoilExam"
 PRESCRIPTION = BASE + "FrtlzrUse/getSoilFrtlzrUse"
 MAX_BYTES = 2 * 1024 * 1024
 
@@ -94,7 +97,11 @@ def call(url: str, params: dict[str, str], key: str, opener=None) -> dict:
     text = raw.decode("utf-8-sig", errors="replace")
     if key and (key in text or _key(key) in text):
         raise ProbeError("응답에 키가 들어 있어 출력하지 않습니다.")
-    return flatten(text)
+    found = flatten(text)
+    if not found["header"] and not found["items"]:
+        # Unfamiliar shape (2026-12-03: SoilExam answered with neither): show it to read the fields.
+        found["raw_preview"] = " ".join(text.split())[:2000]
+    return found
 
 
 # The prescription page's sample crop code is 01001 and the standard-use page's is 00001, so codes
@@ -144,12 +151,13 @@ def find_standard(name: str, key: str, ranges: str = SURVEY, opener=None, pause:
 # data.go.kr shows these services by base address and Korean operation names only (2026-12-02),
 # so `discover` asks the gateway which path exists: "12 NO_OPENAPI_SERVICE" means no such path.
 CANDIDATES = {
-    "FrtlzrStdUse": ["", "/getSoilFrtlzrStdUse", "/getFrtlzrStdUse", "/getFrtlzrStdUseList",
-                     "/getSoilFrtlzrStdUseInfo", "/getFrtlzrStdUseInfo", "/getStdUse"],
-    "FrtlzrUse": ["", "/getSoilFrtlzrUse", "/getFrtlzrUse", "/getSoilFrtlzrUseInfo",
-                  "/getSoilFrtlzrRiceUse", "/getSoilFrtlzrCropUse", "/getRiceFrtlzrUse",
-                  "/getCropFrtlzrUse", "/getFrtlzrUseRice", "/getFrtlzrUseCrop",
-                  "/getFrtlzrUseInfo", "/getRiceFrtlzrUseInfo", "/getCropFrtlzrUseInfo"],
+    "FrtlzrStdUse": ["/getSoilFrtlzrQyList"],
+    # Same naming family as getSoilFrtlzrQyList / getSoilExam; first round (get…Use…) failed.
+    "FrtlzrUse": ["/getSoilFrtlzrExamList", "/getSoilFrtlzrExamRiceList", "/getSoilFrtlzrList",
+                  "/getSoilFrtlzrRiceList", "/getSoilFrtlzrCropList", "/getSoilFrtlzrQyExamList",
+                  "/getSoilFrtlzrPrscList", "/getSoilFrtlzrPrscrptnList", "/getSoilFrtlzrUseList",
+                  "/getSoilFrtlzrRiceQyList", "/getSoilFrtlzrCropQyList", "/getSoilFrtlzrExam",
+                  "/V2/getSoilFrtlzrExamList", "/V2/getSoilFrtlzrQyList"],
     "SoilExam/V2": ["", "/getSoilExam", "/getSoilExamList", "/getSoilExamInfo",
                     "/getSoilExamDetail", "/getSoilExamChem", "/getSoilExamDetailInfo"],
 }
@@ -194,7 +202,7 @@ def main(argv=None) -> int:
     discoverer.add_argument("--service", choices=sorted(CANDIDATES), action="append",
                             help="기본: 세 서비스 모두")
     chemistry = commands.add_parser("chemistry", help="토양검정 화학성 상세정보 V2")
-    chemistry.add_argument("--url", required=True, help="data.go.kr 상세 페이지의 요청주소")
+    chemistry.add_argument("--url", default=CHEMISTRY)
     place = chemistry.add_mutually_exclusive_group(required=True)
     place.add_argument("--pnu")
     place.add_argument("--stdg", help="법정동코드 10자리")

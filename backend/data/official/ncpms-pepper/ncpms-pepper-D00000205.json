@@ -1,0 +1,47 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000205-d53e875701d8",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 겹무늬병 · sickKey D00000205",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "겹무늬병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000205 · 증상(symptoms) · 문단 1",
+      "text": "잎에 주로 발생하며 처음에는  갈색의 작은 점무늬로 나타나고, 진전되면 암갈색의 부정형 겹무늬 병반으로 확대된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000205 · 증상(symptoms) · 문단 2",
+      "text": "후에 병반들이 서로 융합하여 커지고 잎이 마른다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000205 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 종자 혹은 병든 부위에서 균사나 분생포자의 형태로 겨울을 지난 후, 분생포자를 형성하여 공기전염 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000205 · 발생생태(developmentCondition) · 문단 2",
+      "text": "고온,다습한 시기의 노지재배에서 간혹 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000205 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 종자를 소독하거나 건전 종자를 사용한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000205 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 생육을 건전하게 관리하다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000205 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 병든 식물체는 일찍 제거한다."
+    }
+  ]
+}

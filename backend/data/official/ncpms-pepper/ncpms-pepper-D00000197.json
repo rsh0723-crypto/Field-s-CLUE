@@ -1,0 +1,71 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000197-768b4f6187f0",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 흰가루병 · sickKey D00000197",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "흰가루병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000197 · 증상(symptoms) · 문단 1",
+      "text": "주로 잎에 발병하고 발병 초기에는 잎 뒷면의 한 부분이 흰 가루가 묻은 것처럼 보이는데, 이것은 흰가루병균이 잎 표면에 정착한 후 만들어낸 분생포자이다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 증상(symptoms) · 문단 2",
+      "text": "병이 진전되면 잎 뒷면은 지저분하게 흰 가루가 퍼지고 오래된 병반 주위에 흑색소립으로 보이는 자낭각이 형성된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 증상(symptoms) · 문단 3",
+      "text": "잎의 앞뒷면에 발생하며 뒷면에 병이 더 심하게 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 증상(symptoms) · 문단 4",
+      "text": "병 발생이 지속되면 잎은 점차 누렇게 변하고 얼룩덜룩해지면서 아래 잎부터 말라 떨어진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 발생생태(developmentCondition) · 문단 1",
+      "text": "고추와 오크라,  토마토, 가지, 오이 등이 병 발생 기주로 알려져 있다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 발생생태(developmentCondition) · 문단 2",
+      "text": "시설재배지와 가을 날씨가 건조할 때 심하게 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 발생생태(developmentCondition) · 문단 3",
+      "text": "분생포자는 공기전염되며, 건조한 조건하에서는 80일간 전염원 능력이 유지된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 발생생태(developmentCondition) · 문단 4",
+      "text": "흰가루병균은 하우스 내에서도 난방기가 설치된 곳이나 남쪽 출입구 부근에서 많이 발생하는 것을 볼 수 있다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 병든 잎은 일찍 제거하여 초기 전염원을 없앤다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 질소비료의 지나친 사용을 피하고 과번무 하지 않게 관리한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 방제방법(preventionMethod) · 문단 3",
+      "text": "- 다소 건조하고 서늘한 조건에서 많이 발생하므로, 다른 병의 발생을 조장하지 않는한 온도와\r\n    습도를 높여준다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 방제방법(preventionMethod) · 문단 4",
+      "text": "- 내부기생성 병원균이므로 침투이행성 등록약제를 살포한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000197 · 방제방법(preventionMethod) · 문단 5",
+      "text": "- 발병 초 예방적으로 등록약제를 살포하는 것이 효과적이다."
+    }
+  ]
+}

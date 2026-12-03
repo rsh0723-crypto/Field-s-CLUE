@@ -127,3 +127,12 @@ def test_discover_marks_paths_the_gateway_does_not_know():
 
     found = discover("SoilExam/V2", KEY, Gateway({}), sleep=lambda _: None)
     assert [item["path"] for item in found if item["exists"]] == ["SoilExam/V2/getSoilExamInfo"]
+
+
+def test_unfamiliar_responses_come_with_a_preview():
+    class Odd(Fake):
+        def open(self, request, timeout):
+            return Ctx("<response><body><data><PNU_CD>1</PNU_CD></data></body></response>")
+
+    found = call(soil_probe.CHEMISTRY, {"STDG_CD": "5271033000"}, KEY, Odd({}))
+    assert "<PNU_CD>1</PNU_CD>" in found["raw_preview"]

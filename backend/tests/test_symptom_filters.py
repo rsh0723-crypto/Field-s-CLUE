@@ -128,3 +128,12 @@ def test_unsure_or_negative_descriptions_add_no_sign():
     out = suggest("", SIGNS, marked_unknown, image=b"\xff\xd8x")["suggestions"]
     # The model's 'unknown' is kept; the description does not turn it into 'support'.
     assert [(s["clue_id"], s["state"]) for s in out] == [(BASE, "unknown")]
+
+
+def test_white_mold_of_other_diseases_is_not_blight_spore_mass():
+    from app.agent.symptom_filters import everyday_suggest
+
+    signs = {"CLUE_WHITE_SPORE_MASS"}
+    assert everyday_suggest("썩은 줄기에 하얀 곰팡이가 폈어요", signs) == ["CLUE_WHITE_SPORE_MASS"]
+    assert everyday_suggest("줄기에 흰 곰팡이가 자라고 검은 덩어리가 생겼어요", signs) == []
+    assert everyday_suggest("열매 꼭지부터 썩고 하얀 곰팡이실이 자라요", signs) == []

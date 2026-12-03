@@ -1,0 +1,43 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000196-ec07a9555afe",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 검은점열매썩음병 · sickKey D00000196",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "검은점열매썩음병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000196 · 증상(symptoms) · 문단 1",
+      "text": "과실에 주로 발생하며 처음에는 작고 검은 점무늬가 불규칙한 모양으로 생기고, 진전되면 원형 내지 타원형의 흰 병반으로 확대된다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000196 · 증상(symptoms) · 문단 2",
+      "text": "병반의 내부에는 검은 점으로 보이는 병자각이 산재(散在)하고, 병반의 테두리는 암갈색 내지 흑색을 띤다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000196 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 과실에서 자낭각 혹은 병자각의 형태로 겨울을 지난 후, 자낭포자나 병포자를 형성하여 공기전염 하며, 포장에서의 병 발생은 주로 병포자(α포자)에 의해서 이루어진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000196 · 발생생태(developmentCondition) · 문단 2",
+      "text": "노지포장에서의 병 발생은 여름부터 가을 수확기까지 계속되는데, 태양열 혹은 생리장해 등에 의해 과실에 상처가 있을 경우 병원균의 감염이 쉽게 이루어진다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000196 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 병든 열매는 제거하여 불 태운다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000196 · 방제방법(preventionMethod) · 문단 2",
+      "text": "- 관리를 철저히 하여 생리장해 등에 의한 과실의 상처가 생기지 않도록 한다"
+    }
+  ]
+}

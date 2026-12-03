@@ -102,7 +102,7 @@ def test_d4_rejects_wrong_files_and_scopes(tmp_path):
     with pytest.raises(LoadError, match="열 구성"):
         from_d4_file(d4_csv(tmp_path, header=["a", "b"]), "고추", "탄저병")
     with pytest.raises(LoadError, match="분석 범위"):
-        from_d4_file(d4_csv(tmp_path), "고추", "흰가루병")
+        from_d4_file(d4_csv(tmp_path), "고추", "합성없는병")
     with pytest.raises(LoadError, match="행이 없습니다"):
         from_d4_file(d4_csv(tmp_path, rows=ROWS[1:2]), "고추", "탄저병")
     cp949 = d4_csv(tmp_path, encoding="cp949")

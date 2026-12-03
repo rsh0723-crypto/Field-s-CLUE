@@ -80,6 +80,11 @@ py -3 -m uv run --directory backend python -m app.soil_probe chemistry --url <�
   응답한 작물 전체(`crops`)·결과 코드별 건수(`result_codes`)·멈춘 이유(`stopped`)를 보여 준다. 고추가 없으면 `--ranges`로 넓힌다(최대 `--max-calls` 400회).
 - 2026-12-02 실제 호출: 추정한 경로 `FrtlzrStdUse/getSoilFrtlzrStdUse`는 `NO_OPENAPI_SERVICE_ERROR`(12, 서비스 없음).
   기본 주소는 `SoilEnviron/FrtlzrStdUse`·`FrtlzrUse`·`SoilExam/V2`(사용자 확인). `discover`가 후보 경로를 시도해 '서비스 없음'이 아닌 것을 찾는다.
+- 2026-12-03 확인: 토양검정 `SoilExam/V2/getSoilExam`·`getSoilExamList`는 존재(운영자 PC `discover`). 표준사용량은
+  data.go.kr 페이지에 `FrtlzrStdUse/getSoilFrtlzrQyList`로 나와 기본값으로 바꿨다. 비료사용처방(`FrtlzrUse`)은 첫 후보가 모두 '서비스 없음'이라 이름 규칙이 같은 후보로 다시 찾는다.
+- 2026-12-03 운영자 PC 결과: 표준사용량 작물코드 고추(노지재배) **04001**, 시설재배 04002, 밀식재배 04003, 꽈리고추(시설) 04005
+  (`backend/data/knowledge/fertilizer-crops.json`). 코드는 앞 두 자리가 작물 묶음(00 벼, 01 식량, 02 유지, 03 서류, 04 과채, 05 근채, 06 인경, 07 엽채, 08 산채).
+  비료사용처방 두 번째 후보도 모두 '서비스 없음' → data.go.kr 상세기능의 미리보기 주소로 확인 필요. 토양검정(`getSoilExam`, 법정동코드)은 빈 응답 → `raw_preview`로 응답 모양 확인.
 - 요청 경로(operation 이름)는 페이지에 한글 이름만 있어 추정값이다. 404가 나면 data.go.kr 마이페이지 → 활용신청 상세의 **요청주소**를 `--url`로 넘긴다. 토양검정 화학성 V2는 요청주소가 확인되지 않아 `--url`이 필수다.
 - 출력은 터미널에만. 키는 출력하지 않고, 응답에 키가 섞이면 출력을 멈춘다.
 

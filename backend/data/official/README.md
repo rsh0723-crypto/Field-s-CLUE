@@ -47,6 +47,22 @@ uv run --no-sync python -m app.knowledge.official_passages retire <예전 출처
 `relation_drafts load` → `show` → 사용자 `review`로 적용한다. 적재만으로는 판단에 쓰이지 않는다.
 
 
+## NCPMS 고추 병 전체 (`ncpms-pepper/`, 2026-12-03 수집)
+
+- `ncpms-pepper/ncpms-catalog-pepper.json`: 고추 병 25개 목록(`scopes.py`가 읽어 분석 범위로 등록). `ncpms-pepper-D*.json`: 병 22개 원문.
+- 탄저병(D00000195)·역병(D00000198) 파일은 위 표의 기존 원문과 겹쳐 지웠다(기존 관계표가 그 문단을 인용). TSWV(D00004471)는 응답에 설명이 없어 원문 파일이 없다.
+- 바이러스 묶음은 `backend/data/knowledge/disease-groups.json`(사람 검토 대상).
+- 관계표 초안: `relations-pepper-ncpms.csv`([검토 절차](../../../docs/relation-review.md)).
+
+Render Shell 적재 순서(`backend`):
+
+```bash
+uv run --no-sync alembic upgrade head
+uv run --no-sync python -m app.knowledge.official_passages load-dir data/official/ncpms-pepper
+uv run --no-sync python -m app.knowledge.relation_drafts load data/official/relations-pepper-ncpms.csv
+uv run --no-sync python -m app.knowledge.relation_drafts show --status draft --topic 흰가루병
+```
+
 ## NCPMS 고추 병 전체 받기 (사용자 PC, DB 변경 없음)
 
 [0006](../../../docs/decisions/0006-all-pepper-diseases.md). 저장소 루트 `.env`에 `NCPMS_OPENAPI_KEY`가 있는 PC에서, 저장소 루트에서 실행한다(`--directory backend`라서 `--out-dir`은 backend 기준).

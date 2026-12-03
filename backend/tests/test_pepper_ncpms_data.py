@@ -1,0 +1,76 @@
+"""0006 PR C: the committed NCPMS pepper files and draft relations load, and the rules use them.
+
+Real committed data (official text, Claude drafts), reviewed here only inside the test DB.
+"""
+
+import csv
+from pathlib import Path
+
+import pytest
+from test_checklists import farm
+from test_records import connect
+
+from app.database import database_engine
+from app.knowledge.official_passages import load, load_dir, read_manifest
+from app.knowledge.relation_drafts import load as load_relations
+from app.knowledge.relation_drafts import review
+from app.knowledge.scopes import all_scopes, scopes_for_crop
+
+OFFICIAL = Path(__file__).resolve().parents[1] / "data" / "official"
+CSVS = ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv")
+
+
+def ids(name):
+    with (OFFICIAL / name).open(encoding="utf-8") as stream:
+        return [row["relation_id"] for row in csv.DictReader(stream)]
+
+
+@pytest.fixture
+def engine(app_url):
+    engine = database_engine(app_url)
+    for path in sorted(OFFICIAL.glob("*.json")):
+        load(engine, read_manifest(path))
+    results = load_dir(engine, OFFICIAL / "ncpms-pepper")
+    assert all("error" not in result for _, result in results), results
+    yield engine
+    engine.dispose()
+
+
+def test_catalog_registers_every_pepper_disease_and_the_virus_group():
+    scopes = scopes_for_crop("고추")
+    assert len(scopes) == 25
+    viruses = {s.topic for s in all_scopes() if s.group == "바이러스병"}
+    assert {"모자이크병", "원형반점병", "토마토반점위조바이러스(TSWV)"} <= viruses
+
+
+def test_drafts_cite_loaded_passages_of_their_own_disease(engine):
+    counts = [load_relations(engine, OFFICIAL / name) for name in CSVS]
+    assert counts[1]["new"] == len(ids(CSVS[1])) and counts[1]["back_to_draft"] == 0
+    assert counts[0]["back_to_draft"] == 0  # shared ids keep the reviewed labels
+
+
+@pytest.fixture
+def reviewed(engine):
+    for name in CSVS:
+        load_relations(engine, OFFICIAL / name)
+        review(engine, ids(name), "운영자(원문 대조)")
+    return engine
+
+
+def assess(client, fid, *signs):
+    obs = ",".join(f"{sign}:support" for sign in signs)
+    return client.get(f"/farms/{fid}/symptoms/assess", params={"obs": obs}).json()
+
+
+def test_reviewed_relations_judge_diseases_groups_and_narrow(reviewed):
+    with connect(reviewed.url.render_as_string(hide_password=False)) as client:
+        fid = farm(client)
+        powdery = assess(client, fid, "CLUE_LEAF_WHITE_POWDER")
+        virus = assess(client, fid, "CLUE_LEAF_MOSAIC")
+        sunken = assess(client, fid, "CLUE_FRUIT_SUNKEN_ROUND_SPOT")
+        both = assess(client, fid, "CLUE_FRUIT_SUNKEN_ROUND_SPOT", "CLUE_FRUIT_CONCENTRIC_RINGS")
+    assert powdery["judgment"]["title"] == "흰가루병 의심"
+    assert virus["judgment"]["title"] == "바이러스병 의심"
+    assert len(virus["judgment"]["members"]) == 4
+    assert sunken["judgment"]["status"] == "held" and sunken["next_sign"]  # 탄저병 or 검은곰팡이병
+    assert both["judgment"]["title"] == "탄저병 의심"

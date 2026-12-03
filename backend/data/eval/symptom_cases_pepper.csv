@@ -1,0 +1,31 @@
+case_id,group,text,expected_signs,expected_judgment,note
+P01,흰가루병,잎 뒷면에 하얀 가루가 묻은 것처럼 보여요,CLUE_LEAF_WHITE_POWDER,흰가루병,원문과 비슷한 표현
+P02,흰가루병,고춧잎 뒤에 밀가루 뿌린 것 같은 게 있어요,CLUE_LEAF_WHITE_POWDER,흰가루병,초보 말투
+P03,바이러스·묶음,잎에 얼룩덜룩한 모자이크 무늬가 생겼어요,CLUE_LEAF_MOSAIC,바이러스병,여러 바이러스 공통 단서 → 묶음 판정
+P04,바이러스·묶음,잎맥이 투명하게 보이고 잎이 쪼그라들었어요,CLUE_LEAF_VEIN_CLEARING;CLUE_LEAF_SHRINK,바이러스병,BBWV·모자이크병 공통
+P05,바이러스,새로 나온 잎이 좁고 쪼그라들어 고사리잎처럼 돼요,CLUE_NEW_LEAF_NARROW_FERN,모자이크병,모자이크병(CMV) 원문에만 있는 단서
+P06,바이러스,열매에 둥근 고리 무늬가 생기고 모양이 비뚤어졌어요,CLUE_FRUIT_RING_SPOT_DEFORM,원형반점병,TSWV 원문(원형반점병 항목)
+P07,풋마름병,잎이 푸른 채로 갑자기 시들었어요,CLUE_GREEN_WILT,풋마름병,
+P08,풋마름병,줄기를 잘라 물에 넣으니 우유 같은 물이 나와요,CLUE_STEM_CUT_WHITE_OOZE,풋마름병,
+P09,시들음병,아랫잎부터 시들고 누렇게 변하면서 천천히 죽어요,CLUE_LOWER_LEAF_WILT_SLOW,시들음병,
+P10,시들음병,뿌리가 불에 탄 것처럼 까맣고 껍질이 쉽게 벗겨져요,CLUE_ROOT_BURNT_BLACK,시들음병,
+P11,무름병,고추가 물러 썩고 속이 비었는데 냄새가 심해요,CLUE_FRUIT_SOFT_ROT_ODOR,무름병,
+P12,검은곰팡이병,열매 병반 안에 검은 곰팡이가 잔뜩 생겼어요,CLUE_FRUIT_BLACK_MOLD_IN_LESION,검은곰팡이병,
+P13,검은점열매썩음병,열매에 작고 검은 점이 생기더니 하얀 병반으로 커졌어요,CLUE_FRUIT_BLACK_DOTS_WHITE_LESION,검은점열매썩음병,
+P14,점무늬병,잎 병반 안에 검은 점이 있고 오래된 건 찢어져 구멍이 났어요,CLUE_LESION_BLACK_DOTS_HOLES,점무늬병,
+P15,흰별무늬병,잎에 가운데가 하얀 작은 점들이 별처럼 잔뜩 생겼어요,CLUE_LEAF_WHITE_STAR_SPOTS,"점무늬병, 흰별무늬병",NCPMS 병명 그대로
+P16,흰무늬병,잎에 모양이 일정하지 않은 하얀 반점이 있어요,CLUE_LEAF_IRREGULAR_WHITE_SPOT,흰무늬병,
+P17,궤양병,잎에 물집 같은 작은 흰 반점이 생겼어요,CLUE_LEAF_BLISTER_WHITE_SPOT,궤양병,
+P18,세균점무늬병,잎 반점 둘레에 노란 테두리가 생겼어요,CLUE_SPOT_YELLOW_HALO,세균점무늬병,
+P19,겹무늬병,잎 병반이 진한 갈색 겹무늬로 번져요,CLUE_LEAF_DARK_CONCENTRIC_LESION,겹무늬병,
+P20,잿빛곰팡이병,꽃 달린 쪽부터 열매가 회색으로 물러 썩어요,CLUE_FRUIT_GRAY_ROT_FROM_FLOWER,잿빛곰팡이병,
+P21,잿빛곰팡이병,썩은 데 잿빛 곰팡이가 피었어요,CLUE_GRAY_MOLD,잿빛곰팡이병,
+P22,갈색점무늬병,잎 병반 가운데 개구리 눈 같은 작은 원이 있어요,CLUE_LEAF_FROG_EYE,갈색점무늬병,
+P23,꼭지썩음병,열매 꼭지부터 물러 썩고 하얀 곰팡이실이 자라요,CLUE_FRUIT_STEM_END_ROT,꼭지썩음병,
+P24,균핵병,땅 가까운 줄기에 흰 곰팡이가 자라고 검은 덩어리가 생겼어요,CLUE_STEM_WHITE_MYCELIUM;CLUE_BLACK_SCLEROTIA,균핵병,
+P25,잘록병,어린 모가 잘록해지더니 쓰러져 죽어요,CLUE_SEEDLING_DAMPING_OFF,잘록병,
+P26,보류·구분 필요,잎에 갈색 작은 점무늬가 생겼어요,CLUE_LEAF_SMALL_BROWN_SPOTS,보류,점무늬병·흰별무늬병·겹무늬병 공통 → 좁히기 질문
+P27,보류·구분 필요,열매에 약간 움푹 들어간 둥근 반점이 있어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,보류,탄저병·검은곰팡이병 공통 → 좁히기 질문
+P28,보류·여러 병,잎에 흰 가루가 있고 열매는 꽃 달린 쪽부터 회색으로 물러 썩어요,CLUE_LEAF_WHITE_POWDER;CLUE_FRUIT_GRAY_ROT_FROM_FLOWER,보류,한 병에 모두 맞지 않음
+P29,탄저병,열매에 움푹한 둥근 반점이 겹무늬로 커져요,CLUE_FRUIT_SUNKEN_ROUND_SPOT;CLUE_FRUIT_CONCENTRIC_RINGS,탄저병,두 단서를 모두 가진 병은 탄저병
+P30,역병,땅에 닿은 줄기가 짙은 회갈색으로 썩었어요,CLUE_STEM_BASE_DARK_ROT,역병,

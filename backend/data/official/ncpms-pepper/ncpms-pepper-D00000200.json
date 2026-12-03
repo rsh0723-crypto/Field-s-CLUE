@@ -1,0 +1,39 @@
+{
+  "format": "fields-clue-official-passages/1",
+  "source": {
+    "id": "NCPMS-D00000200-b3b8947f31c2",
+    "title": "NCPMS 병 상세정보(SVC05) · 고추 흰무늬병 · sickKey D00000200",
+    "url": "https://ncpms.rda.go.kr/npmsAPI/service",
+    "publisher": "농촌진흥청 국가농작물병해충관리시스템(NCPMS)",
+    "license": "사용자 확인(2026-11-22): 대회 시연 용도 이용 · NCPMS 이용약관 원문은 미대조",
+    "license_status": "confirmed",
+    "crop": "고추",
+    "topic": "흰무늬병",
+    "acquisition": "api_response",
+    "acquisition_note": "운영자가 NCPMS SVC05를 HTTPS로 조회해 증상·발생생태·방제방법 필드만 옮김. HTML 태그 제거.",
+    "collected_at": "2026-12-03T00:54:41.506141Z",
+    "source_date": null
+  },
+  "passages": [
+    {
+      "locator": "SVC05 sickKey D00000200 · 증상(symptoms) · 문단 1",
+      "text": "잎에 부정형의 흰 반점으로 나타난다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000200 · 증상(symptoms) · 문단 2",
+      "text": "병반의 주위는 암갈색 내지 흑색을 띠고, 융합한 병반들은 부정형으로 약간 확대되나 그다지 많이 진전되지는 않는다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000200 · 발생생태(developmentCondition) · 문단 1",
+      "text": "병원균은 병든 잎에서 균사와 분생포자로 겨울을 지난 후, 분생포자를 형성하여 공기전염 한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000200 · 발생생태(developmentCondition) · 문단 2",
+      "text": "주로 여름과 가을철의 노지포장에서 간혹 발생한다."
+    },
+    {
+      "locator": "SVC05 sickKey D00000200 · 방제방법(preventionMethod) · 문단 1",
+      "text": "- 재배 시 비배관리(肥培管理)에 유의한다."
+    }
+  ]
+}
