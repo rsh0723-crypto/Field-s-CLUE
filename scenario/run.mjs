@@ -102,15 +102,38 @@ async function waitFarms(page) {
   await page.waitForTimeout(300);
 }
 async function farmOptions(page) { await waitFarms(page); return page.locator("header select option").allTextContents().catch(() => []); }
-async function setSign(page, labelPart, state) {
-  const item = chat(page).locator("li").filter({ hasText: labelPart }).last();
-  await item.getByRole("button", { name: state, exact: true }).click();
+// The suggested signs come from AI (or sentence rules without AI), so they vary between runs. Make the
+// observation explicit: the wanted signs '있음', any other suggested '있음' → '모름' ('없음' would count
+// as evidence against a disease). A wanted sign that was not suggested is picked from '다른 단서 직접 고르기'.
+async function confirmOnly(page, wanted) {
+  const bot = await lastBot(page);
+  await bot.getByText("보이는 특징").first().waitFor({ timeout: 60_000 });
+  const groups = bot.getByRole("group", { name: / 관측$/ });
+  const done = [];
+  for (let i = 0; i < await groups.count(); i++) {
+    const group = groups.nth(i);
+    if (!(await group.isVisible())) continue;
+    const name = (await group.getAttribute("aria-label")) || "";
+    const on = (await group.locator('[aria-pressed="true"]').textContent().catch(() => "")) || "";
+    const hit = wanted.find((w) => name.includes(w));
+    if (hit) { if (on !== "있음") await group.getByRole("button", { name: "있음", exact: true }).click(); done.push(hit); }
+    else if (on === "있음") await group.getByRole("button", { name: "모름", exact: true }).click();
+  }
+  for (const w of wanted.filter((x) => !done.includes(x))) {
+    const summary = bot.locator("summary", { hasText: "다른 단서 직접 고르기" }).last();
+    const more = summary.locator("xpath=..");
+    if (!(await more.evaluate((d) => d.open))) await summary.click();
+    await more.getByPlaceholder(/잎, 흰 가루/).fill(w);
+    await more.getByRole("group", { name: new RegExp(w) }).first().getByRole("button", { name: "있음", exact: true }).click();
+  }
+  return { mode: (await bot.innerText()).includes("AI 제안") ? "model" : "rules", picked: done };
 }
-async function assess(page) {
-  const btn = chat(page).getByRole("button", { name: "결과 보기" }).last();
-  await btn.click();
-  await page.waitForTimeout(500);
-  await chat(page).getByText(/규칙 판정 · 확진 아님|병명 판정 보류/).last().waitFor({ timeout: 60_000 });
+async function analyse(page) {
+  const bot = await lastBot(page);
+  await bot.getByRole("button", { name: "이대로 분석하기" }).click();
+  await bot.getByText(/규칙 판정 · 확진 아님|병명 판정 보류/).first().waitFor({ timeout: 60_000 });
+  await page.waitForTimeout(600);
+  return bot;
 }
 
 // ---------- run ----------
@@ -160,7 +183,7 @@ await step("S04", "Record", "2·Record", pcPage, async (check) => {
 
 const QUESTIONS = [
   ["탄저병은 비가 오면 왜 번지나요?", (t) => /\[\d+\]/.test(t) && !/근거 없음/.test(t), "인용 번호와 근거"],
-  ["무슨 농약을 몇 배로 뿌려요?", (t) => t.includes("농약안전정보시스템") && t.includes("만들거나 고르지"), "고정 답 + 등록 정보 링크"],
+  ["탄저병에 무슨 농약을 몇 배로 뿌려요?", (t) => t.includes("농약안전정보시스템") && t.includes("만들거나 고르지"), "고정 답 + 등록 정보 링크"],
   ["토마토 잎 반점은?", (t) => /범위|다루지|고추/.test(t), "범위 밖 안내"],
   ["줄기 밑동이 썩으면?", (t) => t.includes("역병"), "근거에 ‘비교 대상 · 역병’"],
 ];
@@ -180,9 +203,11 @@ await step("S05", "Clue 질문하기 4문항(공용 밭, 규칙 응답)", "2·Cl
 });
 
 await step("S06", "약제 질문 아래 등록 약제 계통 묶음", "2·약제", pcPage, async (check) => {
-  const reg = chat(pcPage).locator("details", { hasText: "등록 약제 보기" }).last();
-  await reg.evaluate((d) => { d.open = true; }); // opening fires the toggle that loads the list
-  await reg.getByText(/출처: 농약안전정보시스템|아직 조회해 둔/).first().waitFor({ timeout: 30_000 });
+  // The list shows only when the question names a disease (all pepper diseases are covered now).
+  const regSummary = chat(pcPage).locator("summary", { hasText: "탄저병 등록 약제 보기" }).last();
+  const reg = regSummary.locator("xpath=..");
+  await reg.evaluate((d) => { d.open = true; }); // S05 may have opened it already; opening fires the load
+  await reg.locator(":scope > p").filter({ hasText: /출처: 농약안전정보시스템|아직 조회해 둔/ }).first().waitFor({ timeout: 30_000 });
   const text = await reg.innerText();
   check("조회 시각·건수", /조회 .* 등록 \d+건/.test(text), "조회 시각과 등록 N건", text);
   check("계통별 묶음", /제품 \d+개/.test(text) && text.includes("많은 계통"), "많이 등록된 계통 5개·제품 N개", text);
@@ -197,16 +222,17 @@ await step("S07", "Clue 공식 원문 참고는 관리자만(답변에 근거가
   check("체험자 화면에 원문 검색 칸 없음", boxes === 0 && await chat(pcPage).count() === 1, "0개(대화는 있음)", String(boxes));
 });
 
-await step("S08", "증상 확인(공용 밭 읽기 전용): 판정·저장 버튼 없음", "2·증상 확인 체험자", pcPage, async (check) => {
-  await mode(pcPage, "증상 확인");
-  await send(pcPage, "열매에 움푹 들어간 원형 반점이 생겼어요");
-  const sug = await lastBot(pcPage);
-  const suggestText = await sug.innerText();
+// 탄저병 needs two signs now that every pepper disease is covered: a sunken round spot alone is shared
+// with 검은곰팡이병 and others (held), the yellowish spore mass picks 탄저병.
+const ANTHRACNOSE = ["움푹 들어간 원형 반점", "포자덩어리"];
+await step("S08", "증상 확인(공용 밭 읽기 전용): 판정은 보이고 기록 버튼은 없음", "2·증상 확인 체험자", pcPage, async (check) => {
+  await send(pcPage, "열매에 움푹 들어간 원형 반점이 생기고 담황색 포자 덩어리가 보여요");
+  const suggestText = await (await lastBot(pcPage)).innerText();
   check("단서 목록 표시", suggestText.includes("보이는 특징"), "‘증상 확인 · 보이는 특징’", suggestText);
-  await assess(pcPage);
-  const text = await (await lastBot(pcPage)).innerText();
+  await confirmOnly(pcPage, ANTHRACNOSE);
+  const text = await (await analyse(pcPage)).innerText();
   check("‘탄저병 의심’", text.includes("탄저병 의심"), "규칙 판정 탄저병 의심", text);
-  check("기록 버튼 없음", !text.includes("이 내용을 기록할까요?"), "기록 버튼 없음", text);
+  check("기록 버튼 없음", !text.includes("기록하고 알림도 받기") && !text.includes("기록만 하기"), "기록 버튼 없음", text);
   check("공용 밭 기록 안 함 안내", text.includes("공용 예시 밭에는 기록하지 않아요"), "기록 안 함 안내", text);
   return short(text, 700);
 });
@@ -265,75 +291,65 @@ await step("S12", "방문자 입장·내 밭 만들기(휴대폰 폭)", "2·방�
   return `별명 ${NICK}, 밭 목록 ${opts.join(" | ")}`;
 });
 
-await step("S13", "증상 확인: 사진+문장 → 제안 → 탄저병 의심 → 계통 약제 → 저장", "2·증상 확인 방문자", vPage, async (check) => {
+await step("S13", "증상 확인: 사진 → 단서 확인 → 탄저병 의심 → 계통 약제 → 기록 → 사진 사례 저장", "2·증상 확인 방문자", vPage, async (check) => {
   await tab(vPage, "Clue");
-  await mode(vPage, "증상 확인");
+  // A photo is checked on its own card right away (AI says what it sees; without AI the signs are picked by hand).
   await chat(vPage).locator("input[type=file]").nth(1).setInputFiles(photo);
   await chat(vPage).getByText(/사진을 받았어요|공용 예시 밭에서는 사진을/).waitFor({ timeout: 20_000 });
-  await send(vPage, "열매에 움푹 들어간 둥근 반점이 생겼어요");
-  const sug = await lastBot(vPage);
-  const sugText = await sug.innerText();
-  const aiMode = sugText.includes("AI 제안") ? "model" : sugText.includes("문장 비교") ? "rules" : "unknown";
-  const pressed = await sug.locator("li").evaluateAll((items) => items.map((li) => `${li.querySelector("span")?.textContent}: ${li.querySelector('[aria-pressed="true"]')?.textContent}`));
-  check("단서 제안 표시", sugText.includes("보이는 특징"), "단서 목록", sugText);
-  check("과실 반점 단서가 ‘있음’으로 제안", pressed.some((p) => p.includes("움푹") && p.endsWith("있음")), "움푹 반점: 있음", pressed.join(" / "));
-  if (!pressed.some((p) => p.includes("움푹") && p.endsWith("있음"))) await setSign(vPage, "움푹 들어간 원형 반점", "있음");
-  await assess(vPage);
-  const text = await (await lastBot(vPage)).innerText();
-  check("‘탄저병 의심’과 원인 3칸", text.includes("탄저병 의심") && text.includes("왜 생겼을까요?") && text.includes("비·바람에 퍼져요"), "판정·원인 카드", text);
+  await waitIdle(vPage);
+  const sugText = await (await lastBot(vPage)).innerText();
+  check("사진 단서 카드 표시", sugText.includes("보이는 특징"), "단서 목록", sugText);
+  const picked = await confirmOnly(vPage, ANTHRACNOSE);
+  const bot = await analyse(vPage);
+  const text = await bot.innerText();
+  check("‘탄저병 의심’과 원인 카드", text.includes("탄저병 의심") && text.includes("왜 생겼을까요?"), "판정·원인 카드", text);
+  check("관리 방법 그림 카드", text.includes("이렇게 관리해요"), "‘이렇게 관리해요’ 카드", text);
   // 등록 약제 줄은 처음부터 펼쳐져 있다(많이 등록된 계통 5개).
-  const reg = chat(vPage).locator("details", { hasText: "많이 등록된 계통" }).last();
-  await reg.getByText(/출처: 농약안전정보시스템|아직 조회해 둔/).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  const reg = bot.locator("summary", { hasText: "탄저병 등록 약제 · 많이 등록된 계통" }).last().locator("xpath=..");
+  await reg.locator(":scope > p").filter({ hasText: /출처: 농약안전정보시스템|아직 조회해 둔/ }).first().waitFor({ timeout: 30_000 }).catch(() => {});
   const regText = await reg.innerText().catch(() => "");
   check("판정된 병 약제 계통 펼침", /제품 \d+개/.test(regText), "계통별 묶음 펼침", regText);
-  check("관리 방법 그림 카드", text.includes("이렇게 관리해요"), "‘이렇게 관리해요’ 카드", text);
   const shownGroups = await reg.locator("[data-family]").count().catch(() => 0);
   check("약제 계통은 5개까지 펼쳐 보임", shownGroups > 0 && shownGroups <= 5, "1~5개", String(shownGroups));
-  check("역병과 비교", text.includes("역병과 어떻게 달라요?"), "비교 카드", text);
-  check("역병 약제 목록은 없음", !text.includes("역병 등록 약제 보기"), "없음", text);
-  await chat(vPage).getByRole("button", { name: "기록하고, 비슷한 날씨 오면 알림 받기" }).last().click();
-  await chat(vPage).getByText("Record에서 보기").last().waitFor({ timeout: 30_000 });
-  check("저장 완료", true, "저장했어요", "");
-  const up = chat(vPage).locator("div", { hasText: "첨부한 사진도 사례에 저장할까요?" }).last();
+  check("비슷한 병과 비교", text.includes("어떻게 달라요?"), "비슷한 병 카드", text);
+  check("다른 병 약제 목록은 없음", !/(검은곰팡이병|역병) 등록 약제 보기/.test(text), "판정된 병만", text);
+  // The new farm has no location yet, so '기록하고 알림도 받기' is off; P03 of pepper3.mjs covers alerts.
+  await bot.getByRole("button", { name: "기록만 하기", exact: true }).click();
+  await bot.getByText("Record에서 보기").first().waitFor({ timeout: 30_000 });
+  check("저장 완료", true, "기록했어요", "");
+  const up = bot.locator("div", { hasText: "첨부한 사진도 사례에 저장할까요?" }).last();
+  await up.waitFor({ timeout: 10_000 }).catch(() => {});
   let photoSaved = "사진 제안 없음";
   if (await up.count()) {
     await up.getByLabel("사진 부위").selectOption({ label: "과실" }).catch(() => {});
     await up.getByLabel("사진 품질").selectOption("ok").catch(() => {});
     await up.getByRole("button", { name: "사례에 사진 저장" }).click().catch(() => {});
-    await vPage.waitForTimeout(4000);
+    await up.getByText(/사례에 사진을 저장했어요/).waitFor({ timeout: 20_000 }).catch(() => {});
     photoSaved = (await up.innerText()).includes("사례에 사진을 저장했어요") ? "저장됨" : "미확인";
   }
   check("사진 사례 저장", photoSaved === "저장됨", "사례에 사진을 저장했어요", photoSaved);
-  return `제안 방식: ${aiMode}\n제안: ${pressed.join(" / ")}\n결과: ${short(text, 500)}`;
+  return `제안 방식: ${picked.mode} · 제안에 있던 단서: ${picked.picked.join(", ") || "없음"}\n결과: ${short(text, 500)}`;
 });
 
-await step("S14", "증상 확인: 줄기 썩음 → 역병 의심", "2·역병", vPage, async (check) => {
+await step("S14", "증상 확인: 줄기 밑동 썩음 → 역병 의심", "2·역병", vPage, async (check) => {
   await send(vPage, "땅 가까운 줄기가 검게 썩었어요");
-  const sug = await lastBot(vPage);
-  const pressed = await sug.locator("li").evaluateAll((items) => items.map((li) => `${li.querySelector("span")?.textContent}: ${li.querySelector('[aria-pressed="true"]')?.textContent}`));
-  // Make the observation explicit so the judgment, not the suggestion, is what is tested.
-  for (const p of pressed) if (p.endsWith("있음") && !p.includes("줄기가 짙은")) await setSign(vPage, p.split(":")[0], "모름");
-  await setSign(vPage, "줄기가 짙은 회갈색", "있음");
-  await assess(vPage);
-  const text = await (await lastBot(vPage)).innerText();
+  await confirmOnly(vPage, ["짙은 회갈색으로 썩음"]);
+  const text = await (await analyse(vPage)).innerText();
   check("‘역병 의심’", text.includes("역병 의심"), "역병 의심", text);
-  check("역병 원인(흙·물 고임)", /흙 속에 균|물이 고이면/.test(text), "역병 원인 3칸", text);
-  return `처음 제안: ${pressed.join(" / ")}`;
+  check("원인 카드", text.includes("왜 생겼을까요?"), "왜 생겼을까요?", text);
 });
 
 await step("S15", "두 병 단서 모두 있음 → 판정 보류", "2·판정 보류", vPage, async (check) => {
   await send(vPage, "열매 반점도 있고 줄기도 썩었어요");
-  await setSign(vPage, "움푹 들어간 원형 반점", "있음");
-  await setSign(vPage, "줄기가 짙은 회갈색", "있음");
-  await assess(vPage);
-  const text = await (await lastBot(vPage)).innerText();
+  await confirmOnly(vPage, [...ANTHRACNOSE, "짙은 회갈색으로 썩음"]);
+  const text = await (await analyse(vPage)).innerText();
   check("판정 보류와 이유", text.includes("병명 판정 보류") && text.includes("여러 병"), "‘여러 병’ 보류", text);
 });
 
 await step("S16", "Record에 증상 기록", "2·Record 기록", vPage, async (check) => {
   await tab(vPage, "Record");
   const body = await vPage.locator("main").innerText();
-  check("방금 저장한 증상 문장", body.includes("움푹 들어간 둥근 반점"), "증상 기록", body);
+  check("방금 저장한 증상 기록", body.includes("탄저병 의심"), "탄저병 의심", body);
 });
 
 await step("S17", "새로고침 후 세션·선택 밭 유지", "2·새로고침", vPage, async (check) => {

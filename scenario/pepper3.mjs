@@ -124,8 +124,9 @@ async function confirmOnly(signPart) {
   }
   if (!names.some((n) => n.includes(signPart))) {
     // Not suggested: pick it from '다른 단서 직접 고르기'.
-    const more = bot.locator("details", { hasText: "다른 단서 직접 고르기" }).last();
-    await more.locator("summary").click();
+    const summary = bot.locator("summary", { hasText: "다른 단서 직접 고르기" }).last();
+    const more = summary.locator("xpath=..");
+    if (!(await more.evaluate((d) => d.open))) await summary.click();
     await more.getByPlaceholder(/잎, 흰 가루/).fill(signPart);
     await more.getByRole("group", { name: new RegExp(signPart) }).first().getByRole("button", { name: "있음", exact: true }).click();
     names.push(`${signPart}: 직접 골라 있음`);
@@ -221,7 +222,7 @@ await step("P04", "병 2 · 바이러스병: 모자이크 → 묶음 판정 → 
   const aphidSummary = bot.locator("summary", { hasText: "진딧물 등록 약제 보기" }).last();
   await aphidSummary.click();
   const aphids = aphidSummary.locator("xpath=..");
-  await aphids.getByText(/출처: 농약안전정보시스템|아직 조회해 둔/).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await aphids.locator(":scope > p").filter({ hasText: /출처: 농약안전정보시스템|아직 조회해 둔/ }).first().waitFor({ timeout: 30_000 }).catch(() => {});
   const reg = await aphids.innerText().catch(() => "");
   await snap("aphids", bot.getByText("바이러스를 옮기는 진딧물"));
   check("진딧물 등록 약제 적재됨(U24)", reg.includes("출처: 농약안전정보시스템"), "등록 약제 표", reg);

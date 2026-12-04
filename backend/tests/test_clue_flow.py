@@ -94,6 +94,19 @@ def test_a_repeated_request_saves_once(app_url):
         assert connection.scalar(select(func.count()).select_from(Record)) == 2
 
 
+def test_a_photo_only_check_still_leaves_a_record_of_the_confirmed_signs(app_url):
+    # The photo card sends no sentence; '기록만 하기' must still record (it saved only the case).
+    engine = prepare(app_url)
+    with connect(app_url) as client:
+        fid = farm(client)
+        saved = client.post(f"/farms/{fid}/symptoms", json=body(text="", keep_record=True)).json()
+    record_id = saved["saved"]["record_id"]
+    assert record_id
+    with engine.connect() as connection:
+        notes = connection.scalar(select(Record.notes).where(Record.id == record_id))
+    assert notes.startswith("사진으로 확인한 단서: ") and "움푹" in notes
+
+
 def test_signs_that_fit_one_disease_together_name_it(app_url):
     # Rings and the sunken spot are both anthracnose signs: still one disease.
     prepare(app_url)
