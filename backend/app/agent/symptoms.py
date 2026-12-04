@@ -537,6 +537,24 @@ def covering(knowledge, candidates: list, present: set[str]) -> list:
     return [c for c in candidates if present <= signs.get(c.id, set())]
 
 
+def group_members(knowledge, candidates: list, present: set[str], labels: dict,
+                  crop: str) -> list:
+    """Candidates of one group when no single disease has every sign seen, but every sign belongs
+    only to diseases of that group (user decision 2026-12-04: 잎 쪼그라듦 + 새순 괴사 are signs of
+    different pepper viruses, so 바이러스병 의심). Empty when any sign points outside the group."""
+    owners: dict[str, set[str]] = {}
+    for r in knowledge:
+        if r.relation == "has_clue" and r.polarity == "support":
+            owners.setdefault(r.object_id, set()).add(r.candidate_id)
+    if not present or any(not owners.get(sign) for sign in present):
+        return []
+    involved = set().union(*(owners[sign] for sign in present))
+    groups = {group_of(crop, labels.get(i, i)) for i in involved}
+    if len(groups) != 1 or None in groups:
+        return []
+    return [c for c in candidates if c.id in involved]
+
+
 def narrowing(knowledge, crop_id: str | None, ranking, usable: list[dict],
               answered: set[str], labels: dict) -> dict | None:
     """One sign to ask next when the seen signs still fit several diseases (rules, not AI)."""
@@ -556,14 +574,16 @@ def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict,
     """Suspected disease name when the confirmed signs point to one candidate only (rules).
 
     When they fit several diseases that share one group (diseases signs cannot tell apart, such
-    as pepper viruses, 0006), the group is the suspected name instead of holding.
+    as pepper viruses, 0006), the group is the suspected name instead of holding. The same holds
+    when the signs belong to different diseases of that one group (group_members).
     """
     supported = [c for c in ranking.candidates if c.has_support]
     if not supported:
         return {"status": "held", "reason": "‘있음’으로 확인한 단서가 없어 병명을 정하지 않았어요."}
     present = {o["clue_id"] for o in usable if o["state"] == "support"}
     # "Points to one disease" (0004): one disease has every sign the person saw (0006 narrowing).
-    supported = covering(knowledge, supported, present)
+    supported = (covering(knowledge, supported, present)
+                 or group_members(knowledge, supported, present, labels, crop))
     if not supported:
         return {"status": "held", "reason": MIXED_SIGNS}
     groups = {group_of(crop, labels.get(c.id, c.id)) for c in supported}

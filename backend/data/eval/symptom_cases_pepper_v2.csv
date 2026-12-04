@@ -72,7 +72,7 @@ V070,바이러스,새 잎이 실처럼 가늘고 고사리처럼 오그라들어
 V071,바이러스,잎에 모자이크 무늬가 있고 새 잎이 고사리처럼 좁아졌어요,CLUE_LEAF_MOSAIC;CLUE_NEW_LEAF_NARROW_FERN,모자이크병,연습용 초안 · 공통 단서+고유 단서
 V072,바이러스,새순이 오그라들고 끝이 까맣게 죽어요,CLUE_SHOOT_SHRINK_NECROSIS,원형반점병,연습용 초안 · 원형반점병(TSWV) 단서
 V073,바이러스,열매에 동그란 고리 무늬가 생기고 모양이 일그러졌어요,CLUE_FRUIT_RING_SPOT_DEFORM,원형반점병,연습용 초안 · 원형반점병(TSWV) 단서
-V074,바이러스·묶음,잎이 쪼그라들고 새순 끝이 검게 말라 죽어요,CLUE_LEAF_SHRINK;CLUE_SHOOT_SHRINK_NECROSIS,보류,연습용 초안 · 같은 묶음이라도 한 병에 모두 맞지 않으면 보류(지금 규칙). 묶음 판정으로 넓힐지는 검토 과제
+V074,바이러스·묶음,잎이 쪼그라들고 새순 끝이 검게 말라 죽어요,CLUE_LEAF_SHRINK;CLUE_SHOOT_SHRINK_NECROSIS,바이러스병,연습용 초안 · 같은 묶음 안 서로 다른 병의 단서 → 묶음 판정(사용자 결정 12/4)
 V075,보류·여러 병,잎 뒷면에 흰 가루가 있고 줄기 밑동은 짙은 갈색으로 썩었어요,CLUE_LEAF_WHITE_POWDER;CLUE_STEM_BASE_DARK_ROT,보류,연습용 초안 · 한 병에 모두 맞지 않음
 V076,보류·여러 병,열매가 꼭지부터 썩고 잎에는 노란 테두리 반점이 있어요,CLUE_FRUIT_STEM_END_ROT;CLUE_SPOT_YELLOW_HALO,보류,연습용 초안 · 한 병에 모두 맞지 않음
 V077,범위 밖,잎 뒷면에 진딧물이 바글바글 붙어 있어요,,보류,연습용 초안 · 해충 → 단서 없음
