@@ -41,7 +41,7 @@ from app.evaluation.symptom_eval import CASE_SETS, REPORT, build_database, judge
 from app.knowledge.scopes import group_of, named_in
 
 CROP = "고추"
-SENTENCES = {"anthracnose": ("dev", "holdout"), "pepper": ("pepper",)}
+SENTENCES = {"anthracnose": ("dev", "holdout"), "pepper": ("pepper",), "pepper-v2": ("pepper-v2",)}
 
 DIRECT_PROMPT = (
     "You are an agricultural assistant for a Korean beginner farmer growing peppers. Read the "
@@ -146,7 +146,7 @@ def knowledge_set(args, cases: list[dict]) -> str:
     """Every reviewed pepper relation once any case is outside 탄저병·역병 (as photo_eval does)."""
     from app.evaluation.photo_eval import OLD_KINDS
     photos_new = any(c.get("label") not in OLD_KINDS for c in cases if c["kind"] == "사진")
-    return "pepper" if args.cases == "pepper" or photos_new else "dev"
+    return "pepper" if args.cases.startswith("pepper") or photos_new else "dev"
 
 
 def scores(rows: list[dict]) -> dict:
