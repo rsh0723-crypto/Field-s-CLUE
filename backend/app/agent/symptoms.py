@@ -27,6 +27,7 @@ from app.agent.symptom_filters import (
     OTHER_CROP_NOTE,
     colour_conflict,
     everyday_suggest,
+    lacks_evidence,
     other_crop,
     part_conflict,
 )
@@ -140,10 +141,13 @@ INSTRUCTIONS = {
         "A Korean farmer describes what they see on their crop (named in 'crop'); a photo may be "
         "attached. From the numbered list of visible signs only, return the signs the "
         "description or photo clearly shows (support) or clearly rules out (counter). "
-        "Each sign belongs to one plant "
-        "part (fruit, stem base or whole plant); mark support only when the described part "
-        "matches that sign. Symptoms on leaves, pests, poor growth or work notes match none of "
-        "the signs: return an empty list. Use unknown when unsure. "
+        "Each sign names a plant part (leaf, fruit, stem, root, seedling or whole plant); mark "
+        "support only when the described part matches that sign. Mark support only when the "
+        "description says the sign's own feature (its colour, shape, place or smell); a general "
+        "word such as wilting, rot or spot alone is not enough, and never add a sign only "
+        "because it often comes with another. Pests, physiological disorders (such as sunscald "
+        "or blossom-end rot), a healthy plant or work notes match none of the signs: return an "
+        "empty list. Use unknown when unsure. "
         "Give a short Korean reason about what is visible. Never name a disease, pesticide, "
         "dose or interval."
     ),
@@ -238,12 +242,7 @@ def rule_suggest(text: str, signs: list[dict]) -> list[dict]:
 def rule_suggest_v1(text: str, signs: list[dict]) -> list[dict]:
     """Label overlap plus operator-written everyday wording (symptom_filters.EVERYDAY)."""
     found = rule_suggest(text, signs)
-    have = {f["clue_id"] for f in found}
-    for clue in everyday_suggest(text, {s["id"] for s in signs}):
-        if clue not in have:
-            found.append({"clue_id": clue, "state": "support",
-                          "why": "설명에 이 단서를 가리키는 일상 표현이 있어요."})
-    return found
+    return found + with_everyday(text, signs, {f["clue_id"] for f in found})
 
 
 def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = None,
@@ -270,10 +269,28 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
     if found is None:
         found = rule_suggest_v1(text, signs) if variant == "v1" else rule_suggest(text, signs)
     if variant == "v1" and image is None:
-        found = [f for f in found
-                 if not (f["state"] == "support" and (part_conflict(text, f["clue_id"])
-                                                      or colour_conflict(text, f["clue_id"])))]
+        if mode == "model":
+            found = found + with_everyday(text, signs, {f["clue_id"] for f in found})
+        found = [f for f in found if not (f["state"] == "support" and dropped(text, f["clue_id"]))]
     return {"mode": mode, "suggestions": found, "note": note, "photo": photo}
+
+
+EVERYDAY_WHY = "설명에 이 단서를 가리키는 일상 표현이 있어요."
+
+
+def with_everyday(text: str, signs: list[dict], have: set[str]) -> list[dict]:
+    """Signs the model left out although the description uses operator-written everyday wording
+    for them (symptom_filters.EVERYDAY; seen in the pepper-v2 practice run 2026-12-04: "꺼진
+    동그란 점", "줄기 속도 갈색"). Only those patterns, not the loose wording overlap; the person
+    still confirms each one."""
+    return [{"clue_id": clue, "state": "support", "why": EVERYDAY_WHY}
+            for clue in everyday_suggest(text, {s["id"] for s in signs}) if clue not in have]
+
+
+def dropped(text: str, clue: str) -> bool:
+    """A typed (or model-written) sentence does not keep this sign: another part, the other
+    colour, or the sign's own feature is never said (symptom_filters)."""
+    return part_conflict(text, clue) or colour_conflict(text, clue) or lacks_evidence(text, clue)
 
 
 def from_seen(seen: str, signs: list[dict], have: set[str]) -> list[dict]:
@@ -285,7 +302,7 @@ def from_seen(seen: str, signs: list[dict], have: set[str]) -> list[dict]:
         return extra  # "썩었는지 확실하지 않음", "반점은 없다": the model was not sure
     for item in rule_suggest_v1(seen, signs):
         clue = item["clue_id"]
-        if clue in have or part_conflict(seen, clue) or colour_conflict(seen, clue):
+        if clue in have or dropped(seen, clue):
             continue
         extra.append({"clue_id": clue, "state": "support", "why": SEEN_WHY + seen})
     return extra

@@ -146,3 +146,78 @@ def test_white_mold_of_other_diseases_is_not_blight_spore_mass():
     assert everyday_suggest("썩은 줄기에 하얀 곰팡이가 폈어요", signs) == ["CLUE_WHITE_SPORE_MASS"]
     assert everyday_suggest("줄기에 흰 곰팡이가 자라고 검은 덩어리가 생겼어요", signs) == []
     assert everyday_suggest("열매 꼭지부터 썩고 하얀 곰팡이실이 자라요", signs) == []
+
+
+def test_same_crop_names_and_branch_are_not_other_crops():
+    # 피망·파프리카 are the same species (the official 궤양병 text names 피망 fruit).
+    assert other_crop("피망 열매에 하얀 돌기가 생겼어요") is None
+    assert other_crop("파프리카 잎이 쪼그라들어요") is None
+    # 가지 is a branch unless a crop word follows it.
+    assert other_crop("가지가 꽃잎 붙은 데서부터 썩어요") is None
+    assert other_crop("가지 모종이 쓰러졌어요") == "가지"
+    assert other_crop("오이 잎에 흰 가루") == "오이"
+
+
+def test_a_sign_needs_its_own_feature_in_the_text():
+    from app.agent.symptom_filters import lacks_evidence
+
+    above, dots = "CLUE_ABOVEGROUND_WILT_POOR_GROWTH", "CLUE_FRUIT_BLACK_DOTS_WHITE_LESION"
+    assert lacks_evidence("고추가 잘 자라고 열매도 깨끗해요", above)
+    assert lacks_evidence("모종이 쓰러져 말라 죽어요", above)
+    assert not lacks_evidence("윗부분이 시들고 통 크지 않아요", above)
+    assert lacks_evidence("열매 끝이 검게 말라 들어갔어요", dots)          # no white lesion
+    assert not lacks_evidence("열매에 검은 점이 생겨 하얀 병반이 됐어요", dots)
+    assert lacks_evidence("잎 뒷면에 진딧물이 많아요", "CLUE_LEAF_WHITE_POWDER")
+    assert lacks_evidence("잎에 별가루를 뿌린 듯한 점", "CLUE_LEAF_WHITE_POWDER")
+    assert not lacks_evidence("잎 뒤에 흰 가루가 묻었어요", "CLUE_LEAF_WHITE_POWDER")
+    # 줄기 속(풋마름병) vs 껍질 안쪽(역병)
+    assert lacks_evidence("껍질 벗긴 줄기 속이 갈색이에요", "CLUE_STEM_INSIDE_BROWN")
+    assert lacks_evidence("자른 줄기 속이 갈색이에요", "CLUE_STEM_INNER_BROWN_ROT")
+    assert lacks_evidence("열매가 물러 썩어요", "CLUE_FRUIT_SOFT_ROT_ODOR")  # no smell
+    assert lacks_evidence("열매가 물러 썩어요", "CLUE_FRUIT_GRAY_ROT_FROM_FLOWER")  # no flower
+    assert not lacks_evidence("아무 문장", "CLUE_WHOLE_PLANT_WILT")        # not listed: kept
+
+
+ABOVE, MOLD = "CLUE_ABOVEGROUND_WILT_POOR_GROWTH", "CLUE_GRAY_MOLD"
+ALL = SIGNS + [{"id": ABOVE, "label": "지상부가 시들고 잘 자라지 않음"},
+               {"id": MOLD, "label": "썩은 부위에 잿빛 곰팡이가 많이 생김"}]
+
+
+class Says:
+    def __init__(self, *picks):
+        self.picks = picks
+
+    def extract(self, payload, image):
+        return {"observations": [{"clue": n, "state": "support", "why": "보여요"}
+                                 for n in self.picks]}
+
+
+def test_model_picks_without_the_feature_are_dropped_and_everyday_words_added():
+    # The model picks 'poor growth' (6) for a healthy plant: dropped, nothing else.
+    out = suggest("고추가 잘 자라고 열매도 깨끗해요", ALL, Says(6))
+    assert out["mode"] == "model" and out["suggestions"] == []
+    # The model picks only the gray mold (7); the sunken spot comes from everyday wording.
+    out = suggest("열매에 쑥 꺼진 자리가 있고 잿빛 곰팡이가 폈어요", ALL, Says(7))
+    picked = {s["clue_id"]: s["why"] for s in out["suggestions"]}
+    assert set(picked) == {MOLD, SPOT} and "일상 표현" in picked[SPOT]
+
+
+def test_everyday_words_of_the_other_pepper_diseases():
+    from app.agent.symptom_filters import EVERYDAY, everyday_suggest
+
+    every = set(EVERYDAY)
+    said = {
+        "모판 어린 모가 잘록하게 넘어져요": "CLUE_SEEDLING_DAMPING_OFF",
+        "줄기를 자르니 우유 같은 물이 나와요": "CLUE_STEM_CUT_WHITE_OOZE",
+        "잎은 파란데 한낮에 축 처져요": "CLUE_GREEN_WILT",
+        "새잎이 고사리처럼 생겼어요": "CLUE_NEW_LEAF_NARROW_FERN",
+        "줄기에 쥐똥 같은 게 붙었어요": "CLUE_BLACK_SCLEROTIA",
+    }
+    for text, sign in said.items():
+        assert sign in everyday_suggest(text, every), text
+    # Look-alike wording stays apart: a leaf with brown rings is not the fruit's rings,
+    # and a top part wilting is not the whole plant.
+    assert "CLUE_FRUIT_CONCENTRIC_RINGS" not in [
+        s for s in everyday_suggest("잎에 갈색 겹무늬가 생겼어요", every)
+        if not part_conflict("잎에 갈색 겹무늬가 생겼어요", s)]
+    assert "CLUE_WHOLE_PLANT_WILT" not in everyday_suggest("포기 윗부분만 시들어요", every)
