@@ -58,17 +58,20 @@ LEAF = re.compile(r"잎")
 # Other crops, as a word (not inside a longer word); 가지 also means 'branch', so only when
 # 고추 is not mentioned at all.
 OTHER_CROP = re.compile(
-    r"(?<![가-힣])(토마토|방울토마토|오이|가지|배추|수박|참외|딸기|감자|고구마|호박|양파|마늘|"
+    r"(?<![가-힣])(고추|토마토|방울토마토|오이|가지|배추|수박|참외|딸기|감자|고구마|호박|양파|마늘|"
     r"파프리카|피망|상추|무|당근|사과|포도|콩|옥수수|벼)(?=$|[^가-힣]|[은는이가을를의에도만])"
 )
-OTHER_CROP_NOTE = "고추가 아닌 작물 이야기 같아요. 지금은 고추 단서만 확인할 수 있어요."
+# Shown with the farm's own crop, so nothing here is tied to one crop (MVP: 고추).
+OTHER_CROP_NOTE = (
+    "이 밭 작물({crop})이 아닌 작물 이야기 같아요. 지금은 {crop} 단서만 확인할 수 있어요."
+)
 
 
-def other_crop(text: str) -> str | None:
-    if "고추" in text:
+def other_crop(text: str, crop: str = "고추") -> str | None:
+    if crop in text:
         return None
     found = OTHER_CROP.search(text)
-    return found.group(1) if found else None
+    return found.group(1) if found and found.group(1) != crop else None
 
 
 # Written when only anthracnose and blight were reviewed (2026-11-26). Since 0006 other diseases

@@ -10,7 +10,6 @@ import { MyFarmView } from "@/components/farm/my-farm-view";
 import { FarmChecklist } from "@/components/farm-checklist";
 import { FarmFertilizer } from "@/components/farm-fertilizer";
 import { FarmLocation } from "@/components/farm-location";
-import { FarmSoil } from "@/components/farm-soil";
 
 export default function MyFarmPage() {
   return <>
@@ -18,8 +17,7 @@ export default function MyFarmPage() {
     <Suspense><NeedFarm>{(farmId, farmName) => <MyFarmView key={farmId} farmId={farmId} farmName={farmName} info={<>
       <FarmSetup />
       <FarmLocation key={`location-${farmId}`} farmId={farmId} />
-      <FarmFertilizer key={`fert-${farmId}`} farmId={farmId} />
-      <FarmSoil key={`soil-${farmId}`} farmId={farmId} farmName={farmName} />
+      <FarmFertilizer key={`fert-${farmId}`} farmId={farmId} farmName={farmName} />
       <details className="clue-more"><summary>예보 기반 점검표 · 근거와 응답 이력</summary>
         <FarmChecklist key={`checks-${farmId}`} farmId={farmId} farmName={farmName} />
       </details>

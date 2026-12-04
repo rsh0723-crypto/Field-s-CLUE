@@ -37,7 +37,7 @@ export function FarmSetup({ formOnly = false, onCreated }: { formOnly?: boolean;
       <label className="checkbox"><input type="radio" name="cultivation" value="노지재배" defaultChecked />노지(밭)</label>
       <label className="checkbox"><input type="radio" name="cultivation" value="시설재배" />시설(하우스)</label>
     </fieldset>
-    <label className="checkbox"><input type="checkbox" name="repeat_cropping" />작년에도 같은 자리에 고추를 심었어요</label>
+    <label className="checkbox"><input type="checkbox" name="repeat_cropping" />작년에도 같은 자리에 같은 작물을 심었어요(이어짓기)</label>
     <button type="submit">밭 등록하기</button>
   </fieldset></form>;
 

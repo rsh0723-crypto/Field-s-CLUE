@@ -105,7 +105,7 @@ def photo_schema() -> dict:
 PHOTO_NOTE = {
     "unclear": "사진이 흐리거나 멀어서 단서를 확인하기 어려워요. 병든 부위를 가까이, 밝은 곳에서 "
                "다시 찍어 주세요.",
-    "not_pepper": "고추 열매·줄기 사진이 아닌 것 같아요. 고추의 병든 부위를 찍어 주세요.",
+    "not_pepper": "{crop} 사진이 아닌 것 같아요. {crop}의 병든 부위를 가까이 찍어 주세요.",
     "no_model": "사진을 AI로 확인하지 못했어요. 본 모습을 문장으로 적어 주시면 문장으로 "
                 "살펴볼게요.",
 }
@@ -245,13 +245,14 @@ def rule_suggest_v1(text: str, signs: list[dict]) -> list[dict]:
 
 
 def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = None,
-            image: bytes | None = None, variant: str = "v1") -> dict:
+            image: bytes | None = None, variant: str = "v1", crop: str = "고추") -> dict:
     """Suggested signs for a description: model when available, else rules (both refined in v1).
 
     Returns {"mode", "suggestions", "note"}; the person confirms every suggestion.
     """
-    if variant == "v1" and image is None and other_crop(text):
-        return {"mode": "rules", "suggestions": [], "note": OTHER_CROP_NOTE, "photo": None}
+    if variant == "v1" and image is None and other_crop(text, crop):
+        return {"mode": "rules", "suggestions": [], "note": OTHER_CROP_NOTE.format(crop=crop),
+                "photo": None}
     read = model_read(provider, text, signs, image) if provider and signs else None
     mode, note, photo = "model", None, None
     if read is None:
@@ -261,7 +262,7 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
     else:
         found, photo = read
         if photo and photo["quality"] != "clear":
-            note = PHOTO_NOTE[photo["quality"]]
+            note = PHOTO_NOTE[photo["quality"]].format(crop=crop)
         elif photo and variant == "v1":
             found = found + from_seen(photo["seen"], signs, {f["clue_id"] for f in found})
     if found is None:
