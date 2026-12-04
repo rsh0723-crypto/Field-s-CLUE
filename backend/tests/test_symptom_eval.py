@@ -66,3 +66,13 @@ def test_pepper_v2_practice_set_labels_follow_the_reviewed_knowledge(tmp_path, m
     assert len(rows) >= 80 and judged["보류"] >= 10 and judged["바이러스병"] >= 3
     assert sum(not row["expected_signs"] for row in rows) >= 8  # pests, other crops, records
     assert all(n >= 2 for name, n in judged.items() if name != "보류")
+
+
+def test_pepper_v2_test_set_labels_follow_the_reviewed_knowledge(tmp_path, monkeypatch):
+    # The test set is scored only; its expected judgments must still match the rule engine.
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'unused.sqlite3'}")
+    assert main(["--out", str(tmp_path), "--cases", "pepper-v2-holdout"]) == 0
+    result = json.loads(
+        (tmp_path / "symptom-eval-pepper-v2-holdout.json").read_text(encoding="utf-8"))
+    assert result["cases"] == 40
+    assert result["scores"]["rules"]["judgment_with_labelled_clues"] == 1.0

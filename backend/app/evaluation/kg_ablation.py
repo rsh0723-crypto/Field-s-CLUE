@@ -41,7 +41,8 @@ from app.evaluation.symptom_eval import CASE_SETS, REPORT, build_database, judge
 from app.knowledge.scopes import group_of, named_in
 
 CROP = "고추"
-SENTENCES = {"anthracnose": ("dev", "holdout"), "pepper": ("pepper",), "pepper-v2": ("pepper-v2",)}
+SENTENCES = {"anthracnose": ("dev", "holdout"), "pepper": ("pepper",), "pepper-v2": ("pepper-v2",),
+             "pepper-v2-holdout": ("pepper-v2-holdout",)}
 
 DIRECT_PROMPT = (
     "You are an agricultural assistant for a Korean beginner farmer growing peppers. Read the "

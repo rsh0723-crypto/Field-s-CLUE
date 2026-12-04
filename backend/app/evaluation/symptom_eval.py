@@ -63,11 +63,16 @@ CASE_SETS = {"dev": CASES, "holdout": BACKEND / "data" / "eval" / "symptom_cases
              "pepper": BACKEND / "data" / "eval" / "symptom_cases_pepper.csv",
              # pepper v2 practice set (2026-12-04 draft): 3~4 sentences per disease, hold and
              # out-of-scope cases. Tune on this; the v2 test set is written separately.
-             "pepper-v2": BACKEND / "data" / "eval" / "symptom_cases_pepper_v2.csv"}
+             "pepper-v2": BACKEND / "data" / "eval" / "symptom_cases_pepper_v2.csv",
+             # pepper v2 test set (2026-12-04): written by another AI from the official sign list
+             # only, without the practice set or the filters. Score only; never tune on it.
+             "pepper-v2-holdout": BACKEND / "data" / "eval" / "symptom_cases_pepper_v2_holdout.csv"}
 RELATION_FILES = {"dev": ("relations-pepper-anthracnose.csv",),
                   "holdout": ("relations-pepper-anthracnose.csv",),
                   "pepper": ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv"),
-                  "pepper-v2": ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv")}
+                  "pepper-v2": ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv"),
+                  "pepper-v2-holdout": ("relations-pepper-anthracnose.csv",
+                                        "relations-pepper-ncpms.csv")}
 REPORT = BACKEND.parent / "docs" / "evaluation"
 NOW = datetime(2026, 11, 26, tzinfo=UTC)
 
