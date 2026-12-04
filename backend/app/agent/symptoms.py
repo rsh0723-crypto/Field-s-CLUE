@@ -27,6 +27,7 @@ from app.agent.symptom_filters import (
     OTHER_CROP_NOTE,
     colour_conflict,
     everyday_suggest,
+    lacks_evidence,
     other_crop,
     part_conflict,
 )
@@ -111,7 +112,9 @@ PHOTO_NOTE = {
 }
 # Disease names in what the model says it sees. "병반"(lesion) and "병든"(diseased) are plain
 # descriptions used by the official text, so they are allowed (seen with a real model 2026-11-26).
-DISEASE_WORD = re.compile(r"탄저|역병|바이러스|병명|병(?![반든들])")
+# "병점"(diseased spot) and "병징"(symptom) are plain words too: gpt-4o-mini wrote "잎 병점의
+# 가운데가 희고 …" and its right answer was thrown away (pepper-v2 test run, 2026-12-04).
+DISEASE_WORD = re.compile(r"탄저|역병|바이러스|병명|병(?![반든들점징])")
 
 
 def _reject(provider, reason: str) -> None:
@@ -140,10 +143,13 @@ INSTRUCTIONS = {
         "A Korean farmer describes what they see on their crop (named in 'crop'); a photo may be "
         "attached. From the numbered list of visible signs only, return the signs the "
         "description or photo clearly shows (support) or clearly rules out (counter). "
-        "Each sign belongs to one plant "
-        "part (fruit, stem base or whole plant); mark support only when the described part "
-        "matches that sign. Symptoms on leaves, pests, poor growth or work notes match none of "
-        "the signs: return an empty list. Use unknown when unsure. "
+        "Each sign names a plant part (leaf, fruit, stem, root, seedling or whole plant); mark "
+        "support only when the described part matches that sign. Mark support only when the "
+        "description says the sign's own feature (its colour, shape, place or smell); a general "
+        "word such as wilting, rot or spot alone is not enough, and never add a sign only "
+        "because it often comes with another. Pests, physiological disorders (such as sunscald "
+        "or blossom-end rot), a healthy plant or work notes match none of the signs: return an "
+        "empty list. Use unknown when unsure. "
         "Give a short Korean reason about what is visible. Never name a disease, pesticide, "
         "dose or interval."
     ),
@@ -238,12 +244,7 @@ def rule_suggest(text: str, signs: list[dict]) -> list[dict]:
 def rule_suggest_v1(text: str, signs: list[dict]) -> list[dict]:
     """Label overlap plus operator-written everyday wording (symptom_filters.EVERYDAY)."""
     found = rule_suggest(text, signs)
-    have = {f["clue_id"] for f in found}
-    for clue in everyday_suggest(text, {s["id"] for s in signs}):
-        if clue not in have:
-            found.append({"clue_id": clue, "state": "support",
-                          "why": "설명에 이 단서를 가리키는 일상 표현이 있어요."})
-    return found
+    return found + with_everyday(text, signs, {f["clue_id"] for f in found})
 
 
 def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = None,
@@ -270,10 +271,28 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
     if found is None:
         found = rule_suggest_v1(text, signs) if variant == "v1" else rule_suggest(text, signs)
     if variant == "v1" and image is None:
-        found = [f for f in found
-                 if not (f["state"] == "support" and (part_conflict(text, f["clue_id"])
-                                                      or colour_conflict(text, f["clue_id"])))]
+        if mode == "model":
+            found = found + with_everyday(text, signs, {f["clue_id"] for f in found})
+        found = [f for f in found if not (f["state"] == "support" and dropped(text, f["clue_id"]))]
     return {"mode": mode, "suggestions": found, "note": note, "photo": photo}
+
+
+EVERYDAY_WHY = "설명에 이 단서를 가리키는 일상 표현이 있어요."
+
+
+def with_everyday(text: str, signs: list[dict], have: set[str]) -> list[dict]:
+    """Signs the model left out although the description uses operator-written everyday wording
+    for them (symptom_filters.EVERYDAY; seen in the pepper-v2 practice run 2026-12-04: "꺼진
+    동그란 점", "줄기 속도 갈색"). Only those patterns, not the loose wording overlap; the person
+    still confirms each one."""
+    return [{"clue_id": clue, "state": "support", "why": EVERYDAY_WHY}
+            for clue in everyday_suggest(text, {s["id"] for s in signs}) if clue not in have]
+
+
+def dropped(text: str, clue: str) -> bool:
+    """A typed (or model-written) sentence does not keep this sign: another part, the other
+    colour, or the sign's own feature is never said (symptom_filters)."""
+    return part_conflict(text, clue) or colour_conflict(text, clue) or lacks_evidence(text, clue)
 
 
 def from_seen(seen: str, signs: list[dict], have: set[str]) -> list[dict]:
@@ -285,7 +304,7 @@ def from_seen(seen: str, signs: list[dict], have: set[str]) -> list[dict]:
         return extra  # "썩었는지 확실하지 않음", "반점은 없다": the model was not sure
     for item in rule_suggest_v1(seen, signs):
         clue = item["clue_id"]
-        if clue in have or part_conflict(seen, clue) or colour_conflict(seen, clue):
+        if clue in have or dropped(seen, clue):
             continue
         extra.append({"clue_id": clue, "state": "support", "why": SEEN_WHY + seen})
     return extra
@@ -537,6 +556,24 @@ def covering(knowledge, candidates: list, present: set[str]) -> list:
     return [c for c in candidates if present <= signs.get(c.id, set())]
 
 
+def group_members(knowledge, candidates: list, present: set[str], labels: dict,
+                  crop: str) -> list:
+    """Candidates of one group when no single disease has every sign seen, but every sign belongs
+    only to diseases of that group (user decision 2026-12-04: 잎 쪼그라듦 + 새순 괴사 are signs of
+    different pepper viruses, so 바이러스병 의심). Empty when any sign points outside the group."""
+    owners: dict[str, set[str]] = {}
+    for r in knowledge:
+        if r.relation == "has_clue" and r.polarity == "support":
+            owners.setdefault(r.object_id, set()).add(r.candidate_id)
+    if not present or any(not owners.get(sign) for sign in present):
+        return []
+    involved = set().union(*(owners[sign] for sign in present))
+    groups = {group_of(crop, labels.get(i, i)) for i in involved}
+    if len(groups) != 1 or None in groups:
+        return []
+    return [c for c in candidates if c.id in involved]
+
+
 def narrowing(knowledge, crop_id: str | None, ranking, usable: list[dict],
               answered: set[str], labels: dict) -> dict | None:
     """One sign to ask next when the seen signs still fit several diseases (rules, not AI)."""
@@ -556,14 +593,16 @@ def judge(ranking, knowledge, usable: list[dict], labels: dict, signs: dict,
     """Suspected disease name when the confirmed signs point to one candidate only (rules).
 
     When they fit several diseases that share one group (diseases signs cannot tell apart, such
-    as pepper viruses, 0006), the group is the suspected name instead of holding.
+    as pepper viruses, 0006), the group is the suspected name instead of holding. The same holds
+    when the signs belong to different diseases of that one group (group_members).
     """
     supported = [c for c in ranking.candidates if c.has_support]
     if not supported:
         return {"status": "held", "reason": "‘있음’으로 확인한 단서가 없어 병명을 정하지 않았어요."}
     present = {o["clue_id"] for o in usable if o["state"] == "support"}
     # "Points to one disease" (0004): one disease has every sign the person saw (0006 narrowing).
-    supported = covering(knowledge, supported, present)
+    supported = (covering(knowledge, supported, present)
+                 or group_members(knowledge, supported, present, labels, crop))
     if not supported:
         return {"status": "held", "reason": MIXED_SIGNS}
     groups = {group_of(crop, labels.get(c.id, c.id)) for c in supported}

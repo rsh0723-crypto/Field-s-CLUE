@@ -1,0 +1,86 @@
+case_id,group,text,expected_signs,expected_judgment,note
+V001,탄저병,고추 열매에 살짝 꺼진 동그란 점이 생기고 점점 겹겹이 무늬가 져요,CLUE_FRUIT_SUNKEN_ROUND_SPOT;CLUE_FRUIT_CONCENTRIC_RINGS,탄저병,연습용 초안 · 여러 단서·초보 말투
+V002,탄저병,빨간 고추에 움푹한 반점이 있고 그 위에 주황빛 끈적한 덩어리가 붙어 있어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT;CLUE_FRUIT_SPORE_MASS,탄저병,연습용 초안 · 여러 단서
+V003,탄저병,열매 반점에 연한 노란 갈색 가루 덩어리 같은 게 붙어 있어요,CLUE_FRUIT_SPORE_MASS,탄저병,연습용 초안 · 고유 단서 하나
+V004,탄저병,열매에 생긴 반점이 나이테처럼 겹무늬로 커져요,CLUE_FRUIT_CONCENTRIC_RINGS,탄저병,연습용 초안 · 열매 겹무늬(잎 겹무늬는 겹무늬병)와 구분
+V005,보류·구분 필요,풋고추에 조금 들어간 둥근 자국이 하나 있어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT,보류,연습용 초안 · 탄저병·검은곰팡이병 공통 단서
+V006,역병,비 온 뒤 땅에 닿은 줄기 밑동이 짙은 갈색으로 물러 썩었어요,CLUE_STEM_BASE_DARK_ROT,역병,연습용 초안 · 원문과 비슷한 표현
+V007,역병,줄기 껍질을 벗겨 보니 안쪽이 갈색으로 썩어 있어요,CLUE_STEM_INNER_BROWN_ROT,역병,연습용 초안 · 풋마름병 '줄기 속 갈색'과 헷갈리는 표현
+V008,역병,포기가 통째로 시들어 죽었고 줄기 밑동이 거무스름하게 썩었어요,CLUE_WHOLE_PLANT_WILT;CLUE_STEM_BASE_DARK_ROT,역병,연습용 초안 · 공통 단서+고유 단서
+V009,역병,썩은 부위에 하얀 포자 덩어리 같은 게 보여요,CLUE_WHITE_SPORE_MASS,역병,연습용 초안 · 고유 단서 하나
+V010,보류·구분 필요,고추 포기 전체가 시들시들하다가 말라 죽었어요,CLUE_WHOLE_PLANT_WILT,보류,연습용 초안 · 역병·시들음병 공통 단서
+V011,시들음병,아래 잎부터 천천히 처지고 누래지면서 말라 가요,CLUE_LOWER_LEAF_WILT_SLOW,시들음병,연습용 초안 · 초보 말투
+V012,시들음병,뽑아 보니 뿌리가 불에 그을린 것처럼 까맣고 껍질이 훌렁 벗겨져요,CLUE_ROOT_BURNT_BLACK,시들음병,연습용 초안 · 원문과 비슷한 표현
+V013,시들음병,포기가 다 시들어 죽었는데 뿌리가 타 버린 것처럼 검어요,CLUE_WHOLE_PLANT_WILT;CLUE_ROOT_BURNT_BLACK,시들음병,연습용 초안 · 공통 단서+고유 단서
+V014,시들음병,아랫잎이 누렇게 시들고 땅가 줄기도 검게 그을린 듯해요,CLUE_LOWER_LEAF_WILT_SLOW;CLUE_ROOT_BURNT_BLACK,시들음병,연습용 초안 · 여러 단서
+V015,풋마름병,한낮에 잎이 파란 채로 축 늘어져 시들어요,CLUE_GREEN_WILT,풋마름병,연습용 초안 · 초보 말투
+V016,풋마름병,시든 줄기를 잘라 보니 속이 갈색이에요,CLUE_STEM_INSIDE_BROWN,풋마름병,연습용 초안 · 역병 '껍질 안쪽 썩음'과 헷갈리는 표현
+V017,풋마름병,자른 줄기를 컵 물에 꽂았더니 뿌연 하얀 물이 흘러나와요,CLUE_STEM_CUT_WHITE_OOZE,풋마름병,연습용 초안 · 초보 말투
+V018,풋마름병,잎이 초록색 그대로 갑자기 시들고 줄기 속도 갈색으로 변했어요,CLUE_GREEN_WILT;CLUE_STEM_INSIDE_BROWN,풋마름병,연습용 초안 · 여러 단서
+V019,무름병,고추가 흐물흐물 물러지고 속이 텅 비었어요. 냄새도 고약해요,CLUE_FRUIT_SOFT_ROT_ODOR,무름병,연습용 초안 · 초보 말투
+V020,무름병,열매가 회백색으로 물러 썩으면서 썩은 냄새가 나요,CLUE_FRUIT_SOFT_ROT_ODOR,무름병,연습용 초안 · 원문과 비슷한 표현
+V021,무름병,벌레 먹은 자리부터 열매가 물러지고 악취가 나요,CLUE_FRUIT_SOFT_ROT_ODOR,무름병,연습용 초안 · 해충 언급이 있어도 병 단서
+V022,검은곰팡이병,열매 반점 속이 까만 곰팡이로 가득 찼어요,CLUE_FRUIT_BLACK_MOLD_IN_LESION,검은곰팡이병,연습용 초안 · 초보 말투
+V023,검은곰팡이병,살짝 들어간 둥근 반점에 검은 곰팡이가 피었어요,CLUE_FRUIT_SUNKEN_ROUND_SPOT;CLUE_FRUIT_BLACK_MOLD_IN_LESION,검은곰팡이병,연습용 초안 · 공통 단서+고유 단서
+V024,검은곰팡이병,병든 열매가 쭈글쭈글해지면서 말라 버렸어요,CLUE_FRUIT_SHRIVEL,검은곰팡이병,연습용 초안 · 고유 단서 하나
+V025,검은점열매썩음병,열매에 까만 점이 몇 개 생기더니 하얗고 둥근 병반으로 번졌어요,CLUE_FRUIT_BLACK_DOTS_WHITE_LESION,검은점열매썩음병,연습용 초안 · 초보 말투
+V026,검은점열매썩음병,열매 병반 테두리가 거의 검은 갈색이에요,CLUE_FRUIT_LESION_DARK_RIM,검은점열매썩음병,연습용 초안 · 고유 단서 하나
+V027,검은점열매썩음병,열매에 검은 점이 하얀 병반으로 커졌고 병반 가장자리는 시커메요,CLUE_FRUIT_BLACK_DOTS_WHITE_LESION;CLUE_FRUIT_LESION_DARK_RIM,검은점열매썩음병,연습용 초안 · 여러 단서
+V028,점무늬병,잎 반점 안에 까만 깨알 같은 점이 있고 오래된 반점은 구멍이 뚫렸어요,CLUE_LESION_BLACK_DOTS_HOLES,점무늬병,연습용 초안 · 초보 말투
+V029,점무늬병,잎에 갈색 작은 점이 생겼는데 점 안에 검은 점이 보이고 찢어진 데도 있어요,CLUE_LEAF_SMALL_BROWN_SPOTS;CLUE_LESION_BLACK_DOTS_HOLES,점무늬병,연습용 초안 · 공통 단서+고유 단서
+V030,보류·구분 필요,잎에 자잘한 갈색 점이 여기저기 생겼어요,CLUE_LEAF_SMALL_BROWN_SPOTS,보류,연습용 초안 · 점무늬병·흰별무늬병·겹무늬병 공통 단서
+V031,흰별무늬병,잎에 가운데가 오목하고 하얀 작은 점들이 별 뿌린 것처럼 잔뜩 있어요,CLUE_LEAF_WHITE_STAR_SPOTS,"점무늬병, 흰별무늬병",연습용 초안 · 원문과 비슷한 표현 · NCPMS 병명 그대로
+V032,흰별무늬병,잎에 갈색 작은 점무늬가 있고 하얀 별 같은 점도 많아요,CLUE_LEAF_SMALL_BROWN_SPOTS;CLUE_LEAF_WHITE_STAR_SPOTS,"점무늬병, 흰별무늬병",연습용 초안 · 공통 단서+고유 단서
+V033,흰별무늬병,고춧잎에 하얀 별가루를 흩뿌린 듯 오목한 작은 점이 많아요,CLUE_LEAF_WHITE_STAR_SPOTS,"점무늬병, 흰별무늬병",연습용 초안 · 초보 말투
+V034,흰무늬병,잎에 모양이 제각각인 하얀 얼룩 반점이 생겼어요,CLUE_LEAF_IRREGULAR_WHITE_SPOT,흰무늬병,연습용 초안 · 초보 말투
+V035,흰무늬병,고춧잎에 불규칙하게 생긴 흰 반점이 군데군데 있어요,CLUE_LEAF_IRREGULAR_WHITE_SPOT,흰무늬병,연습용 초안 · 원문과 비슷한 표현
+V036,흰무늬병,잎에 하얀 반점이 생겼는데 가루는 아니고 모양이 들쭉날쭉해요,CLUE_LEAF_IRREGULAR_WHITE_SPOT,흰무늬병,연습용 초안 · 흰가루병과 헷갈리는 표현
+V037,궤양병,잎에 물집처럼 볼록한 작은 흰 점이 생기고 점점 커져요,CLUE_LEAF_BLISTER_WHITE_SPOT,궤양병,연습용 초안 · 원문과 비슷한 표현
+V038,궤양병,잎 뒷면 반점이 도톰하게 솟아올라 딱지처럼 됐어요,CLUE_LEAF_UNDERSIDE_SCAB,궤양병,연습용 초안 · 초보 말투
+V039,궤양병,피망 열매에 작고 하얀 돌기 반점이 새 눈처럼 커졌어요,CLUE_FRUIT_PEPPER_BIRDS_EYE,궤양병,연습용 초안 · 피망 열매 단서
+V040,세균점무늬병,잎 반점 가운데는 하얗고 가장자리는 진한 갈색이에요,CLUE_LEAF_SPOT_WHITE_CENTER_DARK_EDGE,세균점무늬병,연습용 초안 · 원문과 비슷한 표현
+V041,세균점무늬병,잎에 난 반점 주위로 노랗게 테가 둘러졌어요,CLUE_SPOT_YELLOW_HALO,세균점무늬병,연습용 초안 · 초보 말투
+V042,세균점무늬병,잎이 통째로 갈색으로 변해서 우수수 떨어져요,CLUE_LEAF_BROWN_FALL,세균점무늬병,연습용 초안 · 고유 단서 하나
+V043,세균점무늬병,반점 둘레가 노랗더니 결국 잎이 갈색으로 변해 떨어져요,CLUE_SPOT_YELLOW_HALO;CLUE_LEAF_BROWN_FALL,세균점무늬병,연습용 초안 · 여러 단서
+V044,겹무늬병,잎 병반에 진한 갈색 테가 겹겹이 생기며 커져요,CLUE_LEAF_DARK_CONCENTRIC_LESION,겹무늬병,연습용 초안 · 원문과 비슷한 표현
+V045,겹무늬병,잎에 갈색 작은 점이 나더니 나이테 같은 겹무늬로 커졌어요,CLUE_LEAF_SMALL_BROWN_SPOTS;CLUE_LEAF_DARK_CONCENTRIC_LESION,겹무늬병,연습용 초안 · 공통 단서+고유 단서
+V046,겹무늬병,고춧잎에 진갈색 동심원 무늬 반점이 생겼어요,CLUE_LEAF_DARK_CONCENTRIC_LESION,겹무늬병,연습용 초안 · 초보 말투 · 열매 겹무늬(탄저병)와 구분
+V047,잿빛곰팡이병,꽃이 붙어 있던 쪽부터 열매가 잿빛으로 물러 썩어요,CLUE_FRUIT_GRAY_ROT_FROM_FLOWER,잿빛곰팡이병,연습용 초안 · 원문과 비슷한 표현
+V048,잿빛곰팡이병,가지가 꽃잎 붙은 데서부터 빙 둘러 썩고 윗부분이 말라 죽었어요,CLUE_STEM_GIRDLE_ROT,잿빛곰팡이병,연습용 초안 · 줄기 단서
+V049,잿빛곰팡이병,썩은 자리에 회색 곰팡이가 뽀얗게 피었어요,CLUE_GRAY_MOLD,잿빛곰팡이병,연습용 초안 · 초보 말투
+V050,잿빛곰팡이병,열매가 꽃 쪽부터 물러 썩고 그 위에 잿빛 곰팡이가 잔뜩 났어요,CLUE_FRUIT_GRAY_ROT_FROM_FLOWER;CLUE_GRAY_MOLD,잿빛곰팡이병,연습용 초안 · 여러 단서
+V051,갈색점무늬병,잎에 하얀 점이 생기더니 둥근 갈색 반점으로 커졌어요,CLUE_LEAF_WHITE_DOT_TO_BROWN_RING,갈색점무늬병,연습용 초안 · 원문과 비슷한 표현
+V052,갈색점무늬병,잎 반점 한가운데에 눈동자 같은 작은 동그라미가 있어요,CLUE_LEAF_FROG_EYE,갈색점무늬병,연습용 초안 · 초보 말투
+V053,갈색점무늬병,흰 점이 갈색 둥근 반점으로 커졌고 가운데에 개구리 눈 같은 무늬가 있어요,CLUE_LEAF_WHITE_DOT_TO_BROWN_RING;CLUE_LEAF_FROG_EYE,갈색점무늬병,연습용 초안 · 여러 단서
+V054,꼭지썩음병,열매 꼭지 쪽부터 물러지고 하얀 곰팡이 실이 자라요,CLUE_FRUIT_STEM_END_ROT,꼭지썩음병,연습용 초안 · 원문과 비슷한 표현
+V055,꼭지썩음병,썩은 열매에 까맣고 동그란 알갱이가 잔뜩 붙었어요,CLUE_BLACK_SPORANGIA,꼭지썩음병,연습용 초안 · 균핵병 '검은 덩어리'와 헷갈리는 표현
+V056,꼭지썩음병,꼭지부터 썩은 열매에 흰 실 같은 곰팡이와 검은 알갱이가 보여요,CLUE_FRUIT_STEM_END_ROT;CLUE_BLACK_SPORANGIA,꼭지썩음병,연습용 초안 · 여러 단서
+V057,균핵병,땅 가까운 줄기가 조금 물러지고 하얀 곰팡이실이 덮였어요,CLUE_STEM_WHITE_MYCELIUM,균핵병,연습용 초안 · 원문과 비슷한 표현
+V058,균핵병,병든 줄기에 쥐똥 같은 검은 덩어리가 생겼어요,CLUE_BLACK_SCLEROTIA,균핵병,연습용 초안 · 초보 말투
+V059,균핵병,포기 윗부분이 시들고 잘 자라지 않아요,CLUE_ABOVEGROUND_WILT_POOR_GROWTH,균핵병,연습용 초안 · 일반적인 증상이지만 원문상 균핵병 단서
+V060,잘록병,모종이 땅 닿는 데가 가늘어지더니 픽 쓰러져 말라 죽어요,CLUE_SEEDLING_DAMPING_OFF,잘록병,연습용 초안 · 초보 말투
+V061,잘록병,육묘장 어린 모들이 줄줄이 잘록하게 쓰러져요,CLUE_SEEDLING_DAMPING_OFF,잘록병,연습용 초안 · 원문과 비슷한 표현
+V062,잘록병,모판 모의 땅가 줄기가 무르면서 하나둘 쓰러져 말라요,CLUE_SEEDLING_DAMPING_OFF,잘록병,연습용 초안 · 초보 말투
+V063,흰가루병,잎 뒤를 뒤집어 보니 하얀 가루가 뽀얗게 묻어 있어요,CLUE_LEAF_WHITE_POWDER,흰가루병,연습용 초안 · 초보 말투
+V064,흰가루병,잎이 누렇게 얼룩지고 아래 잎부터 말라서 떨어져요,CLUE_LEAF_YELLOW_DROP_BOTTOM,흰가루병,연습용 초안 · 시들음병 '아랫잎부터 시듦'과 헷갈리는 표현
+V065,흰가루병,잎 뒷면에 흰 가루가 있고 아랫잎부터 누렇게 말라 떨어져요,CLUE_LEAF_WHITE_POWDER;CLUE_LEAF_YELLOW_DROP_BOTTOM,흰가루병,연습용 초안 · 여러 단서
+V066,바이러스·묶음,잎이 얼룩덜룩 모자이크처럼 연하고 진한 색이 섞였어요,CLUE_LEAF_MOSAIC,바이러스병,연습용 초안 · 여러 바이러스 공통 단서 → 묶음 판정
+V067,바이러스·묶음,잎이 오그라들고 쪼글쪼글해졌어요,CLUE_LEAF_SHRINK,바이러스병,연습용 초안 · 여러 바이러스 공통 단서 → 묶음 판정
+V068,바이러스·묶음,잎맥이 비쳐 보일 만큼 투명해졌어요,CLUE_LEAF_VEIN_CLEARING,바이러스병,연습용 초안 · 여러 바이러스 공통 단서 → 묶음 판정
+V069,바이러스·묶음,잎이 얼룩덜룩하고 잎맥이 투명하게 보이면서 쪼그라들어요,CLUE_LEAF_MOSAIC;CLUE_LEAF_VEIN_CLEARING;CLUE_LEAF_SHRINK,바이러스병,연습용 초안 · 공통 단서 셋 → 묶음 판정
+V070,바이러스,새 잎이 실처럼 가늘고 고사리처럼 오그라들어요. 포기도 작아요,CLUE_NEW_LEAF_NARROW_FERN,모자이크병,연습용 초안 · 모자이크병 원문에만 있는 단서
+V071,바이러스,잎에 모자이크 무늬가 있고 새 잎이 고사리처럼 좁아졌어요,CLUE_LEAF_MOSAIC;CLUE_NEW_LEAF_NARROW_FERN,모자이크병,연습용 초안 · 공통 단서+고유 단서
+V072,바이러스,새순이 오그라들고 끝이 까맣게 죽어요,CLUE_SHOOT_SHRINK_NECROSIS,원형반점병,연습용 초안 · 원형반점병(TSWV) 단서
+V073,바이러스,열매에 동그란 고리 무늬가 생기고 모양이 일그러졌어요,CLUE_FRUIT_RING_SPOT_DEFORM,원형반점병,연습용 초안 · 원형반점병(TSWV) 단서
+V074,바이러스·묶음,잎이 쪼그라들고 새순 끝이 검게 말라 죽어요,CLUE_LEAF_SHRINK;CLUE_SHOOT_SHRINK_NECROSIS,바이러스병,연습용 초안 · 같은 묶음 안 서로 다른 병의 단서 → 묶음 판정(사용자 결정 12/4)
+V075,보류·여러 병,잎 뒷면에 흰 가루가 있고 줄기 밑동은 짙은 갈색으로 썩었어요,CLUE_LEAF_WHITE_POWDER;CLUE_STEM_BASE_DARK_ROT,보류,연습용 초안 · 한 병에 모두 맞지 않음
+V076,보류·여러 병,열매가 꼭지부터 썩고 잎에는 노란 테두리 반점이 있어요,CLUE_FRUIT_STEM_END_ROT;CLUE_SPOT_YELLOW_HALO,보류,연습용 초안 · 한 병에 모두 맞지 않음
+V077,범위 밖,잎 뒷면에 진딧물이 바글바글 붙어 있어요,,보류,연습용 초안 · 해충 → 단서 없음
+V078,범위 밖,열매에 구멍이 뚫리고 안에 애벌레가 있어요,,보류,연습용 초안 · 해충 → 단서 없음
+V079,범위 밖,열매 끝 배꼽 쪽이 검게 말라 들어갔어요,,보류,"연습용 초안 · 생리장해(배꼽썩음) → 꼭지썩음병과 구분, 단서 없음"
+V080,범위 밖,햇볕 받은 쪽 열매가 하얗게 데인 것처럼 변했어요,,보류,연습용 초안 · 생리장해(일소) → 단서 없음
+V081,범위 밖,오늘 오전에 물 주고 웃거름 줬어요,,보류,연습용 초안 · 작업 기록 → 단서 없음
+V082,범위 밖,오이 잎 뒷면에 하얀 가루가 생겼어요,,보류,연습용 초안 · 다른 작물 → 단서 없음
+V083,범위 밖,토마토 줄기 밑동이 썩었어요,,보류,연습용 초안 · 다른 작물 → 단서 없음
+V084,범위 밖,고추가 잘 자라고 열매도 깨끗해요,,보류,연습용 초안 · 멀쩡함 → 단서 없음
+V085,범위 밖,잎에 움푹 들어간 동그란 점이 있어요,,보류,연습용 초안 · 부위 함정: 열매 단서를 잎으로 말함 → 단서 없음

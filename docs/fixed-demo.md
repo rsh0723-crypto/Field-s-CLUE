@@ -84,6 +84,7 @@ uv run --no-sync python -m app.demo_fixture delete
 운영 URL에서 관리자 세션으로 고정 합성 데모 사례의 `POST …/assistant/preview`를 PowerShell로 호출했다.
 Render Environment에 `OPENAI_API_KEY`(전용 프로젝트·Restricted 키)와 `OPENAI_MODEL=gpt-4o-mini`를 설정했다.
 OpenAI 콘솔은 선불 크레딧·자동 충전 끔·프로젝트 예산 차단으로 비용 상한을 둔 것으로 사용자가 보고했다.
+2026-12-04 시험용 v2 모델 비교 뒤 사용자가 `OPENAI_MODEL`을 `gpt-5.4-mini`로 바꿨다고 보고했다([개선 기록](evaluation/improvement-log.md)).
 
 - 실제 호출: 응답 `mode=model` 총 7회(첫 1회 + 연속 확인). 합성 사례라 규칙 결과는 판단 보류,
   `source_status=unconfirmed`. 모델 입력은 상태값·개수뿐이며 이름·좌표·원문은 보내지 않는다.

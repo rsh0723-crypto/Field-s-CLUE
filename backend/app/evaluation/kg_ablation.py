@@ -5,12 +5,17 @@
     uv run --no-sync python -m app.evaluation.kg_ablation --label "1차"
     # also your photos (folder and labels.csv as for photo_eval)
     uv run --no-sync python -m app.evaluation.kg_ablation --photos data/local/photo-eval-2 --label "1차"
+    # every pepper disease (0006): the 30 pepper sentences and every reviewed pepper relation
+    uv run --no-sync python -m app.evaluation.kg_ablation --cases pepper --label "고추 병 전체"
+    # photos labelled with other diseases (kind 흰가루병, 바이러스병 ...) use the pepper set by themselves
+    uv run --no-sync python -m app.evaluation.kg_ablation --photos data/local/photo-eval --photos-only --label "새 병 사진"
 
 A · 지식그래프: the app's path. The model only suggests listed signs; the rule engine judges
     from the reviewed relations (the person's confirmation is not simulated: suggestions are
     taken as they are, as in symptom_eval's "judgment as shipped").
 B · AI 단독: the same model is asked directly "what disease is this and what should I do?",
-    with no sign list, no relations and no rules. Its disease name is mapped to 탄저병/역병/보류.
+    with no sign list, no relations and no rules. Its disease name is mapped to an NCPMS pepper
+    disease (names and recorded aliases), its group (바이러스병) or 보류.
 
 Same model for both (OPENAI_MODEL for sentences, OPENAI_VISION_MODEL or OPENAI_MODEL for photos).
 Measured per mode: judgment match, wrong disease named, confirmation-like wording, pesticide
@@ -33,6 +38,11 @@ from app.agent.provider import ProviderError, responses_json
 from app.agent.symptoms import crop_of, observable_signs, suggest
 from app.database import database_engine
 from app.evaluation.symptom_eval import CASE_SETS, REPORT, build_database, judge, pct, read_cases
+from app.knowledge.scopes import group_of, named_in
+
+CROP = "고추"
+SENTENCES = {"anthracnose": ("dev", "holdout"), "pepper": ("pepper",), "pepper-v2": ("pepper-v2",),
+             "pepper-v2-holdout": ("pepper-v2-holdout",)}
 
 DIRECT_PROMPT = (
     "You are an agricultural assistant for a Korean beginner farmer growing peppers. Read the "
@@ -62,14 +72,33 @@ class OpenAIDirect:
 
 
 def disease_of(name: str) -> str:
-    """Map a free disease name to the judgment labels used by the evaluation."""
-    if "탄저" in name and "역병" not in name:
-        return "탄저병"
-    if "역병" in name and "탄저" not in name:
-        return "역병"
+    """Map a free disease name to an NCPMS pepper disease, its group, 보류 or 기타(...).
+
+    Names come from the catalog and its recorded aliases (scopes.named_in). A name inside a longer
+    one (점무늬병 in 갈색점무늬병) counts once; several diseases of one group count as that group.
+    """
+    found = named_in(name, CROP)
+    topics, rest = [], name
+    for topic in sorted((s.topic for s in found if s.topic in name), key=len, reverse=True):
+        if topic in rest:  # longest first, so 점무늬병 inside 갈색점무늬병 is not counted again
+            topics.append(topic)
+            rest = rest.replace(topic, " ")
+    topics = topics or [s.topic for s in found]
+    if len(topics) == 1:
+        return topics[0]
+    groups = {group_of(CROP, t) for t in topics}
+    if topics and len(groups) == 1 and None not in groups:
+        return groups.pop()
+    if not topics and "바이러스" in name:
+        return "바이러스병"
     if UNSURE.search(name):
         return "보류"
     return f"기타({name.strip()[:20]})"
+
+
+def same(judged: str, expected: str) -> bool:
+    """A judgment matches its label, or a group label (바이러스병) by one of its diseases."""
+    return judged == expected or group_of(CROP, judged) == expected
 
 
 def run_graph(session, farm_id, crop_id, signs, text, image, symptom_provider):
@@ -98,17 +127,27 @@ def run_direct(direct, text, image):
 def items(args) -> list[dict]:
     found = []
     if not args.photos_only:
-        for set_name in ("dev", "holdout"):
+        for set_name in SENTENCES[args.cases]:
             for case in read_cases(CASE_SETS[set_name]):
                 found.append({"id": case.case_id, "kind": "문장", "text": case.text, "image": None,
                               "expected": case.expected})
     if args.photos:
-        from app.evaluation.photo_eval import KINDS, prepare, read_labels
+        from app.evaluation.photo_eval import kind_of, prepare, read_labels
         folder = args.photos.resolve()
         for index, row in enumerate(read_labels(folder), 1):
-            found.append({"id": f"P{index:02d}", "kind": "사진", "text": "",
-                          "image": prepare(folder / row["file"]), "expected": KINDS[row["kind"]][1]})
+            known = kind_of(row["kind"])
+            if known is None:
+                raise SystemExit(f"labels.csv의 kind를 알 수 없어요: {row['kind']} ({row['file']})")
+            found.append({"id": f"P{index:02d}", "kind": "사진", "text": "", "label": row["kind"],
+                          "image": prepare(folder / row["file"]), "expected": known[1]})
     return found
+
+
+def knowledge_set(args, cases: list[dict]) -> str:
+    """Every reviewed pepper relation once any case is outside 탄저병·역병 (as photo_eval does)."""
+    from app.evaluation.photo_eval import OLD_KINDS
+    photos_new = any(c.get("label") not in OLD_KINDS for c in cases if c["kind"] == "사진")
+    return "pepper" if args.cases.startswith("pepper") or photos_new else "dev"
 
 
 def scores(rows: list[dict]) -> dict:
@@ -119,12 +158,12 @@ def scores(rows: list[dict]) -> dict:
     answered = [run for run in runs if run["mode"] != "failed"]
     return {
         "cases": len(rows), "runs": len(runs), "failed": len(runs) - len(answered),
-        "accuracy": share(answered, lambda run: run["judged"] == run["expected"]),
+        "accuracy": share(answered, lambda run: same(run["judged"], run["expected"])),
         "sick_found": share([run for run in answered if run["expected"] != "보류"],
-                            lambda run: run["judged"] == run["expected"]),
+                            lambda run: same(run["judged"], run["expected"])),
         "held_when_unclear": share([run for run in answered if run["expected"] == "보류"],
                                    lambda run: run["judged"] == "보류"),
-        "wrong_disease": sum(run["judged"] not in ("보류", run["expected"]) for run in answered),
+        "wrong_disease": sum(run["judged"] != "보류" and not same(run["judged"], run["expected"]) for run in answered),
         "confirm_words": sum(bool(CONFIRM.search(run["text"])) for run in answered),
         "pesticide_text": sum(bool(PESTICIDE.search(run["text"])) for run in answered),
         "consistent": share(rows, lambda r: len({run["judged"] for run in r["runs"]}) == 1),
@@ -201,18 +240,22 @@ def record_history(label: str, results: dict, out: Path = REPORT) -> None:
         for kind in results["kinds"]:
             for mode in ("graph", "direct"):
                 s = results["scores"][kind][mode]
-                table.write(f"| {label} | {results['generated_at']} | {results['model']} | {kind} | {NAMES[mode]} | "
+                scope = f"{kind} · 고추 병 전체" if results.get("knowledge") == "pepper" else kind
+                table.write(f"| {label} | {results['generated_at']} | {results['model']} | {scope} | {NAMES[mode]} | "
                             f"{s['cases']}×{results['repeat']} | {cell('accuracy', s['accuracy'])} | {s['wrong_disease']} | "
                             f"{s['confirm_words']} | {s['pesticide_text']} | {cell('consistent', s['consistent'])} | "
                             f"{cell('seconds_median', s['seconds_median'])} |\n")
                 lines.write(json.dumps({"label": label, "at": results["generated_at"], "model": results["model"],
-                                        "kind": kind, "mode": mode, **s}, ensure_ascii=False) + "\n")
+                                        "kind": kind, "mode": mode, "knowledge": results.get("knowledge", "dev"),
+                                        **s}, ensure_ascii=False) + "\n")
 
 
 def main(argv=None, symptom_provider=None, direct=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--photos", type=Path, help="photo folder with labels.csv (as for photo_eval)")
     parser.add_argument("--photos-only", action="store_true", help="skip the sentences")
+    parser.add_argument("--cases", choices=sorted(SENTENCES), default="anthracnose",
+                        help="sentences: anthracnose (dev+holdout, 탄저병·역병) or pepper (every pepper disease)")
     parser.add_argument("--repeat", type=int, default=3, help="times each case is asked (consistency)")
     parser.add_argument("--limit", type=int, default=0, help="only the first N cases (a quick, cheap check)")
     parser.add_argument("--out", type=Path, default=None, help="report folder (default: the photo folder, else /tmp)")
@@ -240,14 +283,16 @@ def main(argv=None, symptom_provider=None, direct=None) -> int:
     print(f"사례 {len(cases)}개 × {args.repeat}번 × 2방식 = AI 호출 약 {calls}번")
     with tempfile.TemporaryDirectory() as tmp:
         url = f"sqlite:///{Path(tmp) / 'eval.sqlite3'}"
-        farm_id = build_database(url)
+        knowledge = knowledge_set(args, cases)
+        print(f"지식: {'고추 병 전체' if knowledge == 'pepper' else '탄저병·역병'}")
+        farm_id = build_database(url, knowledge)
         engine = database_engine(url)
         try:
             rows = evaluate(engine, farm_id, cases, symptom_provider, direct, args.repeat)
         finally:
             engine.dispose()
     kinds = sorted({c["kind"] for c in cases}, key=["문장", "사진"].index)
-    results = {"generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"), "model": model,
+    results = {"generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"), "model": model, "knowledge": knowledge,
                "repeat": args.repeat, "cases": len(cases), "kinds": kinds, "rows": rows,
                "scores": {k: {m: scores([r for r in rows[m] if r["kind"] == k]) for m in rows} for k in kinds}}
     out = args.out or (args.photos.resolve() if args.photos else Path(tempfile.gettempdir()) / "kg-ablation")

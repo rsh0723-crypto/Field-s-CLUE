@@ -35,6 +35,8 @@ coverage/
 
 # Local data; commit only reviewed synthetic fixtures elsewhere
 data/local/
+# "data/local/" above only matches the repository root; photos and probes live in backend/data/local/.
+**/data/local/
 uploads/
 backups/
 *.dump

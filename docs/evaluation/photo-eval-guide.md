@@ -76,3 +76,15 @@ py -m uv run --directory backend --no-sync python -m app.evaluation.photo_eval -
 - 생각(추론)형 모델(gpt-5 계열, o 계열)은 생각 단계 ‘낮음’과 넉넉한 답 길이로 부른다. 답이 잘리면 `응답 미완료: max_output_tokens`가 실패 이유로 나온다.
 - 추정 비용은 실제 토큰 수에 가격표(2026-11-26 확인, 1달러 1,400원)를 곱한 값이다. 정확한 금액은 OpenAI 사용량 화면에서 확인한다.
 - 앱에 적용하려면 Render 환경변수에 `OPENAI_VISION_MODEL`을 넣는다. 글 단서 제안·자유 질문은 `OPENAI_MODEL`을 그대로 쓴다.
+
+## 지식그래프 vs AI 단독 (같은 사진·문장, 2026-12-04)
+
+같은 사진을 A(앱 방식: AI는 단서만 고르고 지식그래프 규칙이 판정)와 B(AI에게 바로 "무슨 병이고 어떻게 하나요?")로 3번씩 묻는다.
+`kind`에 탄저병·역병 외의 병 이름이 하나라도 있으면 검토된 고추 관계 전체로 판정한다. B의 답은 NCPMS 병 이름·기록된 별칭으로 읽고, 바이러스 묶음은 묶음 안 병 이름도 맞음으로 센다.
+
+```powershell
+py -m uv run --directory backend --no-sync python -m app.evaluation.kg_ablation --photos data/local/photo-eval --photos-only --label "새 병 사진"
+py -m uv run --directory backend --no-sync python -m app.evaluation.kg_ablation --cases pepper --label "고추 병 전체 문장"
+```
+
+결과 합계는 `docs/evaluation/kg-history.md`에 쌓인다(입력 칸에 '고추 병 전체' 표시). 사례별 답은 사진 폴더(또는 임시 폴더)의 `kg-ablation.md`에만 남는다.

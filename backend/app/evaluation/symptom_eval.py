@@ -60,10 +60,19 @@ CASES = BACKEND / "data" / "eval" / "symptom_cases.csv"
 # so its numbers are not tuned to. Report holdout numbers.
 CASE_SETS = {"dev": CASES, "holdout": BACKEND / "data" / "eval" / "symptom_cases_holdout.csv",
              # 0006: every pepper disease (NCPMS passages and draft relations, reviewed for the run).
-             "pepper": BACKEND / "data" / "eval" / "symptom_cases_pepper.csv"}
+             "pepper": BACKEND / "data" / "eval" / "symptom_cases_pepper.csv",
+             # pepper v2 practice set (2026-12-04 draft): 3~4 sentences per disease, hold and
+             # out-of-scope cases. Tune on this; the v2 test set is written separately.
+             "pepper-v2": BACKEND / "data" / "eval" / "symptom_cases_pepper_v2.csv",
+             # pepper v2 test set (2026-12-04): written by another AI from the official sign list
+             # only, without the practice set or the filters. Score only; never tune on it.
+             "pepper-v2-holdout": BACKEND / "data" / "eval" / "symptom_cases_pepper_v2_holdout.csv"}
 RELATION_FILES = {"dev": ("relations-pepper-anthracnose.csv",),
                   "holdout": ("relations-pepper-anthracnose.csv",),
-                  "pepper": ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv")}
+                  "pepper": ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv"),
+                  "pepper-v2": ("relations-pepper-anthracnose.csv", "relations-pepper-ncpms.csv"),
+                  "pepper-v2-holdout": ("relations-pepper-anthracnose.csv",
+                                        "relations-pepper-ncpms.csv")}
 REPORT = BACKEND.parent / "docs" / "evaluation"
 NOW = datetime(2026, 11, 26, tzinfo=UTC)
 
@@ -102,7 +111,7 @@ def build_database(url: str, case_set: str = "dev") -> str:
     os.environ["DATABASE_URL"] = url
     command.upgrade(Config(str(BACKEND / "alembic.ini")), "head")
     engine = database_engine(url)
-    folders = [OFFICIAL] + ([OFFICIAL / "ncpms-pepper"] if case_set == "pepper" else [])
+    folders = [OFFICIAL] + ([OFFICIAL / "ncpms-pepper"] if case_set.startswith("pepper") else [])
     for folder in folders:
         for path in sorted(folder.glob("*.json")):
             if path.name.startswith("ncpms-catalog-"):
