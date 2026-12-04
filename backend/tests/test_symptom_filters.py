@@ -80,7 +80,7 @@ def test_photo_only_check_reports_what_is_visible():
 
 
 def test_unclear_or_other_photo_asks_for_a_new_one():
-    for quality in ("unclear", "not_pepper"):
+    for quality in ("unclear", "not_crop"):
         bad = Photo({"observations": [{"clue": 0, "state": "support", "why": "보여요"}],
                      "photo": quality, "seen": "잘 보이지 않아요."})
         out = suggest("", SIGNS, bad, image=b"\xff\xd8x")

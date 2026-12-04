@@ -16,7 +16,7 @@ photo) stays in the photo folder. --label appends only the totals to
 docs/evaluation/photo-history.md: no file names, no pictures, no descriptions.
 
 kind: healthy (멀쩡함) · anthracnose (탄저병 증상) · blight (역병 증상) · unclear (흐림·멂) ·
-not_pepper (고추 아님), or (2026-12-03) any NCPMS pepper disease name such as 흰가루병, or
+not_crop (작물이 아닌 사진; 예전 이름 not_pepper도 받음), or (2026-12-03) any NCPMS pepper disease name such as 흰가루병, or
 바이러스병. A virus member name expects the group verdict (바이러스병). Any disease name makes the
 run use every reviewed pepper relation (--cases pepper). expected_signs (optional,
 ';'-separated CLUE_ ids) scores the signs.
@@ -45,7 +45,9 @@ KINDS = {
     "anthracnose": ("clear", "탄저병", "탄저병 증상"),
     "blight": ("clear", "역병", "역병 증상"),
     "unclear": ("unclear", "보류", "흐림·멂"),
-    "not_pepper": ("not_pepper", "보류", "고추 아님"),
+    "not_crop": ("not_crop", "보류", "다른 작물·작물 아님"),
+    # Earlier label for the same kind (2026-11, pepper-only prompt); kept so old CSVs still run.
+    "not_pepper": ("not_crop", "보류", "고추 아님"),
 }
 OLD_KINDS = frozenset(KINDS)
 
@@ -206,7 +208,7 @@ def scores(rows: list[dict]) -> dict:
         "judgment_as_shipped": share(rows, lambda r: r["judged"] == r["expected_judgment"]),
         "sick_found": share(sick, lambda r: r["judged"] == r["expected_judgment"]),
         "healthy_held": share([r for r in rows if r["kind"] == "healthy"], lambda r: r["judged"] == "보류"),
-        "retake_asked": share([r for r in rows if r["kind"] in ("unclear", "not_pepper")],
+        "retake_asked": share([r for r in rows if r["kind"] in ("unclear", "not_crop", "not_pepper")],
                               lambda r: not r["predicted"] and r["quality"] != "clear"),
         "wrong_disease_named": sum(r["judged"] not in ("보류", r["expected_judgment"]) for r in rows),
         "sign_recall": round(hit / want, 3) if want else None,
