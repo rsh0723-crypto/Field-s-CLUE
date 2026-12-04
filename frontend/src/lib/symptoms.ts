@@ -3,7 +3,7 @@
 export type SignState = "support" | "counter" | "unknown";
 export type Sign = { id: string; label: string; locator: string; quote: string };
 export type Suggestion = { clue_id: string; state: SignState; why: string };
-export type PhotoRead = { quality: "clear" | "unclear" | "not_pepper"; seen: string };
+export type PhotoRead = { quality: "clear" | "unclear" | "not_crop"; seen: string };
 export type SuggestResponse = {
   mode: "model" | "rules"; suggestions: Suggestion[]; signs: Sign[];
   note?: string | null; photo?: PhotoRead | null;

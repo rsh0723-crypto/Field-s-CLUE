@@ -96,11 +96,11 @@ def suggest_with_rules(request: Request, farm_id: UUID,
                        text: str = Query(default="", max_length=MAX_TEXT)):
     try:
         with _session(request, farm_id) as session:
-            _, crop_id = crop_of(session, str(farm_id))
+            crop, crop_id = crop_of(session, str(farm_id))
             listed = observable_signs(session, crop_id)
     except SQLAlchemyError:
         raise _failure() from None
-    return suggest(text, listed) | {"signs": listed}
+    return suggest(text, listed, crop=crop or "고추") | {"signs": listed}
 
 
 @router.post("/suggest")
@@ -111,12 +111,12 @@ def suggest_with_model(request: Request, farm_id: UUID, body: SuggestIn):
         raise HTTPException(422, str(error)) from None
     try:
         with _session(request, farm_id) as session:
-            _, crop_id = crop_of(session, str(farm_id))
+            crop, crop_id = crop_of(session, str(farm_id))
             listed = observable_signs(session, crop_id)
     except SQLAlchemyError:
         raise _failure() from None
     provider = request.app.state.symptom_provider
-    return suggest(body.text, listed, provider, image) | {"signs": listed}
+    return suggest(body.text, listed, provider, image, crop=crop or "고추") | {"signs": listed}
 
 
 @router.get("/assess")

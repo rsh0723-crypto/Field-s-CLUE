@@ -249,7 +249,8 @@ await step("S10", "My Farm", "2·My Farm", pcPage, async (check) => {
   await pcPage.getByRole("button", { name: "밭 정보 · 위치 · 토양" }).click().catch(() => {});
   await pcPage.waitForTimeout(1500);
   const body = await pcPage.locator("main").innerText();
-  check("밭 실측 아님 안내", /실측/.test(body), "토양 ‘밭 실측 아님’", body);
+  // Regional soil statistics sit in the fertilizer card ("우리 지역 흙 통계 · 내 밭 아님"), hidden when not linked.
+  check("지역 흙 통계는 ‘내 밭 아님’ 표시", !/지역 흙 통계/.test(body) || /내 밭 아님/.test(body), "지역 통계가 있으면 ‘내 밭 아님’", body);
   check("알림 설정", body.includes("알림"), "알림 설정 영역", body);
   return short(body);
 });

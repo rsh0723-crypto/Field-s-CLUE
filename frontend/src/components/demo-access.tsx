@@ -185,7 +185,7 @@ export function DemoAccess({ children }: { children: ReactNode }) {
         {session.visitor_enabled ? <form onSubmit={visit} className="visit-form">
           <fieldset disabled={busy}><legend>내 밭으로 들어가기</legend>
             <p className="hint">처음이면 이 별명과 숫자로 등록돼요. 다음에 같은 별명과 숫자로 들어오면 내 밭과 기록이 그대로 있어요. 실제 이름이나 연락처는 쓰지 마세요.</p>
-            <label>별명<input name="nickname" required maxLength={24} placeholder="예: 고추농부" autoComplete="username" /></label>
+            <label>별명<input name="nickname" required maxLength={24} placeholder="예: 텃밭농부" autoComplete="username" /></label>
             <label>숫자 4자리<input name="pin" type="password" inputMode="numeric" required minLength={4} maxLength={4}
               pattern="[0-9]{4}" placeholder="예: 1234" autoComplete="current-password" title="숫자 4자리" /></label>
             <button type="submit">{busy ? "들어가는 중" : "들어가기"}</button>

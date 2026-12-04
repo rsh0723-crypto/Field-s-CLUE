@@ -32,6 +32,15 @@ def test_other_crop_gets_no_pepper_signs():
     assert out["suggestions"] == [] and "고추" in out["note"]
 
 
+def test_other_crop_note_names_the_farms_own_crop():
+    # The farm's crop decides what counts as "other"; nothing is fixed to 고추.
+    assert other_crop("오이 잎이 노래요", crop="오이") is None
+    assert other_crop("고추 잎이 노래요", crop="오이") == "고추"
+    out = suggest("토마토 잎에 갈색 점", SIGNS, crop="오이")
+    assert out["suggestions"] == []
+    assert "이 밭 작물(오이)" in out["note"] and "고추" not in out["note"]
+
+
 def test_leaf_and_colour_conflicts():
     assert part_conflict("잎에 흰 곰팡이 같은 게 있어요", WHITE)
     assert not part_conflict("썩은 줄기에 흰 곰팡이", WHITE)
@@ -71,7 +80,7 @@ def test_photo_only_check_reports_what_is_visible():
 
 
 def test_unclear_or_other_photo_asks_for_a_new_one():
-    for quality in ("unclear", "not_pepper"):
+    for quality in ("unclear", "not_crop"):
         bad = Photo({"observations": [{"clue": 0, "state": "support", "why": "보여요"}],
                      "photo": quality, "seen": "잘 보이지 않아요."})
         out = suggest("", SIGNS, bad, image=b"\xff\xd8x")

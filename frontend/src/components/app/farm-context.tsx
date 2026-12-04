@@ -3,6 +3,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { FarmWriteScope, useDemoAccount } from "@/components/demo-access";
 import type { DemoFixture } from "@/components/demo-cases";
+import { CROPS } from "@/components/farm/crops";
 import { api } from "@/lib/api";
 
 export type Farm = {
@@ -13,7 +14,9 @@ export type Farm = {
   /** The current account may change this farm. Absent on older servers. */
   editable?: boolean;
 };
-export type NewFarm = { name: string; repeat_cropping: boolean; cultivation: "노지재배" | "시설재배" };
+const ANALYZED_CROPS = CROPS.filter((crop) => crop.analyzed);
+
+export type NewFarm = { name: string; repeat_cropping: boolean; cultivation: "노지재배" | "시설재배"; crop?: string };
 
 type FarmState = {
   farms: Farm[];
@@ -91,7 +94,9 @@ export function FarmProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(() => { setLoading(true); void fetchFarms(); }, [fetchFarms]);
 
   const addFarm = useCallback(async (input: NewFarm) => {
-    const farm = await api<Farm>("/farms", { method: "POST", body: JSON.stringify({ ...input, crop: "고추" }) });
+    // The crop comes from the crops the app can analyse (CROPS.analyzed), not a fixed name.
+    const crop = input.crop ?? ANALYZED_CROPS[0].label;
+    const farm = await api<Farm>("/farms", { method: "POST", body: JSON.stringify({ ...input, crop }) });
     setFarms((old) => [...old, farm]);
     selectFarm(farm.id);
     return farm;

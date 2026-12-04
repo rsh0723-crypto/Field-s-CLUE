@@ -111,13 +111,14 @@ const ART: Record<CropCode, React.ReactNode> = {
   </>,
 };
 
-/** One hidden <svg> with a <symbol> and a 30×36 <pattern> per crop, used by the scene and the zone map. */
+/** One hidden <svg> with a <symbol> and a 21×25 <pattern> per crop, used by the scene and the zone map.
+ * The tile is about 30% tighter than the first 30×36 one, so a zone reads as a planted bed. */
 export function CropDefs() {
   return <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
     <defs>
       {CROPS.map((crop) => <symbol key={crop.code} id={`crop-${crop.code}`} viewBox="0 0 60 80">{ART[crop.code]}</symbol>)}
-      {CROPS.map((crop) => <pattern key={crop.code} id={`crop-pattern-${crop.code}`} width="30" height="36" patternUnits="userSpaceOnUse">
-        <rect width="30" height="36" fill="#b98d62" /><use href={`#crop-${crop.code}`} x="2" y="0" width="26" height="35" />
+      {CROPS.map((crop) => <pattern key={crop.code} id={`crop-pattern-${crop.code}`} width="21" height="25" patternUnits="userSpaceOnUse">
+        <rect width="21" height="25" fill="#b98d62" /><use href={`#crop-${crop.code}`} x="1.5" y="0.5" width="18" height="24" />
       </pattern>)}
     </defs>
   </svg>;

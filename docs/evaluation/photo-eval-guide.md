@@ -17,7 +17,7 @@ mkdir backend\data\local\photo-eval
 | anthracnose | 탄저병 증상(움푹 꺼진 자국, 겹무늬, 주황 포자) | 2~3 |
 | blight | 역병 증상(줄기 밑동 썩음, 포기 시듦) | 1~2 |
 | unclear | 흐리거나 멀리서 찍은 사진 | 1 |
-| not_pepper | 고추가 아닌 사진 | 1 |
+| not_crop | 밭 작물이 아닌 사진(예전 이름 `not_pepper`도 읽음) | 1 |
 
 ### 고추 병 전체(0006) 사진 · 2026-12-03
 

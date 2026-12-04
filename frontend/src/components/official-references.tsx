@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useFarms } from "@/components/app/farm-context";
 import { api } from "@/lib/api";
 import { groupBySource, type ReferenceSearch, type ReferenceSource } from "@/lib/references";
 
@@ -13,6 +14,7 @@ const acquisitions: Record<ReferenceSource["acquisition"], string> = {
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 
 export function OfficialReferences() {
+  const { farm } = useFarms();
   const [data, setData] = useState<ReferenceSearch | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -39,7 +41,7 @@ export function OfficialReferences() {
   }
 
   return <section className="official-references" aria-labelledby="official-references-title">
-    <h3 id="official-references-title">공식 원문 참고 · 고추 병</h3>
+    <h3 id="official-references-title">공식 원문 참고 · {farm?.crop ?? "작물"} 병</h3>
     <p className="notice"><strong>원문 참고 열람 · 전문가 검토 전</strong> · 위 점검표의 판단 근거와 별개예요. 병명 확정·위험 판단·약제 선택에 사용하지 않아요.</p>
     <form onSubmit={submit} role="search">
       <label>원문에서 찾을 말<input value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} placeholder="예: 잔재물, 과실, 비" /></label>

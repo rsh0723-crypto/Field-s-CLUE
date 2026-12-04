@@ -8,7 +8,7 @@ const fullDay = (value: string) => new Date(value).toLocaleDateString("sv-SE", {
 
 /** Lines of the card, shared by the screen, the saved image and the shared text. */
 export function cardLines(item: SymptomCase): string[] {
-  const lines = [`증상 기록 요약 · ${fullDay(item.opened_at)}`, `작물: 노지 ${item.crop ?? "고추"} (정확한 위치는 넣지 않았어요)`];
+  const lines = [`증상 기록 요약 · ${fullDay(item.opened_at)}`, `작물: ${item.crop ?? "기록 없음"} (정확한 위치는 넣지 않았어요)`];
   lines.push("확인한 단서", ...item.signs.map((s) => `✓ ${s}`), ...item.absent.map((s) => `✗ ${s} (없음)`));
   if (!item.signs.length && !item.absent.length) lines.push("확인한 단서 없음");
   lines.push(item.suspected ? `규칙 판정: ${item.suspected} 의심 · 확진 아님` : "규칙 판정: 판정 보류");
@@ -72,7 +72,7 @@ export function SymptomCard({ item, onClose }: { item: SymptomCase; onClose: () 
   return <div className={styles.card} role="dialog" aria-label="증상 기록 요약 카드">
     <header className={styles.head}><b>증상 기록 요약</b><span>{fullDay(item.opened_at)}</span></header>
     <section className={styles.part}>
-      <span className={styles.place}>노지 {item.crop ?? "고추"} · 정확한 위치는 넣지 않았어요</span>
+      <span className={styles.place}>{item.crop ?? "작물"} · 정확한 위치는 넣지 않았어요</span>
       {item.photos > 0 && <span className={styles.photo}>사진 {item.photos}장 저장됨 · 사례 사진에서 볼 수 있어요</span>}
     </section>
     <section className={styles.part}>

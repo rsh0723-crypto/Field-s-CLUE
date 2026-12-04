@@ -84,7 +84,7 @@ class Extraction(_Strict):
     observations: list[Suggested]
 
 
-PhotoQuality = Literal["clear", "unclear", "not_pepper"]
+PhotoQuality = Literal["clear", "unclear", "not_crop"]
 
 
 class PhotoExtraction(Extraction):
@@ -105,7 +105,7 @@ def photo_schema() -> dict:
 PHOTO_NOTE = {
     "unclear": "사진이 흐리거나 멀어서 단서를 확인하기 어려워요. 병든 부위를 가까이, 밝은 곳에서 "
                "다시 찍어 주세요.",
-    "not_pepper": "고추 열매·줄기 사진이 아닌 것 같아요. 고추의 병든 부위를 찍어 주세요.",
+    "not_crop": "{crop} 사진이 아닌 것 같아요. {crop}의 병든 부위를 가까이 찍어 주세요.",
     "no_model": "사진을 AI로 확인하지 못했어요. 본 모습을 문장으로 적어 주시면 문장으로 "
                 "살펴볼게요.",
 }
@@ -129,16 +129,18 @@ class SymptomProvider(Protocol):
 
 INSTRUCTIONS = {
     "v0": (
-        "A Korean pepper farmer describes what they see; a photo may be attached. From the "
-        "numbered list of visible signs only, return the signs the description or photo "
-        "clearly shows (support) or clearly rules out (counter). Use unknown when unsure. "
+        "A Korean farmer describes what they see on their crop (named in 'crop'); a photo may be "
+        "attached. From the numbered list of visible signs only, return the signs the "
+        "description or photo clearly shows (support) or clearly rules out (counter). "
+        "Use unknown when unsure. "
         "Give a short Korean reason about what is visible. Never name a disease, pesticide, "
         "dose or interval."
     ),
     "v1": (
-        "A Korean pepper farmer describes what they see; a photo may be attached. From the "
-        "numbered list of visible signs only, return the signs the description or photo "
-        "clearly shows (support) or clearly rules out (counter). Each sign belongs to one plant "
+        "A Korean farmer describes what they see on their crop (named in 'crop'); a photo may be "
+        "attached. From the numbered list of visible signs only, return the signs the "
+        "description or photo clearly shows (support) or clearly rules out (counter). "
+        "Each sign belongs to one plant "
         "part (fruit, stem base or whole plant); mark support only when the described part "
         "matches that sign. Symptoms on leaves, pests, poor growth or work notes match none of "
         "the signs: return an empty list. Use unknown when unsure. "
@@ -148,9 +150,9 @@ INSTRUCTIONS = {
 }
 PHOTO_INSTRUCTIONS = (
     " A photo is attached; the description may be empty. First judge the photo: 'clear' when "
-    "the plant part is visible enough, 'unclear' when blurry, dark or too far, 'not_pepper' when "
-    "it does not show a pepper plant. In 'seen' write one short Korean sentence of what is "
-    "visible (part, colour, shape) without naming a disease. Only for a clear photo, mark "
+    "the plant part is visible enough, 'unclear' when blurry, dark or too far, 'not_crop' when "
+    "it does not show the crop named in 'crop'. In 'seen' write one short Korean sentence of "
+    "what is visible (part, colour, shape) without naming a disease. Only for a clear photo, mark "
     "support or counter for signs the photo clearly shows. Keep 'seen' and the marks consistent: "
     "describe a listed sign as present only when you are sure, and then mark it support. When "
     "you are not sure (for example whether a dark stem is rotten), say so in 'seen' and mark that "
@@ -245,14 +247,15 @@ def rule_suggest_v1(text: str, signs: list[dict]) -> list[dict]:
 
 
 def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = None,
-            image: bytes | None = None, variant: str = "v1") -> dict:
+            image: bytes | None = None, variant: str = "v1", crop: str = "고추") -> dict:
     """Suggested signs for a description: model when available, else rules (both refined in v1).
 
     Returns {"mode", "suggestions", "note"}; the person confirms every suggestion.
     """
-    if variant == "v1" and image is None and other_crop(text):
-        return {"mode": "rules", "suggestions": [], "note": OTHER_CROP_NOTE, "photo": None}
-    read = model_read(provider, text, signs, image) if provider and signs else None
+    if variant == "v1" and image is None and other_crop(text, crop):
+        return {"mode": "rules", "suggestions": [], "note": OTHER_CROP_NOTE.format(crop=crop),
+                "photo": None}
+    read = model_read(provider, text, signs, image, crop) if provider and signs else None
     mode, note, photo = "model", None, None
     if read is None:
         mode, found = "rules", None
@@ -261,7 +264,7 @@ def suggest(text: str, signs: list[dict], provider: SymptomProvider | None = Non
     else:
         found, photo = read
         if photo and photo["quality"] != "clear":
-            note = PHOTO_NOTE[photo["quality"]]
+            note = PHOTO_NOTE[photo["quality"]].format(crop=crop)
         elif photo and variant == "v1":
             found = found + from_seen(photo["seen"], signs, {f["clue_id"] for f in found})
     if found is None:
@@ -295,9 +298,10 @@ def model_suggest(provider: SymptomProvider, text: str, signs: list[dict],
 
 
 def model_read(provider: SymptomProvider, text: str, signs: list[dict],
-               image: bytes | None) -> tuple[list[dict], dict | None] | None:
+               image: bytes | None, crop: str = "고추") -> tuple[list[dict], dict | None] | None:
     """Model suggestions (and, with a photo, its quality and what is visible); None = unusable."""
-    payload = {"description": redact(text),
+    # The crop name is generic (no farm name or place); the model reads which crop to expect.
+    payload = {"crop": crop, "description": redact(text),
                "signs": [{"n": i, "label": s["label"]} for i, s in enumerate(signs)]}
     encoded = base64.b64encode(image).decode() if image else None
     try:

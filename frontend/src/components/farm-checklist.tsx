@@ -2,6 +2,7 @@
 
 import { Mark, MarkLegend } from "@/components/record/record-icons";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useFarms } from "@/components/app/farm-context";
 import { api } from "@/lib/api";
 import { useCanWrite } from "@/components/demo-access";
 
@@ -33,6 +34,7 @@ async function readJSON(value: FormDataEntryValue | null, required: boolean) {
 
 export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: string }) {
   const canWrite = useCanWrite();
+  const farm = useFarms().farms.find((item) => item.id === farmId);
   const [doc, setDoc] = useState<Checklist | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -140,7 +142,7 @@ export function FarmChecklist({ farmId, farmName }: { farmId: string; farmName: 
             onClick={() => void respond(task, value as Status)}>{value === "pending" ? "되돌리기" : <Mark status={value} size={22} />}</button>)}
         </div>}
         <details><summary>점검 근거 보기</summary>
-          <p className="hint">{task.evidence.source} · 고추 탄저병 · {task.evidence.sick_key} · {task.evidence.field}</p>
+          <p className="hint">{task.evidence.source} · {farm?.crop ?? "작물"} 병 정보 · {task.evidence.sick_key} · {task.evidence.field}</p>
           {task.evidence.source_mode === "operator_file" && <p className="hint">이전에 확보한 본문을 가져온 자료예요. 원 수집 시각은 확인되지 않았어요.
             {task.evidence.imported_at_kst && <> 가져온 시각: {time(task.evidence.imported_at_kst)} (한국 시각)</>}
           </p>}
