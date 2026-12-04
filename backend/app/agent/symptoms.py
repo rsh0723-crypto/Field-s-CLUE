@@ -112,7 +112,9 @@ PHOTO_NOTE = {
 }
 # Disease names in what the model says it sees. "병반"(lesion) and "병든"(diseased) are plain
 # descriptions used by the official text, so they are allowed (seen with a real model 2026-11-26).
-DISEASE_WORD = re.compile(r"탄저|역병|바이러스|병명|병(?![반든들])")
+# "병점"(diseased spot) and "병징"(symptom) are plain words too: gpt-4o-mini wrote "잎 병점의
+# 가운데가 희고 …" and its right answer was thrown away (pepper-v2 test run, 2026-12-04).
+DISEASE_WORD = re.compile(r"탄저|역병|바이러스|병명|병(?![반든들점징])")
 
 
 def _reject(provider, reason: str) -> None:
