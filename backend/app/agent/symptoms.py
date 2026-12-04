@@ -676,8 +676,8 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
     """Store a new case with confirmed observations and the forecast snapshot; optional record."""
     now = now or datetime.now(UTC)
     crop, crop_id = crop_of(session, farm_id)
-    signs = {s["id"] for s in observable_signs(session, crop_id)}
-    usable = [o for o in observations if o["clue_id"] in signs]
+    labels = {s["id"]: s["label"] for s in observable_signs(session, crop_id)}
+    usable = [o for o in observations if o["clue_id"] in labels]
     case_id = str(uuid4())
     session.execute(insert(cases).values(
         id=case_id, farm_id=farm_id, season=f"{now.year} 증상 점검", opened_at=now, status="open",
@@ -689,9 +689,14 @@ def save(session: Session, farm_id: str, text: str, observations: list[dict], ke
             source="farmer",
         ))
     record_id = None
-    if keep_record and text.strip():
+    # A photo-only check has no sentence: the record keeps the signs the person confirmed instead,
+    # so '기록만 하기' always leaves a record.
+    seen = [labels[o["clue_id"]] for o in usable if o["state"] == "support"]
+    photo_note = "사진으로 확인한 단서: " + ", ".join(seen) if seen else "사진으로 본 증상"
+    notes = text.strip() or photo_note
+    if keep_record:
         record = Record(farm_id=farm_id, recorded_on=now.date(), kind="symptom",
-                        notes=text.strip()[:2000], status="done")
+                        notes=notes[:2000], status="done")
         session.add(record)
         session.flush()
         session.add(StatusChange(record_id=record.id, status="done", version=1, changed_at=now))

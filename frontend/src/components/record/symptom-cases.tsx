@@ -24,7 +24,7 @@ export function SymptomCases({ farmId }: { farmId: string }) {
   return <section aria-labelledby="symptom-cases-title">
     <h2 id="symptom-cases-title" className={styles.title}>증상 기록</h2>
     {error && <p role="alert">{error}</p>}
-    {items && !items.length && <p className="hint">아직 증상 기록이 없어요. Clue에 본 증상을 말하고 ‘기록하기’를 누르면 여기에 쌓여요.</p>}
+    {items && !items.length && <p className="hint">아직 증상 기록이 없어요. Clue에서 증상을 확인하고 ‘기록만 하기’나 ‘기록하고 알림도 받기’를 고르면 여기에 쌓여요.</p>}
     <ul className={styles.list}>{items?.map((item) => <li key={item.case_id} className={styles.item}><details>
       <summary className={styles.row}>
         <span className={styles.rowDate}>{day(item.opened_at)}</span>

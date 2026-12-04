@@ -232,7 +232,7 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
         </div>)}
         {(result.vectors ?? []).map((item) => <div key={item.vector} className={styles.otherCare}>
           <p className={styles.meta}><b>바이러스를 옮기는 {item.vector}</b> · {item.diseases.join(", ")} 원문이 방제하라고 적은 해충이에요.</p>
-          {item.sources.slice(0, 1).map((source) => <blockquote key={source.passage_id}>{source.quote}<br /><small>{source.disease} · {source.passage_id}</small></blockquote>)}
+          {item.sources.slice(0, 1).map((source) => <blockquote key={source.passage_id}>{source.quote.replace(/^[\s\-○·]+/, "")}<br /><small>{source.disease} · {source.passage_id}</small></blockquote>)}
           <PesticideRegistry farmId={farmId} disease={item.vector} grouped />
         </div>)}
       </details>}

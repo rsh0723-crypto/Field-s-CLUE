@@ -334,7 +334,7 @@ class DemoAccess:
                        ("forecast_day", 86400, self.settings.demo_forecast_daily_limit)]
         elif (path.endswith("/assistant/preview") or path.endswith("/ask")
               or path.endswith("/symptoms/suggest")):
-            limits += [("ai_minute", 60, 3),
+            limits += [("ai_minute", 60, self.settings.demo_ai_minute_limit),
                        ("ai_day", 86400, self.settings.demo_ai_daily_limit)]
             if role == "visitor":
                 limits += [(f"vai:{visitor}", 86400, self.settings.demo_visitor_ai_daily_limit)]
