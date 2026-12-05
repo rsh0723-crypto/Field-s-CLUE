@@ -181,3 +181,6 @@
 .viewHead { border: 2px dashed var(--unsure, var(--line)); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; }
 .viewHead p { margin: 0; }
 .viewChip { justify-self: start; font-size: 11px; font-weight: 700; color: var(--leaf-ink); background: var(--unsure-pale); border-radius: 999px; padding: 2px 10px; }
+/* 2026-12-05: no product registered for this crop and disease — what to do instead. */
+.noneRegistered { display: grid; gap: 6px; }
+.noneRegistered p { margin: 0; }
