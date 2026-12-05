@@ -20,6 +20,13 @@ export type Judgment =
 // A pair the NCPMS text itself calls alike, with its sentence and the difference it names.
 export type Passage = { topic: string; passage_id: string; quote: string };
 export type NotedLookalike = { part?: string; sign?: string; similar: Passage; difference?: Passage | null };
+export type Vectors = { vector: string; diseases: string[]; sources: { disease: string; passage_id: string; quote: string }[] }[];
+export type CareStep = { candidate: string; kind: "reviewed_action" | "official_passage"; text: string; locator?: string; url: string | null };
+export type ToView = {
+  id: string; ids: string[]; label: string; kind: "disease" | "group"; members: string[]; title: string;
+  matched: string[]; unmatched: string[]; seen: number; note: string;
+  cause?: Cause | null; steps: CareStep[]; vectors: Vectors;
+};
 export type Assessment = {
   judgment: Judgment;
   outcome: string; gate_reason: string | null; gate_text: string;
@@ -28,7 +35,10 @@ export type Assessment = {
   possible?: { id: string; label: string; has_support: boolean }[];
   lookalikes?: { id: string; label: string; shared_signs: string[]; shared_parts: string[]; group?: string | null; similar_looks?: string[]; noted?: NotedLookalike | null }[];
   // 2026-12-03: insects the official text says carry the suspected virus (registry shown only).
-  vectors?: { vector: string; diseases: string[]; sources: { disease: string; passage_id: string; quote: string }[] }[];
+  vectors?: Vectors;
+  // 2026-12-05: held across several diseases — each one to look at, with its own cause, care and registry.
+  // Not a judgment: the word '의심' is kept for one disease (0004).
+  to_view?: ToView[];
   question: { id: string; label: string } | null;
   // 0006: while the signs fit several diseases, one more sign to check (rules choose it).
   next_sign?: { id: string; label: string; question: string } | null;
@@ -36,7 +46,7 @@ export type Assessment = {
   observations: { clue_id: string; state: SignState; label: string }[];
   conditions: { candidate: string; condition: string; locator: string; text: string }[];
   weather: { issued_at: string | null; events: { start_at: string; end_at: string }[]; note: string };
-  steps: { candidate: string; kind: "reviewed_action" | "official_passage"; text: string; locator?: string; url: string | null }[];
+  steps: CareStep[];
   pesticide_lookup_url: string; notice: string; reviewed_relation_count: number;
   compare?: Compare | null;
   saved: { case_id: string; opened_at: string; record_id: string | null; saved_observations: number;
@@ -95,4 +105,14 @@ export function withGwa(word: string): string {
   const last = word.charCodeAt(word.length - 1);
   const final = last >= 0xac00 && last <= 0xd7a3 ? (last - 0xac00) % 28 : 0;
   return `${word}${final ? "과" : "와"}`;
+}
+
+/** "단서 1/2": how many of the signs the person saw this candidate's reviewed relations hold. */
+export function viewFit(view: Pick<ToView, "matched" | "seen">): string {
+  return `단서 ${view.matched.length}/${view.seen}`;
+}
+
+/** The diseases whose registry tables a candidate shows: a group's members, else itself. */
+export function viewDiseases(view: Pick<ToView, "label" | "members">): string[] {
+  return view.members.length ? view.members : [view.label];
 }

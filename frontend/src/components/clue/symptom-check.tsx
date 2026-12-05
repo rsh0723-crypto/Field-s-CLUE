@@ -6,7 +6,7 @@ import { CasePhotoUpload } from "@/components/case-photo-upload";
 import { PesticideRegistry } from "@/components/clue/pesticide-registry";
 import { api } from "@/lib/api";
 import { PHOTO_UPLOAD_ENABLED } from "@/lib/features";
-import { type Assessment, type Compare, type SaveChoice, type Sign, type SignState, STATE_LABEL, type SuggestResponse, filterSigns, obsParam, splitSigns, withGwa } from "@/lib/symptoms";
+import { type Assessment, type Cause, type Compare, type SaveChoice, type Sign, type SignState, STATE_LABEL, type SuggestResponse, type ToView, type Vectors, filterSigns, obsParam, splitSigns, viewDiseases, viewFit, withGwa } from "@/lib/symptoms";
 import styles from "./clue-chat.module.css";
 
 const time = (value: string) => new Date(value).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric" });
@@ -198,6 +198,8 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
     item.shared_signs.length ? `같은 단서: ${item.shared_signs.join(", ")}` : item.shared_parts.length ? `같은 부위(${item.shared_parts.join(", ")})` : "",
     !item.shared_signs.length && item.similar_looks?.length ? `비슷한 모습: ${item.similar_looks.join("·")}` : "",
   ].filter(Boolean).join(" · ");
+  // Held across several diseases: each one to look at, picked by the person (never a judgment).
+  const views = judged ? [] : result.to_view ?? [];
   return <>
     {judged ? <section className={styles.verdict}>
       <span className={styles.verdictChip}>규칙 판정 · 확진 아님</span>
@@ -209,34 +211,13 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
       {result.judgment.status === "held" ? result.judgment.reason : ""}
     </section>}
     {narrow}
-    {judged?.cause && <section className={styles.causeCard}>
-      <b>왜 생겼을까요?</b>
-      <div className={styles.tiles}>{judged.cause.steps.map((step, index) =>
-        <div key={index} className={`${styles.tile} ${CAUSE_TONES[index % 3]}`}>
-          {CAUSE_ICONS[index % 3]}<b>{step.title}</b><span>{step.short}</span>
-        </div>)}</div>
-      <details><summary className={styles.meta}>공식 원문 요약 보기 ›</summary>
-        <ol className={styles.causeSteps}>{judged.cause.steps.map((step, index) => <li key={index}>
-          <b>{step.title}</b><span>{step.text}</span>
-          {step.sources.map((source) => <blockquote key={source.locator}>{source.text}<br /><small>{source.locator}</small></blockquote>)}
-        </li>)}</ol>
-      </details>
-    </section>}
+    {judged?.cause && <CauseCard cause={judged.cause} />}
+    {views.length > 0 && <ViewPicker views={views} farmId={farmId} />}
     {record}
     {judged && <CareCard steps={steps.filter((step) => covered.includes(step.candidate))} />}
     <section className={styles.rows}>
-      {judged && <details open><summary><b>등록 약제</b><span className={styles.meta}>많이 등록된 계통 5개 ›</span></summary>
-        {covered.map((disease, index) => <div key={disease}>
-          {covered.length > 1 && <p className={styles.meta}><b>{disease}</b></p>}
-          <PesticideRegistry farmId={farmId} disease={disease} grouped defaultOpen={index === 0} />
-        </div>)}
-        {(result.vectors ?? []).map((item) => <div key={item.vector} className={styles.otherCare}>
-          <p className={styles.meta}><b>바이러스를 옮기는 {item.vector}</b> · {item.diseases.join(", ")} 원문이 방제하라고 적은 해충이에요.</p>
-          {item.sources.slice(0, 1).map((source) => <blockquote key={source.passage_id}>{source.quote.replace(/^[\s\-○·]+/, "")}<br /><small>{source.disease} · {source.passage_id}</small></blockquote>)}
-          <PesticideRegistry farmId={farmId} disease={item.vector} grouped />
-        </div>)}
-      </details>}
-      {others.length > 0 && <details><summary><b>{judged ? (others.length === 1 ? `${withGwa(others[0].label)} 어떻게 달라요?` : "비슷한 병과 어떻게 달라요?") : "함께 볼 가능성"}</b>
+      {judged && <Registry farmId={farmId} diseases={covered} vectors={result.vectors ?? []} />}
+      {others.length > 0 && !views.length && <details><summary><b>{judged ? (others.length === 1 ? `${withGwa(others[0].label)} 어떻게 달라요?` : "비슷한 병과 어떻게 달라요?") : "함께 볼 가능성"}</b>
         <span className={styles.meta}>{others.map((c) => c.label).join(", ")} ›</span></summary>
         {judged && <p className={styles.meta}>증상이 겹치는 병이에요(검토된 관계의 같은 단서·같은 부위 기준).</p>}
         {others.slice(0, 3).map((candidate) => <div key={candidate.id} className={styles.otherCare}>
@@ -252,7 +233,7 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
         {result.gate_text && <p className={styles.meta}>판단 보류: {result.gate_text}</p>}
         {result.question && <p className={styles.meta}>헷갈리면 확인해요: <b>{result.question.label}</b></p>}
       </details>}
-      {!judged && steps.length > 0 && <details><summary><b>관리 방법</b><span className={styles.meta}>{steps.length}가지 ›</span></summary>
+      {!judged && !views.length && steps.length > 0 && <details><summary><b>관리 방법</b><span className={styles.meta}>{steps.length}가지 ›</span></summary>
         <CareCard steps={steps} />
       </details>}
       {(result.conditions.length > 0 || result.weather.events.length > 0) && <details><summary><b>관련 조건 · 예보</b><span className={styles.meta}>원문과 비 예보 ›</span></summary>
@@ -264,6 +245,76 @@ function SymptomResult({ result, farmId, narrow, record }: { result: Assessment;
       </details>}
     </section>
     <p className={styles.caution}>{result.notice}</p>
+  </>;
+}
+
+/** Why the disease came: plain tiles, with the official passages folded underneath. */
+function CauseCard({ cause }: { cause: Cause }) {
+  return <section className={styles.causeCard}>
+    <b>왜 생겼을까요?</b>
+    <div className={styles.tiles}>{cause.steps.map((step, index) =>
+      <div key={index} className={`${styles.tile} ${CAUSE_TONES[index % 3]}`}>
+        {CAUSE_ICONS[index % 3]}<b>{step.title}</b><span>{step.short}</span>
+      </div>)}</div>
+    <details><summary className={styles.meta}>공식 원문 요약 보기 ›</summary>
+      <ol className={styles.causeSteps}>{cause.steps.map((step, index) => <li key={index}>
+        <b>{step.title}</b><span>{step.text}</span>
+        {step.sources.map((source) => <blockquote key={source.locator}>{source.text}<br /><small>{source.locator}</small></blockquote>)}
+      </li>)}</ol>
+    </details>
+  </section>;
+}
+
+/** Official registry tables for each disease, then for the insects its text says carry it. */
+function Registry({ farmId, diseases, vectors, note }: { farmId: string; diseases: string[]; vectors: Vectors; note?: string }) {
+  return <details open><summary><b>등록 약제</b><span className={styles.meta}>많이 등록된 계통 5개 ›</span></summary>
+    {note && <p className={styles.meta}>{note}</p>}
+    {diseases.map((disease, index) => <div key={disease}>
+      {diseases.length > 1 && <p className={styles.meta}><b>{disease}</b></p>}
+      <PesticideRegistry farmId={farmId} disease={disease} grouped defaultOpen={index === 0} />
+    </div>)}
+    {vectors.map((item) => <div key={item.vector} className={styles.otherCare}>
+      <p className={styles.meta}><b>바이러스를 옮기는 {item.vector}</b> · {item.diseases.join(", ")} 원문이 방제하라고 적은 해충이에요.</p>
+      {item.sources.slice(0, 1).map((source) => <blockquote key={source.passage_id}>{source.quote.replace(/^[\s\-○·]+/, "")}<br /><small>{source.disease} · {source.passage_id}</small></blockquote>)}
+      <PesticideRegistry farmId={farmId} disease={item.vector} grouped />
+    </div>)}
+  </details>;
+}
+
+/**
+ * Held across several diseases: the person picks one to look at and sees the same parts as a suspected
+ * disease (cause, care, registry). The label says '살펴볼 후보', never '의심' (0004).
+ */
+function ViewPicker({ views, farmId }: { views: ToView[]; farmId: string }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const view = views.find((item) => item.id === picked) ?? null;
+  return <>
+    <section className={styles.viewPick}>
+      <b>살펴볼 후보</b>
+      <p className={styles.meta}>단서가 여러 병에 맞아 한 병으로 정하지 않았어요. 눌러서 하나씩 살펴보세요.</p>
+      <div className={styles.viewChips} role="group" aria-label="살펴볼 후보">
+        {views.map((item) => <button type="button" key={item.id} aria-pressed={picked === item.id}
+          onClick={() => setPicked(picked === item.id ? null : item.id)}>
+          <b>{item.label}</b><small>{viewFit(item)}</small>
+        </button>)}
+      </div>
+    </section>
+    {view && <>
+      <section className={styles.viewHead}>
+        <span className={styles.viewChip}>살펴볼 후보 · 판정 보류</span>
+        <b className={styles.verdictTitle}>{view.title}</b>
+        {view.matched.length > 0 && <p className={styles.meta}>맞는 단서: {view.matched.join(", ")}</p>}
+        {view.unmatched.length > 0 && <p className={styles.meta}>이 병의 검토된 단서에 없는 것: {view.unmatched.join(", ")}</p>}
+        {view.kind === "group" && <p className={styles.meta}>포함: {view.members.join(", ")}</p>}
+        <p className={styles.meta}>{view.note}</p>
+      </section>
+      {view.cause && <CauseCard cause={view.cause} />}
+      <CareCard title={`${view.label}이라면 이렇게 관리해요`} steps={view.steps} />
+      <section className={styles.rows}>
+        <Registry farmId={farmId} diseases={viewDiseases(view)} vectors={view.vectors}
+          note="이 후보로 판정한 것이 아니에요. 사용 전 제품 라벨과 등록 정보를 꼭 확인하세요." />
+      </section>
+    </>}
   </>;
 }
 

@@ -446,9 +446,55 @@ def assess(session: Session, farm_id: str, crop_id: str | None,
         # Insects the official text says carry the suspected virus; their registered products
         # are shown next to the disease's own (2026-12-03). Never judged, never chosen.
         "vectors": vector_rows(crop, judgment),
+        # Held: every disease that has at least one confirmed sign, one row each (a group such as
+        # 바이러스병 as one row), to look at one by one (user decision 2026-12-05). Not a judgment.
+        "to_view": (to_view(session, knowledge, ranking, present, labels, signs, crop, crop_id)
+                    if judgment["status"] == "held" else []),
         "notice": NOTICE,
         "reviewed_relation_count": len(knowledge),
     }
+
+
+VIEW_NOTE = ("판정이 아니라 살펴볼 후보예요. 맞는 단서와 안 맞는 단서를 보고, 더 확인해 한 병으로 "
+             "좁혀지면 의심 병명을 보여 드려요.")
+
+
+def to_view(session: Session, knowledge, ranking, present: set[str], labels: dict,
+            signs: dict, crop: str, crop_id: str | None, limit: int = 6) -> list[dict]:
+    """While held: each disease (or group) with a confirmed sign, shaped like a suspected
+    judgment (label, members, matched signs, cause, care, vectors) so the screen can show the
+    same view for whichever the person opens. Most matched signs first; nothing is judged."""
+    rows: dict[str, dict] = {}
+    for candidate in ranking.candidates:
+        if not candidate.has_support:
+            continue
+        label = labels.get(candidate.id, candidate.id)
+        group = group_of(crop, label)
+        row = rows.setdefault(group or label, {"label": group or label, "ids": [], "members": [],
+                                               "kind": "group" if group else "disease"})
+        row["ids"].append(candidate.id)
+        if group:
+            row["members"].append(label)
+    views = []
+    for row in rows.values():
+        ids = set(row["ids"])
+        matched = _basis(knowledge, ids, present, signs)
+        owned = {r.object_id for r in knowledge if r.candidate_id in ids
+                 and r.relation == "has_clue" and r.polarity == "support"}
+        views.append({
+            "id": row["ids"][0], "ids": sorted(ids), "label": row["label"], "kind": row["kind"],
+            "members": row["members"], "title": f"{row['label']} · 살펴볼 후보",
+            "matched": matched,
+            "unmatched": sorted(signs[c]["label"] for c in present - owned if c in signs),
+            "seen": len(present), "note": VIEW_NOTE,
+            "cause": cause_steps(session, row["label"], crop_id, sorted(ids)),
+            "steps": official_steps(session, [{"id": i, "label": labels.get(i, i)}
+                                              for i in sorted(ids)], crop),
+            "vectors": vector_rows(crop, {"status": "suspected", "label": row["label"],
+                                          "members": row["members"]}),
+        })
+    views.sort(key=lambda v: (-len(v["matched"]), v["label"]))
+    return views[:limit]
 
 
 def vector_rows(crop: str, judgment: dict) -> list[dict]:

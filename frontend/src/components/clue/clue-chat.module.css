@@ -171,3 +171,13 @@
 .registryList dl div { grid-template-columns: minmax(5.5em, 38%) 1fr; }
 .families { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 @media (max-width: 480px) { .note { padding: 10px; } .rows { padding: 0 10px; } }
+/* 2026-12-05: held across several diseases — the person picks one to look at (not a judgment). */
+.viewPick { border-radius: 16px; background: var(--surface); border: 1px solid var(--line); padding: 14px; display: grid; gap: 8px; }
+.viewPick p { margin: 0; }
+.viewChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.viewChips button { display: grid; justify-items: start; gap: 2px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--leaf-ink); font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.viewChips button[aria-pressed="true"] { border-color: var(--unsure, var(--leaf)); background: var(--unsure-pale); }
+.viewChips small { font-size: 11px; color: var(--muted, inherit); }
+.viewHead { border: 2px dashed var(--unsure, var(--line)); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; }
+.viewHead p { margin: 0; }
+.viewChip { justify-self: start; font-size: 11px; font-weight: 700; color: var(--leaf-ink); background: var(--unsure-pale); border-radius: 999px; padding: 2px 10px; }
