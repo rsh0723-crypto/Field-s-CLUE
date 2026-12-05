@@ -154,7 +154,8 @@ h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radiu
 .pain2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ask{display:grid;grid-template-columns:96px 1fr;gap:4px 10px;align-items:start;border-bottom:1px dashed var(--line);padding:6px 0;font-size:12.5px}
 .ask:last-of-type{border-bottom:0}
-.ask b{font-size:13px;grid-row:span 2}
+.ask b{font-size:13px;grid-row:span 2;display:flex;align-items:center;gap:4px}
+.ask .ic{font-style:normal;display:inline-block;width:20px;text-align:center;flex:none}
 .ask .g{color:var(--leaf)}.ask .b{color:var(--bad)}
 .sum{margin-top:8px;background:var(--leaf);color:#fff;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;text-align:center}
 .goal{margin-top:12px;display:flex;align-items:center;gap:10px;background:var(--leaf);color:#fff;border-radius:12px;padding:10px 14px;font-weight:800;font-size:15px}
@@ -249,17 +250,17 @@ h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radiu
 
   <div class="card">
     <h2><span class="n">3</span>지금은 어디에 묻나</h2>
-    <div class="ask"><b>🧴 농약사</b><span class="g">👍 바로 답해 줘요</span><span class="b">👎 약 파는 곳이라 답이 약 구매로 끝나요</span></div>
-    <div class="ask"><b>🏛 기술센터</b><span class="g">👍 정확해요</span><span class="b">👎 바쁜 철엔 연락이 늦어요</span></div>
-    <div class="ask"><b>📱 유튜브·카페</b><span class="g">👍 쉽게 찾아요</span><span class="b">👎 말이 달라 내 밭에 맞는지 몰라요</span></div>
-    <div class="ask"><b>📄 공공 정보</b><span class="g">👍 공식 자료예요</span><span class="b">👎 용어가 어려워 내 증상과 못 맞춰요</span></div>
+    <div class="ask"><b><i class="ic">🧴</i>농약사</b><span class="g">👍 바로 답해 줘요</span><span class="b">👎 약 파는 곳이라 답이 약 구매로 끝나요</span></div>
+    <div class="ask"><b><i class="ic">🏢</i>기술센터</b><span class="g">👍 정확해요</span><span class="b">👎 바쁜 철엔 연락이 늦어요</span></div>
+    <div class="ask"><b><i class="ic">📱</i>유튜브·카페</b><span class="g">👍 쉽게 찾아요</span><span class="b">👎 말이 달라 내 밭에 맞는지 몰라요</span></div>
+    <div class="ask"><b><i class="ic">📄</i>공공 정보</b><span class="g">👍 공식 자료예요</span><span class="b">👎 용어가 어려워 내 증상과 못 맞춰요</span></div>
     <div class="sum">빠르고 · 믿을 수 있고 · 기록이 남는 곳이 없다</div>
   </div>
 </section>
 
 <section class="solution">
   <h2><span class="n">4</span>해결 · 우리가 주는 것</h2>
-  <p class="one">작물에 생긴 증상을 말하면 <mark>공식 근거로 '○○병 의심'과 확인할 단서</mark>를 주고 <small style="font-size:14px;color:var(--leaf)">사후 대처</small>,<br>그날 날씨와 기록해 <mark>비슷한 날씨가 오면 먼저 알려 준다</mark> <small style="font-size:14px;color:var(--leaf)">사전 예방</small></p>
+  <p class="one">작물에 생긴 증상을 말하면 <mark>공식 근거로 '○○병 의심'과 확인할 단서</mark>를 주고,<br>그날 날씨와 기록해 <mark>비슷한 날씨가 오면 먼저 알려 준다</mark></p>
   <div class="flow">
     <div class="step"><span class="tab">Clue</span><div class="t">📷 본 것을 말·사진으로</div><div class="d">"잎에 움푹 꺼진 반점이 생겼어요"</div></div>
     <div class="step"><span class="tab">Clue</span><div class="t">🔍 '○○병 의심'</div><div class="d">내가 단서 확인 → 규칙이 판단</div></div>
@@ -312,7 +313,7 @@ h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radiu
     <h2>SWOT</h2>
     <div class="swot">
       <div class="sw S"><h4><em>S</em>강점</h4><ul><li>공식 근거로만 판단</li><li>약을 팔지 않는 중립</li><li>대처 + 예방을 한 앱에서</li></ul></div>
-      <div class="sw W"><h4><em>W</em>약점 (시장)</h4><ul><li>농가 대상 유료화가 어렵다</li><li>병해충 정보가 기관마다 흩어짐</li><li>철마다 수요가 몰린다</li></ul></div>
+      <div class="sw W"><h4><em>W</em>약점</h4><ul><li>농가 대상 유료화가 어렵다</li><li>병해충 정보가 기관마다 흩어짐</li><li>철마다 수요가 몰린다</li></ul></div>
       <div class="sw O"><h4><em>O</em>기회</h4><ul><li>청년농 육성 정책 확대</li><li>기후 변화로 병해충 증가</li><li>주말농장·홈가드닝 인구</li></ul></div>
       <div class="sw T"><h4><em>T</em>위협</h4><ul><li>무료 공공 서비스</li><li>대형 농업 플랫폼 진입</li><li>오판 시 책임 문제</li></ul></div>
     </div>
@@ -341,7 +342,7 @@ h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radiu
     <ul><li>토마토·딸기·가지·오이 …</li><li>같은 과 작물 함께 주의 알림</li><li>지도사·농협 관리 화면</li></ul>
     <div class="fam">🔗 고추 역병 발견 → <i>가지</i><i>토마토</i> 도 주의</div></div>
   <div class="stage" style="color:var(--soil)"><div class="pin" style="background:var(--soil)">나중</div><div class="when">2028~</div><div class="ttl">모든 작물 · 해외</div>
-    <ul><li>국내 주요 작물 전체</li><li>해외: 나라별 주요 작물<br>(예: 미국 = 밀)</li><li>센서·스마트팜 연동</li><li>개인 AI 에이전트</li></ul></div>
+    <ul><li>국내 주요 작물 전체</li><li>해외 시장으로 사업 확장</li><li>센서·스마트팜 연동</li><li>개인 AI 에이전트</li></ul></div>
 </section>
 
 <div class="section-title"><h3>👥 사용자 확장 · 누구까지</h3></div>
@@ -349,7 +350,7 @@ h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radiu
   <div class="u" style="background:var(--leaf)"><b>청년창업농</b>1차 고객 · 노지·시설</div>
   <div class="u" style="background:#5f8a52"><b>일반 농가</b>지역 농협·작목반으로</div>
   <div class="u" style="background:var(--info)"><b>주말농장·베란다 텃밭</b>쉬운 사용 · 다양한 데이터</div>
-  <div class="u" style="background:var(--soil)"><b>해외 재배자</b>나라별 주요 작물</div>
+  <div class="u" style="background:var(--soil)"><b>해외 재배자</b>해외 시장으로 확장</div>
 </div>
 
 <div class="foot">
