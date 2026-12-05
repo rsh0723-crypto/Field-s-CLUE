@@ -10,6 +10,7 @@ app never picks, ranks or rewrites a product. Dilution, timing and counts are th
 
 import argparse
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from typing import Annotated
@@ -112,21 +113,59 @@ def fetch_all(key: str, crop: str, disease: str, opener=None) -> tuple[int, list
     return total, kept, len(rows) - len(kept)
 
 
+def search_names(topic: str) -> list[str]:
+    """Registry search names for a catalog topic: '점무늬병, 흰별무늬병' is two names and a note in
+    brackets is dropped ('토마토반점위조바이러스(TSWV)'), 2026-12-05."""
+    names = [re.sub(r"\([^)]*\)", "", part).strip() for part in topic.split(",")]
+    return [name for name in names if name]
+
+
+def names_disease(field: str, name: str, others: list[str]) -> bool:
+    """The registry field names this disease itself, not a longer one that contains it:
+    점무늬병 is not 세균점무늬병 or 갈색점무늬병, 모자이크병 is not 누른모자이크병."""
+    for longer in sorted((o for o in others if name in o and o != name), key=len, reverse=True):
+        field = field.replace(longer, " ")
+    return name in field
+
+
 def load(engine, key: str, crop: str, disease: str, now: datetime | None = None,
          opener=None) -> dict:
-    total, kept, excluded = fetch_all(key, crop, disease, opener)
-    if not kept:
-        raise RegistryError(
-            "작물·병해충이 일치하는 등록 정보가 없습니다. DB는 변경하지 않았습니다."
-        )
+    """Every search name of the topic, whole disease names only, stored under the topic.
+    A complete answer with no row for this disease is stored as an empty snapshot (nothing
+    registered). It replaces earlier rows only when the registry did answer with rows of other
+    names: a blank answer (total 0) never hides rows stored before. 2026-12-05: 점무늬병's old
+    snapshot was 세균점무늬병 + 갈색점무늬병 rows (120 + 97 = 217) kept by a partial-name match."""
+    others = [n for scope in scopes_for_crop(crop) for n in search_names(scope.topic)]
+    total, kept, excluded, seen = 0, [], 0, set()
+    for name in search_names(disease) or [disease]:
+        count, rows, dropped = fetch_all(key, crop, name, opener)
+        total += count
+        excluded += dropped
+        for row in rows:
+            ident = (row["pestiCode"], row["diseaseUseSeq"], row["cropName"])
+            if ident in seen:
+                continue
+            if not names_disease(row["diseaseWeedName"], name, others):
+                excluded += 1
+                continue
+            seen.add(ident)
+            kept.append(row)
     now = now or datetime.now(UTC)
+    if not kept:
+        with engine.connect() as connection:
+            before = latest(connection, crop, disease)
+        if not total and before is not None and before["rows"]:
+            raise RegistryError(
+                "작물·병해충이 일치하는 등록 정보가 없습니다. DB는 변경하지 않았습니다."
+            )
     with engine.begin() as connection:
         connection.execute(insert(snapshots).values(
             id=str(uuid4()), crop=crop, disease=disease, fetched_at=now, total_count=total,
             excluded_count=excluded, rows=kept, source="psis_api",
         ))
-    return {"status": "loaded", "crop": crop, "disease": disease, "total_count": total,
-            "kept": len(kept), "excluded": excluded, "fetched_at": now.isoformat()}
+    return {"status": "loaded" if kept else "none_registered", "crop": crop, "disease": disease,
+            "total_count": total, "kept": len(kept), "excluded": excluded,
+            "fetched_at": now.isoformat()}
 
 
 def load_vector(engine, key: str, crop: str, vector: str, now: datetime | None = None,

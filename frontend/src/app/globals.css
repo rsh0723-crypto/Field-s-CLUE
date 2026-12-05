@@ -163,3 +163,6 @@ textarea { resize: vertical; }
 .mark-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0 0 6px; }
 /* 고른 O·△·X는 진한 바탕 대신 연한 바탕에 표시가 보이게 */
 .status-buttons button[aria-pressed="true"]:has(.state-mark) { background: var(--sprout-pale); color: var(--green); border: 2.5px solid var(--green); }
+/* 2026-12-05: iOS draws date inputs at their own width, past the card edge; keep them inside. */
+input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
