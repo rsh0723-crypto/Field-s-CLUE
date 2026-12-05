@@ -131,8 +131,10 @@ def names_disease(field: str, name: str, others: list[str]) -> bool:
 def load(engine, key: str, crop: str, disease: str, now: datetime | None = None,
          opener=None) -> dict:
     """Every search name of the topic, whole disease names only, stored under the topic.
-    When the registry has no row at all for any name (total 0), an empty snapshot records that
-    nothing is registered, unless rows were stored before (a blank answer never hides them)."""
+    A complete answer with no row for this disease is stored as an empty snapshot (nothing
+    registered). It replaces earlier rows only when the registry did answer with rows of other
+    names: a blank answer (total 0) never hides rows stored before. 2026-12-05: 점무늬병's old
+    snapshot was 세균점무늬병 + 갈색점무늬병 rows (120 + 97 = 217) kept by a partial-name match."""
     others = [n for scope in scopes_for_crop(crop) for n in search_names(scope.topic)]
     total, kept, excluded, seen = 0, [], 0, set()
     for name in search_names(disease) or [disease]:
@@ -152,7 +154,7 @@ def load(engine, key: str, crop: str, disease: str, now: datetime | None = None,
     if not kept:
         with engine.connect() as connection:
             before = latest(connection, crop, disease)
-        if total or (before is not None and before["rows"]):
+        if not total and before is not None and before["rows"]:
             raise RegistryError(
                 "작물·병해충이 일치하는 등록 정보가 없습니다. DB는 변경하지 않았습니다."
             )

@@ -60,7 +60,6 @@ def test_load_pages_filters_and_keeps_registry_text(app_url, monkeypatch):
 
 @pytest.mark.parametrize("pages, message", [
     (Pages([item(1)], total=3), "1건만"),
-    (Pages([item(1, crop="오이")]), "일치하는"),
     (Pages([item(1)], total=5000), "넘습니다"),
 ])
 def test_incomplete_or_empty_results_change_nothing(app_url, pages, message):
@@ -175,3 +174,23 @@ def test_nothing_registered_is_recorded_but_never_hides_earlier_rows(app_url):
     load(engine, KEY, "고추", "탄저병", now=NOW, opener=Pages([item(1)]))
     with pytest.raises(RegistryError, match="일치하는"):
         load(engine, KEY, "고추", "탄저병", now=NOW, opener=ByDisease({}))
+
+
+def test_rows_of_other_names_replace_a_wrong_earlier_snapshot(app_url):
+    # The registry answered (total 217) but none of it is 점무늬병 itself: the earlier snapshot,
+    # kept by a partial-name match, is replaced by 'nothing registered'.
+    engine = database_engine(app_url)
+    wrong = [item(1, disease="세균점무늬병"), item(2, disease="갈색점무늬병")]
+    with engine.begin() as connection:
+        connection.execute(pesticide_registry.insert(snapshots).values(
+            id="old", crop="고추", disease="점무늬병", fetched_at=NOW, total_count=2,
+            excluded_count=0, rows=[pesticide_registry.clean({"pestiCode": "1"})],
+            source="psis_api"))
+    result = load(engine, KEY, "고추", "점무늬병", now=datetime(2026, 12, 5, tzinfo=UTC),
+                  opener=ByDisease({"점무늬병": wrong}))
+    assert result["status"] == "none_registered" and result["total_count"] == 2
+    assert result["excluded"] == 2
+    with engine.connect() as connection:
+        assert pesticide_registry.latest(connection, "고추", "점무늬병")["rows"] == []
+    other = load(engine, KEY, "고추", "탄저병", now=NOW, opener=Pages([item(1, crop="오이")]))
+    assert other["status"] == "none_registered"
