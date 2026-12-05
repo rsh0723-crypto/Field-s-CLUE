@@ -7,12 +7,6 @@
   content: ""; position: absolute; inset: -6px; border-radius: 18px; border: 2px solid #c2410c; animation: ping 1s ease-out infinite;
 }
 @keyframes ping { from { opacity: .9; transform: scale(.9); } to { opacity: 0; transform: scale(1.25); } }
-.wave {
-  position: absolute; left: 14px; top: -26px; display: flex; align-items: center; gap: 3px; color: #c2410c; font-size: 13px; font-weight: 700;
-}
-.wave i { display: block; width: 3px; height: 6px; background: #c2410c; border-radius: 2px; animation: wave .8s ease-in-out infinite alternate; }
-.wave i:nth-child(2) { animation-delay: .15s; } .wave i:nth-child(3) { animation-delay: .3s; } .wave i:nth-child(4) { animation-delay: .45s; margin-right: 4px; }
-@keyframes wave { to { height: 18px; } }
 .error { position: absolute; left: 0; right: 0; top: calc(100% + 6px); font-size: 13px; padding: 8px 10px; }
 .notice {
   position: fixed; left: 12px; right: 12px; bottom: calc(100px + env(safe-area-inset-bottom)); z-index: 50; max-width: 520px; margin: 0 auto;
@@ -22,4 +16,4 @@
 .notice p { margin: 8px 0; }
 .noticeActions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .secondary { background: var(--surface); color: var(--leaf); border: 1.5px solid var(--leaf); }
-@media (prefers-reduced-motion: reduce) { .listening::after, .wave i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .listening::after { animation: none; } }

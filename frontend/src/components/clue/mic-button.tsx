@@ -54,7 +54,8 @@ export function MicButton({ onText, onFinal, label = "말로 적기" }: {
         {listening ? <rect x="7" y="7" width="10" height="10" rx="2" /> : <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>}
       </svg>
     </button>
-    {listening && <span className={styles.wave} role="status"><i /><i /><i /><i />듣고 있어요…</span>}
+    {/* 2026-12-05: no visible '듣고 있어요' label; the button turning red shows it. Screen readers still hear it. */}
+    {listening && <span className="visually-hidden" role="status">듣고 있어요</span>}
     {error && <span className={styles.error} role="alert">{error}</span>}
     {notice && <div className={styles.notice} role="dialog" aria-modal="false" aria-labelledby="voice-notice-title">
       <strong id="voice-notice-title">말로 적기 안내</strong>
