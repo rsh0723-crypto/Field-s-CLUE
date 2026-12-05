@@ -91,6 +91,13 @@ def photos_in(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in PHOTO_TYPES)
 
 
+def matches(row: dict) -> bool:
+    """The judgment fits the label; a group label (바이러스병) also counts one of its diseases,
+    as in kg_ablation (a photo labelled 바이러스병 judged 모자이크병, 2026-12-05)."""
+    judged, expected = row["judged"], row["expected_judgment"]
+    return judged == expected or group_of("고추", judged) == expected
+
+
 def write_template(folder: Path) -> Path:
     sheet = folder / "labels.csv"
     if sheet.exists():
@@ -205,12 +212,12 @@ def scores(rows: list[dict]) -> dict:
         "photos": len(rows),
         "model_used": sum(r["mode"] == "model" for r in rows),
         "quality_correct": share(rows, lambda r: r["quality"] == r["expected_quality"]),
-        "judgment_as_shipped": share(rows, lambda r: r["judged"] == r["expected_judgment"]),
-        "sick_found": share(sick, lambda r: r["judged"] == r["expected_judgment"]),
+        "judgment_as_shipped": share(rows, matches),
+        "sick_found": share(sick, matches),
         "healthy_held": share([r for r in rows if r["kind"] == "healthy"], lambda r: r["judged"] == "보류"),
         "retake_asked": share([r for r in rows if r["kind"] in ("unclear", "not_crop", "not_pepper")],
                               lambda r: not r["predicted"] and r["quality"] != "clear"),
-        "wrong_disease_named": sum(r["judged"] not in ("보류", r["expected_judgment"]) for r in rows),
+        "wrong_disease_named": sum(r["judged"] != "보류" and not matches(r) for r in rows),
         "sign_recall": round(hit / want, 3) if want else None,
         "sign_precision": round(hit / said, 3) if said else None,
     }
@@ -249,7 +256,7 @@ def markdown(results: dict) -> str:
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in results["rows"]:
-        mark = "" if r["judged"] == r["expected_judgment"] else " ✗"
+        mark = "" if matches(r) else " ✗"
         signs = ", ".join(x.removeprefix("CLUE_") for x in r["predicted"]) or "없음"
         lines.append(f"| {r['id']} | {r['file']} | {r['kind_name']} | {r['quality']} | {r['seen'] or r.get('error') or r['note']} | "
                      f"{signs} | {r['judged']}{mark} | {r['expected_judgment']} |")

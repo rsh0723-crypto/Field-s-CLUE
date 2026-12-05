@@ -195,3 +195,12 @@ def test_any_pepper_disease_name_is_a_kind_and_uses_every_pepper_relation(tmp_pa
     assert rows["mosaic.jpg"]["expected_judgment"] == rows["mosaic.jpg"]["judged"] == "바이러스병"
     assert result["scores"]["sick_found"] == 1.0
     assert '"cases": "pepper"' in (history / "photo-history.jsonl").read_text(encoding="utf-8")
+
+
+def test_a_disease_of_the_labelled_group_counts_as_a_match():
+    from app.evaluation.photo_eval import matches
+
+    assert matches({"judged": "모자이크병", "expected_judgment": "바이러스병"})
+    assert matches({"judged": "바이러스병", "expected_judgment": "바이러스병"})
+    assert not matches({"judged": "흰가루병", "expected_judgment": "바이러스병"})
+    assert not matches({"judged": "보류", "expected_judgment": "바이러스병"})
