@@ -9,6 +9,7 @@
 | U22 | 사용자 | 실제 AI 평가(PC): `symptom_eval --cases pepper --model`, 사진 평가(새 병 사진) | 평가 이력에 기록 |
 | U23 | 사용자 | ~~결정~~ 2026-12-03: 관계 종류는 늘리지 않고 원문 '비슷' 쌍은 비슷한 병(의심) 맨 앞, 매개충 등록 약제는 바이러스병 대응에 표시 | — |
 | U24 | 사용자 | 병합·배포 뒤 Render에서 `pesticide_registry load --crop 고추 --vectors` | 바이러스병 의심 결과에 '진딧물 등록 약제 보기' 표 |
+| U26 | 사용자 | 병합·배포 뒤 Render에서 `pesticide_registry list` → `load --crop 고추 --all` (2026-12-05: 검은곰팡이병 등 탄저병·역병 외 병의 등록 약제가 비어 보임) | 병마다 `loaded` 또는 `none_registered` |
 | U25 | 사용자 | 해커톤(12/5) 준비: [해커톤 시연](hackathon-demo.md)의 '시연 전에 사람이 할 일'(행사 한도 환경변수, Codex로 `node pepper3.mjs`, 리허설) | report.md 6/6 통과 |
 | C20 | Claude | 위 결정에 따른 구현, 관계 수정 요청 반영(관계표 CSV → PR → `load` → `review --topic`) | PR |
 

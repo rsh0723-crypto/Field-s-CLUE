@@ -132,3 +132,46 @@ def test_vector_load_merges_search_names_and_keeps_only_that_insect(app_url):
         body = client.get(f"/farms/{farm(client)}/pesticide-registrations",
                           params={"disease": "진딧물"}).json()
     assert body["vector"] is True and body["available"] and len(body["rows"]) == 3
+
+
+class ByDisease(Pages):
+    """Fake registry answering each searched name with its own rows (the real search is partial)."""
+
+    def __init__(self, answers):
+        super().__init__([])
+        self.answers, self.asked = answers, []
+
+    def open(self, request, timeout):
+        name = parse_qs(urlparse(request.full_url).query)["diseaseWeedName"][0]
+        self.asked.append(name)
+        self.items = self.answers.get(name, [])
+        return super().open(request, timeout)
+
+
+def test_a_disease_keeps_only_its_own_name_and_every_name_of_its_topic(app_url):
+    # 2026-12-05: 점무늬병 must not show 세균점무늬병·갈색점무늬병 products; a topic naming two
+    # diseases ('점무늬병, 흰별무늬병') is searched by each name.
+    engine = database_engine(app_url)
+    spots = [item(1, disease="점무늬병"), item(2, disease="세균점무늬병"),
+             item(3, disease="갈색점무늬병")]
+    pages = ByDisease({"점무늬병": spots, "흰별무늬병": [item(4, disease="흰별무늬병")]})
+    result = load(engine, KEY, "고추", "점무늬병", now=NOW, opener=pages)
+    assert result["kept"] == 1 and result["excluded"] == 2
+    result = load(engine, KEY, "고추", "점무늬병, 흰별무늬병", now=NOW, opener=pages)
+    assert pages.asked[-2:] == ["점무늬병", "흰별무늬병"]
+    with engine.connect() as connection:
+        rows = pesticide_registry.latest(connection, "고추", "점무늬병, 흰별무늬병")["rows"]
+    assert sorted(row["pestiCode"] for row in rows) == ["1", "4"]
+
+
+def test_nothing_registered_is_recorded_but_never_hides_earlier_rows(app_url):
+    engine = database_engine(app_url)
+    result = load(engine, KEY, "고추", "검은곰팡이병", now=NOW, opener=ByDisease({}))
+    assert result["status"] == "none_registered" and result["kept"] == 0
+    with connect(app_url) as client:
+        body = client.get(f"/farms/{farm(client)}/pesticide-registrations",
+                          params={"disease": "검은곰팡이병"}).json()
+    assert body["available"] is True and body["rows"] == [] and body["fetched_at"]
+    load(engine, KEY, "고추", "탄저병", now=NOW, opener=Pages([item(1)]))
+    with pytest.raises(RegistryError, match="일치하는"):
+        load(engine, KEY, "고추", "탄저병", now=NOW, opener=ByDisease({}))

@@ -161,7 +161,11 @@ export function PesticideRegistry({ farmId, disease, grouped = false, defaultOpe
     {error && <p className={styles.unknown} role="alert">{error}</p>}
     {data && !data.available && <p className={styles.unknown}>
       아직 조회해 둔 등록 정보가 없어요. <a href={data.lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 확인</a></p>}
-    {data?.available && <>
+    {/* 2026-12-05: the registry was read and has no product for this crop and disease. */}
+    {data?.available && data.rows.length === 0 && <p className={styles.unknown}>
+      {time(data.fetched_at!)} 조회 기준, 농약안전정보시스템에 등록된 {data.crop} · {data.disease} 약제가 없어요.{" "}
+      <a href={data.lookup_url} target="_blank" rel="noreferrer">최신 정보 확인</a></p>}
+    {data?.available && data.rows.length > 0 && <>
       {grouped ? <Groups rows={data.rows} /> : <>
         <ol className={styles.registryList}>{rows.slice(0, shown).map((row) => <Product key={rowKey(row)} row={row} />)}</ol>
         {rows.length > shown && <button type="button" className={styles.secondary} onClick={() => setShown((n) => n + STEP)}>
