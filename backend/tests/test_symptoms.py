@@ -193,3 +193,23 @@ def test_signs_of_both_candidates_hold_the_name(app_url):
         obs = f"{SPOT}:support,CLUE_STEM_BASE_DARK_ROT:support"
         result = client.get(f"/farms/{fid}/symptoms/assess", params={"obs": obs}).json()
     assert result["judgment"]["status"] == "held" and "여러 병" in result["judgment"]["reason"]
+
+
+def test_held_result_lists_each_disease_to_look_at(app_url):
+    # Signs of two diseases: held, and each disease is a 'to look at' row shaped like a
+    # suspected judgment (matched / unmatched signs, cause, care), never a judgment.
+    prepare(app_url)
+    with connect(app_url) as client:
+        fid = farm(client)
+        obs = f"{SPOT}:support,CLUE_STEM_BASE_DARK_ROT:support"
+        held = client.get(f"/farms/{fid}/symptoms/assess", params={"obs": obs}).json()
+        judged = client.get(f"/farms/{fid}/symptoms/assess", params={"obs": f"{SPOT}:support"})
+        empty = client.get(f"/farms/{fid}/symptoms/assess", params={"obs": ""}).json()
+    assert held["judgment"]["status"] == "held"
+    views = {v["label"]: v for v in held["to_view"]}
+    assert set(views) == {"탄저병", "역병"}
+    for view in views.values():
+        assert len(view["matched"]) == 1 and len(view["unmatched"]) == 1 and view["seen"] == 2
+        assert "살펴볼 후보" in view["title"] and "의심" not in view["title"]
+        assert {"cause", "steps", "vectors", "note"} <= set(view)
+    assert judged.json()["to_view"] == [] and empty["to_view"] == []

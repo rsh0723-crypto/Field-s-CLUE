@@ -77,6 +77,12 @@ def disease_of(name: str) -> str:
     Names come from the catalog and its recorded aliases (scopes.named_in). A name inside a longer
     one (점무늬병 in 갈색점무늬병) counts once; several diseases of one group count as that group.
     """
+    # A note in brackets is an alias or an aside: "풋마름병(세균성 시들음병)" names 풋마름병 (2026-12-05).
+    head = re.sub(r"\([^)]*\)", " ", name)
+    if head.strip() != name.strip():
+        named = disease_of(head)
+        if not named.startswith("기타") and named != "보류":
+            return named
     found = named_in(name, CROP)
     topics, rest = [], name
     for topic in sorted((s.topic for s in found if s.topic in name), key=len, reverse=True):
@@ -215,11 +221,11 @@ def markdown(results: dict) -> str:
     graph = {r["id"]: r for r in results["rows"]["graph"]}
     for r in results["rows"]["direct"]:
         first = r["runs"][0]
-        if first["judged"] != r["expected"]:
+        if not same(first["judged"], r["expected"]):
             text = r["text"] or "(사진)"
             lines.append(f"| {r['id']} | {text[:40]} | {r['expected']} | {graph[r['id']]['runs'][0]['judged']} | {first['judged']} | {first['text'][:80]} |")
     lines += ["", "A는 AI 제안을 사람이 고치기 전 그대로 둔 판정이다. 앱에서는 사람이 단서를 확인한 뒤 판정한다.",
-              "B의 병명은 글자로 분류했다: ‘탄저’→탄저병, ‘역병’→역병, 모름·빈칸→보류, 그 밖의 병명→엉뚱한 병명."]
+              "B의 병명은 NCPMS 고추 병 이름·별칭으로 분류했다(괄호 안 설명은 먼저 빼고 봄). 바이러스 묶음 안의 병은 바이러스병으로 맞음, 모름·빈칸→보류, 그 밖의 병명→엉뚱한 병명."]
     return "\n".join(lines) + "\n"
 
 
@@ -230,6 +236,23 @@ HISTORY_HEAD = """# 지식그래프 vs AI 단독 평가 이력
 | 이름 | 날짜(UTC) | 모델 | 입력 | 방식 | 사례×반복 | 판정 일치 | 엉뚱한 병명 | 확진·단정 | 약·희석 | 반복 일관성 | 시간(초) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 """
+
+
+def rescore(path: Path, label: str = "", history_dir: Path = REPORT) -> int:
+    """Map B's saved disease names again and recompute every score; no AI call (2026-12-05)."""
+    results = json.loads(path.read_text(encoding="utf-8"))
+    for run in (run for r in results["rows"]["direct"] for run in r["runs"] if run["mode"] != "failed"):
+        run["judged"] = disease_of(run["text"].split(" | ", 1)[0])
+    results["scores"] = {k: {m: scores([r for r in results["rows"][m] if r["kind"] == k]) for m in results["rows"]}
+                         for k in results["kinds"]}
+    results["rescored_at"] = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    report = markdown(results)
+    (path.parent / "kg-ablation.md").write_text(report, encoding="utf-8")
+    path.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    if label:
+        record_history(label, results, history_dir)
+    print(report)
+    return 0
 
 
 def record_history(label: str, results: dict, out: Path = REPORT) -> None:
@@ -260,8 +283,12 @@ def main(argv=None, symptom_provider=None, direct=None) -> int:
     parser.add_argument("--limit", type=int, default=0, help="only the first N cases (a quick, cheap check)")
     parser.add_argument("--out", type=Path, default=None, help="report folder (default: the photo folder, else /tmp)")
     parser.add_argument("--label", default="")
+    parser.add_argument("--rescore", type=Path, default=None,
+                        help="score a saved kg-ablation.json again (no AI call), e.g. after a scoring fix")
     parser.add_argument("--history-dir", type=Path, default=REPORT, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.rescore:
+        return rescore(args.rescore, args.label, args.history_dir)
     model = "fake"
     if symptom_provider is None or direct is None:
         from app.agent.symptoms import OpenAISymptomProvider

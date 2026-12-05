@@ -53,6 +53,32 @@ def test_every_pepper_disease_name_maps_once():
     assert disease_of("탄저병 또는 역병").startswith("기타")
 
 
+def test_a_bracketed_alias_does_not_add_a_second_disease():
+    # From the 2026-12-05 photo run: right answers were scored 기타 because of the note in brackets.
+    assert disease_of("고추 풋마름병(세균성 시들음병)") == "풋마름병"
+    assert disease_of("세균점무늬병(세균성점무늬병)") == "세균점무늬병"
+    assert disease_of("바이러스병(오이모자이크바이러스, CMV 의심)") == "바이러스병"
+    assert disease_of("역병(피토프토라병) 의심") == "역병"
+    assert disease_of("일소피해(햇볕데임)").startswith("기타")
+
+
+def test_a_saved_run_is_scored_again_without_calling_the_model(tmp_path):
+    run = {"mode": "model", "seconds": 1.0, "expected": "풋마름병"}
+    said = "고추 풋마름병(세균성 시들음병)"
+    case = {"id": "P1", "kind": "사진", "text": "", "expected": "풋마름병"}
+    saved = {"generated_at": "x", "model": "fake", "knowledge": "pepper", "repeat": 1, "cases": 1,
+             "kinds": ["사진"],
+             "rows": {"graph": [case | {"runs": [run | {"judged": "보류", "text": "{}"}]}],
+                      "direct": [case | {"runs": [run | {"judged": f"기타({said})",
+                                                         "text": f"{said} | 뽑아 버리세요."}]}]}}
+    path = tmp_path / "kg-ablation.json"
+    path.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+    assert main(["--rescore", str(path), "--label", "재채점", "--history-dir", str(tmp_path)]) == 0
+    direct = json.loads(path.read_text(encoding="utf-8"))["scores"]["사진"]["direct"]
+    assert direct["accuracy"] == 1.0 and direct["wrong_disease"] == 0
+    assert "재채점" in (tmp_path / "kg-history.md").read_text(encoding="utf-8")
+
+
 def test_a_group_label_accepts_any_of_its_diseases():
     assert same("모자이크병", "바이러스병") and same("바이러스병", "바이러스병")
     assert not same("탄저병", "바이러스병") and not same("바이러스병", "모자이크병")

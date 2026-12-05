@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterSigns, splitSigns } from "../src/lib/symptoms.ts";
+import { filterSigns, splitSigns, viewDiseases, viewFit } from "../src/lib/symptoms.ts";
 
 const signs = [
   { id: "A", label: "과실에 움푹 들어간 원형 반점", quote: "움푹 들어간 원형반점" },
@@ -18,4 +18,10 @@ test("the folded list is narrowed by every word typed", () => {
   assert.deepEqual(filterSigns(signs, "흰 가루").map((s) => s.id), ["B"]);
   assert.deepEqual(filterSigns(signs, "  ").map((s) => s.id), ["A", "B", "C"]);
   assert.deepEqual(filterSigns(signs, "포기 반점"), []);
+});
+
+test("each candidate to look at shows its fit and the diseases whose registry it lists", () => {
+  assert.equal(viewFit({ matched: ["과실 반점"], seen: 2 }), "단서 1/2");
+  assert.deepEqual(viewDiseases({ label: "탄저병", members: [] }), ["탄저병"]);
+  assert.deepEqual(viewDiseases({ label: "바이러스병", members: ["모자이크병", "칼라병"] }), ["모자이크병", "칼라병"]);
 });

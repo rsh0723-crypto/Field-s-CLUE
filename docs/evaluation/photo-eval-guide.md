@@ -88,3 +88,9 @@ py -m uv run --directory backend --no-sync python -m app.evaluation.kg_ablation 
 ```
 
 결과 합계는 `docs/evaluation/kg-history.md`에 쌓인다(입력 칸에 '고추 병 전체' 표시). 사례별 답은 사진 폴더(또는 임시 폴더)의 `kg-ablation.md`에만 남는다.
+
+채점 방법을 고친 뒤에는 AI를 다시 부르지 않고 저장된 답으로 다시 채점한다(2026-12-05, `--rescore`). B의 병 이름을 다시 읽고 모든 지표를 다시 계산해 `kg-ablation.md`·`.json`을 고쳐 쓴다.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.evaluation.kg_ablation --rescore data\local\photo-eval-3\kg-ablation.json --label "새 병 사진 16장 (재채점)"
+```
