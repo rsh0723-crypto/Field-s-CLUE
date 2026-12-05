@@ -162,9 +162,17 @@ export function PesticideRegistry({ farmId, disease, grouped = false, defaultOpe
     {data && !data.available && <p className={styles.unknown}>
       아직 조회해 둔 등록 정보가 없어요. <a href={data.lookup_url} target="_blank" rel="noreferrer">농약안전정보시스템에서 확인</a></p>}
     {/* 2026-12-05: the registry was read and has no product for this crop and disease. */}
-    {data?.available && data.rows.length === 0 && <p className={styles.unknown}>
-      {time(data.fetched_at!)} 조회 기준, 농약안전정보시스템에 등록된 {data.crop} · {data.disease} 약제가 없어요.{" "}
-      <a href={data.lookup_url} target="_blank" rel="noreferrer">최신 정보 확인</a></p>}
+    {data?.available && data.rows.length === 0 && <div className={`${styles.unknown} ${styles.noneRegistered}`}>
+      <p>{time(data.fetched_at!)} 조회 기준, 농약안전정보시스템에 등록된 {data.crop} · {data.disease} 약제가 없어요.</p>
+      {/* 2026-12-05: fixed text, no product is named or chosen (0004). */}
+      <b>이럴 때는</b>
+      <ul className={styles.plain}>
+        <li>다른 병이나 다른 작물에 등록된 약을 대신 쓰지 마세요. {data.crop}에 등록되지 않은 약은 잔류농약 기준(PLS)을 넘을 수 있어요.</li>
+        <li>결과에 나온 관리 방법(공식 원문)을 먼저 따라 주세요.</li>
+        <li>번지거나 판단이 어려우면 가까운 농업기술센터에 물어보세요.</li>
+      </ul>
+      <a href={data.lookup_url} target="_blank" rel="noreferrer">등록은 바뀔 수 있어요 · 최신 정보 확인</a>
+    </div>}
     {data?.available && data.rows.length > 0 && <>
       {grouped ? <Groups rows={data.rows} /> : <>
         <ol className={styles.registryList}>{rows.slice(0, shown).map((row) => <Product key={rowKey(row)} row={row} />)}</ol>
